@@ -15,7 +15,7 @@ CLI, 포털, MCP 서버는 같은 카탈로그에서 OpenAPI, AsyncAPI, GraphQL,
 | 계약 변경의 영향을 받는 서비스 확인 | `ojak impact` |
 | 배포 기록을 기준으로 호환성 검사 | `ojak can-i-deploy` |
 | 개발 중인 API를 호출할 모의 서버 주소 확인 | `ojak mock --list` |
-| 코딩 에이전트에 카탈로그 접근 권한 제공 | `ojak mcp` |
+| 코딩 에이전트로 카탈로그 조회 | `ojak mcp` |
 
 ## 빠른 시작
 
@@ -40,7 +40,9 @@ ojak users commerce.order.confirmed.v1
 cd ../..
 ```
 
-이 절차에서는 배포 기록을 만들지 않으므로 `ojak users` 결과가 비어 있을 수 있습니다. 배포 기록을 만드는 [커머스 예시](docs/commerce-example.ko.md)를 실행하려면 먼저 다음 명령으로 플랫폼을 중지합니다. 볼륨은 유지됩니다.
+이 절차에서는 배포 기록을 만들지 않습니다. 이벤트를 조회하면 `ojak users`는 계약에 선언된 구독자도 표시합니다. `no deployment record`는 선택한 환경에 해당 구독자의 배포 기록이 없다는 뜻입니다.
+
+배포 기록을 만드는 [커머스 예시](docs/commerce-example.ko.md)를 실행하려면 먼저 다음 명령으로 플랫폼을 중지합니다. 볼륨은 유지됩니다.
 
 ```sh
 docker compose -f platform/local/compose.yml --profile '*' down
@@ -52,7 +54,7 @@ docker compose -f platform/local/compose.yml --profile '*' down
 
 ## 저장소 테스트
 
-저장소 루트에서 `bash tools/test-local.sh`를 실행하면 Docker 없이 검사할 수 있습니다. Docker로 서비스를 띄워 CLI와 MCP를 검사하려면 `bash tools/test-integration.sh`를 별도로 실행합니다. [테스트 준비 사항](CONTRIBUTING.ko.md)과 [GitHub Actions 워크플로](.github/workflows/ci.yml)를 참고하세요.
+저장소 루트에서 `bash tools/test-local.sh`를 실행하면 Docker 없이 검사할 수 있습니다. Docker로 서비스를 띄워 CLI와 MCP를 검사하려면 `bash tools/test-integration.sh`를 별도로 실행합니다. [테스트 준비 사항](CONTRIBUTING.ko.md), [GitHub Actions CI](.github/workflows/ci.yml), [Docker 워크플로](.github/workflows/integration.yml)를 참고하세요.
 
 ## 서비스에 Ojak 적용하기
 

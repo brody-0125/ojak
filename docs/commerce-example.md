@@ -76,14 +76,14 @@ The authentication proxy exposes the ports for Apicurio and the shared MCP serve
 
 Servers other than storefront-bff use a hexagonal structure split into `api`, `domain` and `infrastructure`. Spring and Rust keep the dependency direction with module dependencies, and Go and Node with tests that check imports. storefront-bff is split only into folders by feature.
 
-The Spring services are written in Kotlin, following the [Kotlin coding conventions](https://kotlinlang.org/docs/coding-conventions.html), and access their databases with jOOQ. jOOQ table code is generated from `schema.sql` at build time. `services/spring/architecture-contract` holds the structure rules as Konsist tests:
+The Spring services are written in Kotlin, following the [Kotlin coding conventions](https://kotlinlang.org/docs/coding-conventions.html), and access their databases with jOOQ. jOOQ table code is generated from `schema.sql` at build time. `services/spring/architecture-contract` holds the structure rules as Konsist tests.
 
 - An in port is one interface with one method, named `{Resource}{Verb}QueryIn` or `CommandIn`, and implemented by `{Resource}{Verb}InPortAdapter`.
 - An out port is named `{Resource}{Verb}Port` and implemented by `{Resource}{Verb}OutPortAdapter`. One class implements one port.
 - In port implementations do not use `@Transactional`. They set the transaction boundary with `TransactionRunPort`, so business data and the outbox are saved together.
 - No JDBC or JPA.
 
-A service runs the rules by extending `ArchitectureContractTest` in its tests. `./gradlew test` runs them, and `./gradlew koverHtmlReport` reports test coverage without generated code.
+A service runs the rules by extending `ArchitectureContractTest` in its tests. From `services/spring`, run `./gradlew test` to check the rules and `./gradlew koverHtmlReport` to report coverage excluding generated code.
 
 ## Authentication
 
@@ -107,7 +107,7 @@ Keycloak reads `auth/realm.json` only when its container is first created. After
 
 ## The Ojak integration platform
 
-Contract registration, code generation, pre-deployment checks, topic management and the portal are in `platform/`. See the platform reference in [platform/README.md](../platform/README.md), and step-by-step usage is in [Use cases](../platform/docs/use-cases.md).
+Contract registration, code generation, pre-deployment checks, topic management and the portal are in `platform/`. See the [platform reference](../platform/README.md) and [use cases](../platform/docs/use-cases.md). Run the contract checks below with Kafka and the registry online.
 
 ```sh
 tools/ci.sh
@@ -190,7 +190,7 @@ Work started by scheduled jobs, such as payment expiry or delivery steps, gets a
 - Coupon terms and seller fee rates are registered only through operator APIs. There are no operator screens. Points of 1% of the paid amount are earned at purchase confirmation. Amounts refunded by returns earn none.
 - Returns are approved as soon as requested. There is no screen for staff to review them.
 - Node, Go and Rust send only the spans of incoming HTTP requests to tracing. To see calls to other services or databases, apply the OpenTelemetry SDK.
-- Each service has its own Kafka account, but the password is `temp-<service>-kafka`, and the default setup does not encrypt traffic. TLS and SCRAM are described under Kafka connection settings in [Kafka configuration](../platform/docs/events.md).
+- Each service has its own Kafka account, but the password is `temp-<service>-kafka`, and the default setup does not encrypt traffic. See [Kafka configuration](../platform/docs/events.md) for TLS and SCRAM.
 - Services do not start without the `SERVICE_KEY` (for calling other services) and `KAFKA_PASSWORD` environment variables. `tools/run-local.sh` sets development values.
 - The registry is used only to register and check contracts. Services do not call it at run time.
 - Apicurio, Seopdari and the portal use Keycloak. Grafana allows anonymous access in this example.

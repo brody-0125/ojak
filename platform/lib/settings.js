@@ -42,7 +42,7 @@ const RULES = fields({
     typescript: fields({ package: text, version: text }),
     go: fields({ package: text, version: text }),
     rust: fields({ kafka: text, http: text, version: text }, { git: url, registry: text }),
-  }),
+  }, { distribution: oneOf('public', 'private') }),
   ci: fields({ project: text, ref: text, image: text }),
   registryGroup: value((v) => isText(v) && /^[\w.-]+$/.test(v), 'a name of letters, digits, dots, hyphens and underscores'),
 }, {

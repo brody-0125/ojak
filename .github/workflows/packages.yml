@@ -1,0 +1,152 @@
+name: Packages
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Verify all packages or publish one tested package.
+        type: choice
+        options: [verify, npm-runtime, npm-cli, ojak_kafka, ojak_http]
+        default: verify
+      tag:
+        description: Existing vX.Y.Z tag on main. Omit to verify the selected ref.
+        type: string
+        required: false
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      revision: ${{ steps.resolve.outputs.revision }}
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: resolve
+        env:
+          TAG: ${{ inputs.tag }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$TARGET" && "$TARGET" != verify ]]; then
+            [[ "$GITHUB_REPOSITORY" == brody-0125/ojak && "$GITHUB_REF" == refs/heads/main && -n "$TAG" ]]
+          fi
+          if [[ -n "$TAG" ]]; then
+            revision=$(bash tools/resolve-release-tag.sh "$TAG")
+            if [[ "$TARGET" == npm-* && "$GITHUB_SHA" != "$revision" ]]; then
+              echo 'The tag must match the workflow commit for npm provenance.' >&2
+              exit 1
+            fi
+            git checkout --detach "$revision"
+          fi
+          version=$(python3 -c 'import json; print(json.load(open("platform/package.json"))["version"])')
+          python3 tools/package-runtimes.py check "$version"
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  npm:
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ needs.source.outputs.revision }}", persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc }
+      - run: npm --prefix platform ci
+      - run: node platform/release/npm.mjs
+      - run: bash tools/test-npm-packages.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-candidates
+          path: release/npm/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  go:
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ needs.source.outputs.revision }}", persist-credentials: false }
+      - uses: actions/setup-go@v7
+        with: { go-version-file: platform/runtime/go/go.mod, cache-dependency-path: platform/runtime/go/go.sum }
+      - run: python3 tools/package-runtimes.py go "${{ needs.source.outputs.version }}"
+
+  jvm:
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ needs.source.outputs.revision }}", persist-credentials: false }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: bash tools/test-jvm-package.sh
+
+  rust:
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ needs.source.outputs.revision }}", persist-credentials: false }
+      - run: python3 tools/package-runtimes.py rust "${{ needs.source.outputs.version }}" --out release/rust
+      - uses: actions/upload-artifact@v7
+        with:
+          name: crate-candidates
+          path: release/rust/*.crate
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [source, npm, go, jvm, rust]
+    if: github.event_name == 'workflow_dispatch' && inputs.target != 'verify' && github.repository == 'brody-0125/ojak' && github.ref == 'refs/heads/main'
+    environment: release
+    concurrency:
+      group: package-release-${{ inputs.target }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      TAG: ${{ inputs.tag }}
+      TARGET: ${{ inputs.target }}
+      REVISION: ${{ needs.source.outputs.revision }}
+      VERSION: ${{ needs.source.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main, fetch-depth: 0, persist-credentials: false }
+      - name: Verify that the approved tag still points to the tested commit
+        run: |
+          set -euo pipefail
+          [[ "$(bash tools/resolve-release-tag.sh "$TAG")" == "$REVISION" ]]
+          git checkout --detach "$REVISION"
+      - uses: actions/setup-node@v7
+        if: startsWith(inputs.target, 'npm-')
+        with: { node-version: '24' }
+      - uses: actions/download-artifact@v8
+        if: startsWith(inputs.target, 'npm-')
+        with: { name: npm-candidates, path: release/npm }
+      - name: Publish the tested tarball through npm trusted publishing
+        if: startsWith(inputs.target, 'npm-')
+        run: |
+          set -euo pipefail
+          [[ "$TARGET" == npm-cli || "$TARGET" == npm-runtime ]]
+          npm publish "release/npm/ojak-${TARGET#npm-}-$VERSION.tgz" --ignore-scripts --access public --provenance
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: crates
+        if: startsWith(inputs.target, 'ojak_')
+      - name: Publish one crate through crates.io trusted publishing
+        if: startsWith(inputs.target, 'ojak_')
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates.outputs.token }}
+        run: python3 tools/package-runtimes.py rust "$VERSION" --crate "$TARGET" --publish

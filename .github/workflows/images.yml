@@ -1,0 +1,151 @@
+name: Images
+on:
+  pull_request:
+    paths:
+      - 'platform/**'
+      - '.nvmrc'
+      - 'tools/test-images.sh'
+      - 'tools/resolve-release-tag.sh'
+      - '.github/workflows/images.yml'
+      - 'LICENSE'
+      - 'NOTICE'
+      - 'THIRD_PARTY_NOTICES.md'
+  push:
+    branches: [main]
+    paths:
+      - 'platform/**'
+      - '.nvmrc'
+      - 'tools/test-images.sh'
+      - 'tools/resolve-release-tag.sh'
+      - '.github/workflows/images.yml'
+      - 'LICENSE'
+      - 'NOTICE'
+      - 'THIRD_PARTY_NOTICES.md'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing vX.Y.Z tag on main. Leave empty to check the selected ref.'
+        type: string
+        required: false
+      publish:
+        description: 'Publish the tested release images to GHCR. Requires main and an existing tag.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    outputs:
+      revision: ${{ steps.source.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: source
+        name: Resolve the source commit
+        env:
+          TAG: ${{ inputs.tag }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          if [[ "$PUBLISH" == true ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_REPOSITORY" == brody-0125/ojak && -n "$TAG" ]] || {
+              echo 'Publish from main in brody-0125/ojak with an existing vX.Y.Z tag.' >&2
+              exit 1
+            }
+          fi
+          if [[ -n "$TAG" ]]; then
+            revision=$(bash tools/resolve-release-tag.sh "$TAG")
+            git checkout --detach "$revision"
+          fi
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Build and test the three entrypoints
+        env:
+          IMAGE_REVISION: ${{ steps.source.outputs.revision }}
+          IMAGE_VERSION: ${{ inputs.tag }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          if [[ "$PUBLISH" == true ]]; then
+            bash tools/test-images.sh "$RUNNER_TEMP/images.tar"
+          else
+            bash tools/test-images.sh
+          fi
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        with:
+          name: tested-images-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/images.tar
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 1
+
+  publish:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.repository == 'brody-0125/ojak' && github.ref == 'refs/heads/main'
+    environment: release
+    concurrency:
+      group: ghcr-release-${{ inputs.tag }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ inputs.tag }}
+      REVISION: ${{ needs.build.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: tested-images-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tested
+      - name: Recheck the tag after approval and load the tested images
+        run: |
+          set -euo pipefail
+          [[ "$(bash tools/resolve-release-tag.sh "$TAG")" == "$REVISION" ]]
+          docker load -i "$RUNNER_TEMP/tested/images.tar"
+      - name: Publish new version tags and record digest references
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          DOCKER_CONFIG=$(mktemp -d)
+          export DOCKER_CONFIG
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset GHCR_TOKEN
+          targets=()
+          for component in kkachi kkamagwi seopdari; do
+            target="ghcr.io/brody-0125/ojak-$component:$TAG"
+            image=$(docker image ls --quiet --no-trunc \
+              --filter "label=org.opencontainers.image.title=ojak-$component" \
+              --filter "label=org.opencontainers.image.revision=$REVISION" \
+              --filter "label=org.opencontainers.image.version=$TAG")
+            [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Missing or ambiguous image for $target" >&2; exit 1; }
+            if result=$(docker manifest inspect "$target" 2>&1); then
+              echo "Refusing to replace $target" >&2
+              exit 1
+            elif ! grep -Eqi 'manifest unknown|no such manifest|name unknown' <<< "$result"; then
+              echo "$result" >&2
+              exit 1
+            fi
+            docker tag "$image" "$target"
+            targets+=("$target")
+          done
+          for target in "${targets[@]}"; do
+            docker push "$target" | tee "$RUNNER_TEMP/push.log"
+            hash=$(awk '/digest: sha256:/ {print $3}' "$RUNNER_TEMP/push.log")
+            [[ "$hash" =~ ^sha256:[0-9a-f]{64}$ ]]
+            digest="${target%:*}@$hash"
+            echo "- \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
+          done

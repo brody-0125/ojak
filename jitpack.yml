@@ -1,0 +1,4 @@
+jdk:
+  - openjdk21
+install:
+  - bash examples/commerce/services/spring/gradlew --no-daemon -p platform/runtime/java clean build publishToMavenLocal

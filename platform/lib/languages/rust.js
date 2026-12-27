@@ -11,6 +11,7 @@ import { constant, HEAD, keyOf, localRuntime, messageOf, once, OUTBOX, POLICY, q
 const { kafka: KAFKA, http: HTTP, version, git, registry } = runtime.rust;
 /** 플랫폼 코드가 같은 저장소에 있으면 경로로, 없으면 git 태그나 크레이트 저장소에서 받는다. */
 const dependency = (root, from, name, folder) => {
+  if (registry === 'crates-io') return `${name} = "${version}"`;
   const path = localRuntime(root, from, folder);
   return `${name} = { ${path ? `path = "${path}"` : git ? `git = "${git}", tag = "${releaseTag(version)}"` : `version = "${version}", registry = "${registry}"`} }`;
 };

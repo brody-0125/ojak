@@ -10,7 +10,7 @@ import (
 
 // 네 언어가 같은 토큰을 만드는지 platform/test/header-vectors.tsv로 확인한다.
 func TestSignTokenMatchesReference(t *testing.T) {
-	content, err := os.ReadFile("../../test/header-vectors.tsv")
+	content, err := os.ReadFile("testdata/header-vectors.tsv")
 	if err != nil {
 		t.Fatal(err)
 	}

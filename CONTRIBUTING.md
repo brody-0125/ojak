@@ -12,7 +12,7 @@ Use Bash, Git, Node.js 22.23.4 or later, npm, Python 3, tar and cmp. Both test s
 bash tools/test-local.sh
 ```
 
-The script runs `npm ci` for the CLI, Seopdari and the portal. It runs unit and local integration tests, checks and builds the portal, checks accessibility, installs the packaged CLI and TypeScript runtime in a temporary directory, and validates documentation links. Docker is optional for these checks. For CLI unit tests alone, run `(cd platform && npm ci && npm run test:unit)`.
+The script runs `npm ci` for the CLI, Seopdari and the portal. It runs unit and local integration tests, checks and builds the portal, checks accessibility, installs the packaged CLI and TypeScript runtime in a temporary directory, and validates documentation links. These checks run without Docker. For CLI unit tests alone, run `(cd platform && npm ci && npm run test:unit)`.
 
 ## Integration tests
 
@@ -39,8 +39,8 @@ See [component and cross-language tests](platform/docs/testing.md) and [package 
 
 ## Rules
 
-- Change the contract first. Edit the spec under `examples/commerce/specs/`, then regenerate code with `ojak update`. Do not edit files under `generated/`.
-- Check the impact of a spec change with `ojak impact` before you commit. `examples/commerce/tools/ci.sh` runs the same contract checks as the GitLab CI templates.
+- Change the contract first. Edit the spec under `examples/commerce/specs/`. From `examples/commerce/`, run `ojak update <service> --local` for unpublished changes or `ojak update <service>` for published contracts. Do not edit files under `generated/`.
+- Check the impact of a spec change with `ojak impact --env prod` before you commit. `examples/commerce/tools/ci.sh` runs the same contract checks as the GitLab CI templates.
 - Services other than `storefront-bff` follow hexagonal layering (`api`, `domain`, `infrastructure`). `domain` does not depend on the other two. Tests enforce this.
 - Kotlin code follows the Kotlin coding conventions and the Konsist rules in `examples/commerce/services/spring/architecture-contract`. Use one public method per inbound port and one port per adapter. Use jOOQ instead of JPA or JDBC. Keep `@Transactional` off inbound adapters.
 - Keep code specific to Apicurio, Seopdari, Keycloak or GitLab in `platform/lib/adapters/`.
