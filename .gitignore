@@ -34,3 +34,4 @@ __pycache__/
 !/examples/commerce/services/display/.npmrc
 !/examples/commerce/services/storefront-bff/.npmrc
 !/examples/commerce/mocks/.npmrc
+/release/

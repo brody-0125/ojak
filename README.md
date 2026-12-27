@@ -40,7 +40,9 @@ ojak users commerce.order.confirmed.v1
 cd ../..
 ```
 
-This setup creates no deployment records. The list from `ojak users` can be empty. To stop the platform and keep its volumes, run the following command before starting the [commerce example](docs/commerce-example.md), which records deployments.
+This setup creates no deployment records. For events, `ojak users` also lists subscribers declared in the contracts. A subscriber marked `no deployment record` has no recorded deployment in the selected environment.
+
+Before starting the [commerce example](docs/commerce-example.md), which records deployments, stop the platform with the command below. It keeps the volumes.
 
 ```sh
 docker compose -f platform/local/compose.yml --profile '*' down
@@ -52,7 +54,7 @@ Suppose a deployed order service declares that it reads the price field of a cat
 
 ## Test the repository
 
-From the repository root, run `bash tools/test-local.sh` for checks without Docker. Run `bash tools/test-integration.sh` separately for CLI and MCP checks with Docker services. See the [test prerequisites](CONTRIBUTING.md) and [GitHub Actions workflow](.github/workflows/ci.yml).
+From the repository root, run `bash tools/test-local.sh` for checks without Docker. Run `bash tools/test-integration.sh` separately for CLI and MCP checks with Docker services. See the [test prerequisites](CONTRIBUTING.md), [GitHub Actions CI](.github/workflows/ci.yml) and [Docker workflow](.github/workflows/integration.yml).
 
 ## Use Ojak in your services
 

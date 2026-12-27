@@ -12,6 +12,7 @@ import { ownerOf } from '../names.js';
 const { package: GATEWAY, version } = runtime.go;
 const install = (root, from) => {
   const path = localRuntime(root, from, 'go');
+  if (!path && runtime.distribution === 'public') return `Install the common package: go get ${GATEWAY}@v${version}`;
   return `Install the common package: ${path ? `go mod edit -require=${GATEWAY}@v0.0.0 -replace=${GATEWAY}=${path} && go mod tidy` : `GOPRIVATE=${GATEWAY.split('/')[0]} go get ${GATEWAY}@v${version}\n${NOT_PUBLIC}`}`;
 };
 /** 코드에서는 항상 gateway로 부른다. */

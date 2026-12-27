@@ -168,6 +168,6 @@ ${rows.map((r) => `        new CallPolicy(${quote(r.method)}, ${quote(r.path)}, 
   /** 빌드 파일에 공통 패키지가 없으면 추가할 내용을 알려 준다. */
   missing({ folders, own }) {
     const name = artifact.split(':')[1], builds = folders.flatMap((dir) => globSync(`${own ? '' : '{,*/,*/*/}'}{build.gradle,build.gradle.kts,pom.xml}`, { cwd: dir }).map((f) => `${dir}/${f}`)).filter((f) => existsSync(f));
-    return builds.some((f) => new RegExp(`:${name}["':]|>${name}<`).test(readFileSync(f, 'utf8'))) ? undefined : `Add the common package to your build file: ${dependency(`${artifact}:${version}`, usesMaven(folders))}\n${NOT_PUBLIC}`;
+    return builds.some((f) => new RegExp(`:${name}["':]|>${name}<`).test(readFileSync(f, 'utf8'))) ? undefined : `Add the common package to your build file: ${dependency(`${artifact}:${version}`, usesMaven(folders))}\n${runtime.distribution === 'public' ? 'Add https://jitpack.io to your Maven repositories.' : NOT_PUBLIC}`;
   },
 };

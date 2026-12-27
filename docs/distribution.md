@@ -2,6 +2,8 @@
 
 [한국어](distribution.ko.md)
 
+See [Releasing Ojak](releases.md) for public package names, image tags and verification steps.
+
 For the [commerce example](commerce-example.md), the services use local runtime sources. You can run the example without publishing any Ojak package. For separate service repositories, distribute the CLI and the runtime packages those services import. Deploy the servers your workflow uses.
 
 ## Tools and servers

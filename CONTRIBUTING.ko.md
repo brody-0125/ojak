@@ -39,8 +39,8 @@ bash tools/test-integration.sh
 
 ## 규칙
 
-- 계약을 먼저 바꿉니다. `examples/commerce/specs/`의 스펙을 고친 뒤 `ojak update`로 코드를 다시 생성합니다. `generated/`의 파일은 직접 고치지 않습니다.
-- 스펙을 바꾸면 커밋하기 전에 `ojak impact`로 영향을 확인합니다. GitLab CI 템플릿과 같은 계약 검사는 `examples/commerce/tools/ci.sh`로 실행합니다.
+- 계약을 먼저 바꿉니다. `examples/commerce/specs/`의 명세를 고친 뒤 `examples/commerce/`에서 코드를 다시 생성합니다. 게시 전에는 `ojak update <service> --local`을, 게시한 뒤에는 `ojak update <service>`를 실행합니다. `generated/`의 파일은 직접 고치지 않습니다.
+- 스펙을 바꾸면 커밋하기 전에 `ojak impact --env prod`로 영향을 확인합니다. GitLab CI 템플릿과 같은 계약 검사는 `examples/commerce/tools/ci.sh`로 실행합니다.
 - `storefront-bff`를 뺀 서비스는 `api`, `domain`, `infrastructure`의 헥사고날 구조를 따릅니다. `domain`은 나머지 둘에 의존하지 않으며, 테스트가 이를 확인합니다.
 - Kotlin 코드는 Kotlin 코딩 규칙과 `examples/commerce/services/spring/architecture-contract`의 Konsist 규칙을 따릅니다. in port 하나에 public 메서드 하나, adapter 하나에 port 하나를 두고, JPA와 JDBC 대신 jOOQ를 쓰며, in port adapter에 `@Transactional`을 붙이지 않습니다.
 - Apicurio, 섶다리, Keycloak, GitLab에 의존하는 코드는 `platform/lib/adapters/`에 둡니다.

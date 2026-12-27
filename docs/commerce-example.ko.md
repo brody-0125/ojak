@@ -83,7 +83,7 @@ Spring 서비스는 [Kotlin 코딩 규칙](https://kotlinlang.org/docs/coding-co
 - in port 구현체는 `@Transactional`을 쓰지 않습니다. 트랜잭션 경계를 `TransactionRunPort`로 정해 업무 데이터와 outbox를 함께 저장합니다.
 - JDBC와 JPA를 쓰지 않습니다.
 
-서비스의 테스트에서 `ArchitectureContractTest`를 상속하면 이 규칙이 실행됩니다. `./gradlew test`로 실행하며, `./gradlew koverHtmlReport`는 생성 코드를 뺀 테스트 커버리지를 보여 줍니다.
+서비스의 테스트에서 `ArchitectureContractTest`를 상속하면 이 규칙이 실행됩니다. `services/spring`에서 `./gradlew test`로 실행하며, `./gradlew koverHtmlReport`는 생성 코드를 뺀 테스트 커버리지를 보여 줍니다.
 
 ## 인증
 
@@ -107,7 +107,7 @@ Spring 서비스는 [Kotlin 코딩 규칙](https://kotlinlang.org/docs/coding-co
 
 ## 연동 지원 플랫폼 Ojak
 
-계약 등록, 연동 코드 생성, 배포 전 확인, 토픽 관리, 포털은 `platform/`에 있습니다. 명령과 설정은 [platform/README.ko.md](../platform/README.ko.md)에 정리했습니다. 상황별 사용 방법은 [사용 사례](../platform/docs/use-cases.ko.md)에 있습니다.
+계약 등록, 연동 코드 생성, 배포 전 확인, 토픽 관리, 포털은 `platform/`에 있습니다. 명령과 설정은 [platform/README.ko.md](../platform/README.ko.md)에 정리했습니다. 상황별 사용 방법은 [사용 사례](../platform/docs/use-cases.ko.md)에 있습니다. 아래 계약 검사는 Kafka와 레지스트리를 실행한 상태에서 진행합니다.
 
 ```sh
 tools/ci.sh

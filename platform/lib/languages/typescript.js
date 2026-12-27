@@ -31,6 +31,7 @@ function protobufRequires(root, base, events) {
 }
 const install = (root, from) => {
   const path = localRuntime(root, from, 'node');
+  if (runtime.distribution === 'public') return `Install the common package: ${installCommand(root, from)} ${GATEWAY}@${version}`;
   return `Install the common package: ${installCommand(root, from)} ${path ?? `${GATEWAY}@${version}\n${NOT_PUBLIC}`}`;
 };
 /** package.json이 ES 모듈이 아니면 예시의 await를 컴파일할 수 없다. */

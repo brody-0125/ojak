@@ -1,4 +1,4 @@
-module gitlab.example.com/commerce/platform/platform/runtime/go
+module github.com/brody-0125/ojak/platform/runtime/go
 
 go 1.27.5
 
