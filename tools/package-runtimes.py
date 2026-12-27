@@ -101,6 +101,9 @@ def package_crate(path, name, args, dependencies):
     run(path, 'cargo', 'test', '--locked', **env)
     publish = ('cargo', 'publish', '--registry', 'crates-io', '--locked')
     run(path, *publish, '--dry-run', **env)
+    # A dry run validates the upload but can discard its temporary archive.
+    # Build a persistent .crate for inspection and the Actions artifact.
+    run(path, 'cargo', 'package', '--locked', '--target-dir', str(target), **env)
     base = f'{name}-{args.version}'
     artifact = target / 'package' / (base + '.crate')
     with tarfile.open(artifact) as archive:

@@ -19,7 +19,7 @@ The npm build writes the public runtime coordinates into the packaged CLI. Sourc
 
 ## Verify the candidates
 
-Pull requests and pushes to `main` run [Packages](../.github/workflows/packages.yml). Changes to the image build inputs also trigger [Images](../.github/workflows/images.yml). Neither event publishes artifacts. You can run the checks independently from the repository root with Bash, Python 3.11+, Node.js from `.nvmrc`, npm, JDK 21, Go from `platform/runtime/go/go.mod`, stable Rust with Cargo, a C compiler, CMake, Make, Perl and Docker with BuildKit.
+Pull requests and pushes to `main` run [Packages](../.github/workflows/packages.yml). Changes to the image build inputs also trigger [Images](../.github/workflows/images.yml). Neither event publishes artifacts. Run each check from the repository root. Install Bash, Python 3.11+, Node.js from `.nvmrc`, npm, JDK 21 and Go from `platform/runtime/go/go.mod`. The Rust builds need stable Rust with Cargo, a C compiler, CMake, Make and Perl. The image check uses Docker with BuildKit.
 
 ```sh
 npm --prefix platform ci
@@ -43,7 +43,7 @@ Inspect the two tarballs in `release/npm` and the two crates in `release/rust`. 
 ## Publish one version
 
 1. Merge the version changes after CI, contract integration, package and image checks pass. Update the package manifests, runtime policy, crate lockfiles and version examples together.
-2. When ready to expose the Go and JVM releases, tag the same commit at the tip of `main` with both `v1.0.0` and `platform/runtime/go/v1.0.0`. The second tag is required by the Go module path. Verify both resolutions in fresh consumer projects. Review any connected GitLab pipelines before pushing the Go tag.
+2. To release the Go and JVM packages, tag the same commit at the tip of `main` with both `v1.0.0` and `platform/runtime/go/v1.0.0`. The second tag is required by the Go module path. Verify both resolutions in fresh consumer projects. Review any connected GitLab pipelines before pushing the Go tag.
 3. In GitHub Actions, run **Packages** from `main` with `tag=v1.0.0` and `target=verify`. For publication, run once per target. Publish `npm-runtime`, `ojak_kafka` and `ojak_http` before `npm-cli`. The npm job checks that the workflow commit matches the tag for provenance. The default target only verifies.
 4. Run **Images** from `main` with the same tag. Set `publish=true` only for publication. The workflow rechecks the tag and loads the tested images. It stops if a target tag already exists.
 5. Check the registry versions and digests, then install the CLI and each runtime in a clean project. If a partial publication fails, inspect the registry first. Retry missing packages individually. Use a new version to correct an existing artifact.
