@@ -10,7 +10,7 @@
 
 ### 추가
 
-- [릴리스 절차](docs/releases.ko.md)에 CLI와 TypeScript 런타임의 npm 패키지, Rust 크레이트 두 개, Go 모듈, JitPack의 JVM 런타임, GHCR 이미지 세 개의 검증 및 발행 방법을 정리했습니다.
+- [릴리스 절차](docs/releases.ko.md)에 npm 패키지 두 개, Rust 크레이트 두 개, Go와 JVM 런타임, GHCR 이미지 세 개를 검증하고 발행하는 방법을 정리했습니다.
 - CLI와 MCP의 배포 검사 결과에 `verdict`와 `allowed`를 추가했습니다. [판정 기준](docs/compatibility.ko.md)을 참고하세요.
 - `bash tools/test-local.sh`로 Docker 없이 CLI, MCP, 섶다리, 포털과 패키지를 검사합니다. Docker 통합 테스트는 `bash tools/test-integration.sh`로 실행합니다.
 - [배포 가이드](docs/distribution.ko.md)에 빌드 도구, 패키지 형식, 필요한 서비스를 정리했습니다.
@@ -18,7 +18,7 @@
 ### 변경
 
 - 커머스 예시를 `examples/commerce/`로 옮겼습니다. 예시 명령은 이 폴더에서 실행합니다.
-- 비공개 npm 패키지 이름을 `@ojak/cli`와 `@ojak/portal`로 변경했습니다. 실행 명령은 `ojak`을 유지합니다. Node.js 22.23.4 이상이 필요합니다.
+- 저장소의 비공개 npm 패키지 명세에서 패키지 이름을 `@ojak/cli`와 `@ojak/portal`로 변경했습니다. 실행 명령은 `ojak`을 유지합니다. Node.js 22.23.4 이상이 필요합니다.
 - 모의 서버 섶다리를 `platform/seopdari/`로 옮겼습니다. 기존 `MOCK_SERVER_URL`과 `ojak mock`은 그대로 사용할 수 있습니다.
 - 플랫폼 설명서를 설치, 배포, 코드 생성, 운영 등 주제별로 나눴습니다.
 
