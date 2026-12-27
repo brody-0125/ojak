@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:commerce:inventory.availability-changed:v1",
+  "title": "InventoryAvailabilityChanged",
+  "type": "object",
+  "required": [
+    "skuId",
+    "soldOut",
+    "changedAt"
+  ],
+  "properties": {
+    "skuId": {
+      "type": "string"
+    },
+    "soldOut": {
+      "type": "boolean"
+    },
+    "changedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

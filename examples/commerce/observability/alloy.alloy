@@ -1,0 +1,43 @@
+// 서비스가 보내는 추적과 로그를 한곳에서 받아 저장소로 넘긴다. 서비스는 이 주소만 알면 된다.
+otelcol.receiver.otlp "services" {
+  http { endpoint = "0.0.0.0:4318" }
+  output { traces = [otelcol.processor.batch.traces.input] }
+}
+otelcol.processor.batch "traces" {
+  timeout = "1s"
+  output { traces = [otelcol.exporter.otlp.tempo.input] }
+}
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+    tls { insecure = true }
+  }
+}
+
+// 로그 파일의 이름이 서비스 이름이다. 모든 서비스가 JSON을 한 줄에 하나씩 남긴다.
+local.file_match "services" {
+  path_targets = [{"__path__" = "/logs/*.log"}]
+  sync_period  = "2s"
+}
+loki.source.file "services" {
+  targets    = local.file_match.services.targets
+  forward_to = [loki.process.services.receiver]
+}
+loki.process "services" {
+  stage.regex {
+    source     = "filename"
+    expression = "/logs/(?P<service>[^/]+)\\.log"
+  }
+  stage.json { expressions = {level = "level"} }
+  stage.template {
+    source   = "level"
+    template = "{{ ToLower .Value }}"
+  }
+  // 추적 번호는 값이 너무 많아 라벨로 만들지 않는다.
+  stage.labels { values = {service = "", level = ""} }
+  stage.label_drop { values = ["filename"] }
+  forward_to = [loki.write.loki.receiver]
+}
+loki.write "loki" {
+  endpoint { url = "http://loki:3100/loki/api/v1/push" }
+}

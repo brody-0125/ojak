@@ -1,0 +1,285 @@
+{
+  "ojak": "1.0.0",
+  "delivery": {
+    "attempts": 5
+  },
+  "contracts": {
+    "catalog-openapi": {
+      "version": "1",
+      "sha256": "0921a771076712ec9f7ee94044c02ac0796b588764dc8d4a6e5305b0b1031e3d",
+      "operations": [
+        "batchGetSkus"
+      ],
+      "fields": {
+        "batchGetSkus": [
+          "items[].skuId",
+          "items[].name",
+          "items[].price",
+          "items[].productId",
+          "items[].sellerId"
+        ]
+      }
+    },
+    "commerce.claim.completed.v1": {
+      "version": "1",
+      "sha256": "36f3a253dde8d09e304d7554f2f12da6ebea787196b9f9bea3c86257bdd697ba",
+      "fields": [
+        "claimId",
+        "orderId",
+        "allLinesReturned",
+        "lines[].orderLineId",
+        "lines[].quantity"
+      ]
+    },
+    "commerce.claim.return-approved.v1": {
+      "version": "1",
+      "sha256": "89e436c0411b38e04750d91c58e27c9994323bfb25be23eece6adc774799c126",
+      "fields": [
+        "claimId",
+        "orderId"
+      ]
+    },
+    "commerce.order.cancelled.v1": {
+      "version": "1",
+      "sha256": "9df8a2a0871a6cc356edec1dc039caa4d262412efd984ab64835981c20abbda4"
+    },
+    "commerce.order.cancelled.v2": {
+      "version": "1",
+      "sha256": "302fd4812717e3519f21ef1727a23497376dc3ab74a73fe8899569ace86af910"
+    },
+    "commerce.order.completed.v1": {
+      "version": "1",
+      "sha256": "d930086ebccc5534d57207ccf251ae8de8d036d366a49a908e8b52adb88f7b3b"
+    },
+    "commerce.order.confirmed.v1": {
+      "version": "1",
+      "sha256": "266b2d177d49549be3dcdb9cc79de87c7b664013adbe95b39286b2dd55bfc3d3"
+    },
+    "commerce.payment.captured.v1": {
+      "version": "1",
+      "sha256": "e4302bca4feecd36ce58123b2a470803ddf5e0d39c2e4c842374054260e2f1cd",
+      "fields": [
+        "orderId"
+      ]
+    },
+    "commerce.shipping.delivered.v1": {
+      "version": "1",
+      "sha256": "3f74e2ae3f7ad985fb70488f614a8745c6226c1cbce8ac825447447d56d1b494",
+      "fields": [
+        "orderId",
+        "trackingNumber",
+        "deliveredAt"
+      ]
+    },
+    "commerce.shipping.status-changed.v1": {
+      "version": "1",
+      "sha256": "eab315c39ad688b4380b8aa0fd460ece9142816e08dab797d34fd14cefd08f5d",
+      "fields": [
+        "orderId",
+        "status"
+      ]
+    },
+    "commerce.wms.outbound-shipped.v1": {
+      "version": "1",
+      "sha256": "43b5966f963b7e74957593fe6e5ff604dc1c620ff525523f6a4355775404247e",
+      "fields": [
+        "order_id",
+        "packages[].tracking_number"
+      ]
+    },
+    "commerce.wms.outbound-shortage.v1": {
+      "version": "1",
+      "sha256": "3b11518559e947fa2205441d5520d3c9f1c27782fe4d5d009234f6f5b8570627",
+      "fields": [
+        "order_id",
+        "missing_lines[].sku_id",
+        "missing_lines[].quantity",
+        "continues"
+      ]
+    },
+    "commerce.wms.outbound-status-changed.v1": {
+      "version": "1",
+      "sha256": "b32428c90a997bada40fac89db4b3ad47db409bb03221a1d3f8523266b398783",
+      "fields": [
+        "order_id",
+        "status"
+      ]
+    },
+    "inventory-openapi": {
+      "version": "1",
+      "sha256": "0844fd8bedf15865b2b3e32345d874adcb5985c38ea0dd74f74427ea6058c77b",
+      "operations": [
+        "reserveStock",
+        "releaseReservation"
+      ],
+      "fields": {
+        "reserveStock": [
+          "reservationId"
+        ]
+      }
+    },
+    "member-openapi": {
+      "version": "1",
+      "sha256": "35071c99ca6ee33584b5fb1cce449ca996186e0408150ad90cc4bbf4092301ea",
+      "operations": [
+        "getAddress"
+      ],
+      "fields": {
+        "getAddress": [
+          "recipient",
+          "phone",
+          "postalCode",
+          "line1",
+          "line2"
+        ]
+      }
+    },
+    "payment-openapi": {
+      "version": "1",
+      "sha256": "9b0448d0488e668192ffedec61ec8bb25e78938d6ab6050cfa24493bf04ba0d7",
+      "operations": [
+        "createPayment"
+      ],
+      "fields": {
+        "createPayment": [
+          "paymentId"
+        ]
+      }
+    },
+    "point-openapi": {
+      "version": "1",
+      "sha256": "e07d5b50a0a7449074012ea59f103c538c024814d62efe6858dce45e8c943cd8",
+      "operations": [
+        "holdPoints",
+        "releasePointHold"
+      ],
+      "fields": {
+        "holdPoints": [
+          "holdId"
+        ]
+      }
+    },
+    "promotion-openapi": {
+      "version": "1",
+      "sha256": "428da2bd78e20bef6c5b55a78b635c55f8b3481b457b018cf98bdfb8405ed906",
+      "operations": [
+        "quote",
+        "holdCoupon",
+        "releaseCouponHold"
+      ],
+      "fields": {
+        "quote": [
+          "items",
+          "discount",
+          "shippingFee",
+          "lines[].skuId",
+          "lines[].discount",
+          "coupons[].couponId",
+          "coupons[].result"
+        ],
+        "holdCoupon": [
+          "holdId",
+          "lines[].skuId",
+          "lines[].discount",
+          "lines[].sellerDiscount"
+        ]
+      }
+    }
+  },
+  "files": {
+    "events/src/main/kotlin/commerce/order/events/generated/ClaimCompleted.kt": "f605385385f5c8b36e1ca67444f6db04ce4f938ed1de8de9fa15efa7e0c344f3",
+    "events/src/main/kotlin/commerce/order/events/generated/ClaimCompletedLinesInner.kt": "d16cba3c6e7a6ecea07905a93313b10147c659bd4e216b81a6c861130d0798d9",
+    "events/src/main/kotlin/commerce/order/events/generated/ClaimReturnApproved.kt": "03999e955d01e6a360bd24d8bed6f82121e7d0667b249a719ff0ab5883e0b53a",
+    "events/src/main/kotlin/commerce/order/events/generated/OrderCancelled.kt": "faf2c37108c4dc8f2cb8e7f07b309fe46f033b4518e6b90b1718b7e2491dc28f",
+    "events/src/main/kotlin/commerce/order/events/generated/OrderCancelledHolds.kt": "d97784494eddf54386a42d00aef6a3a7407a8230dca38f1c0f1a0adf687048a3",
+    "events/src/main/kotlin/commerce/order/events/generated/OrderCancelledV2.kt": "79b635bfd5b9835409d9837ead58266d24b807dd2cb13dc6a27a05ed29a87a8b",
+    "events/src/main/kotlin/commerce/order/events/generated/OrderCancelledV2LinesInner.kt": "cac1cfd8f05739da0a81b5774601390b59c1d5e561ac2f04d1495ced888f1d3e",
+    "events/src/main/kotlin/commerce/order/events/generated/OrderCancelledV2Refund.kt": "ed71619d46c54fb022fc6c772a843ad4d5166a390783d6083355588270d3a3c2",
+    "events/src/main/kotlin/commerce/order/events/generated/OrderCompleted.kt": "0849d76e0b7999c17c83f92bcd79c2c2f5efbb626caea11a7e3e1c9fd3e13abf",
+    "events/src/main/kotlin/commerce/order/events/generated/OrderCompletedLinesInner.kt": "b71bbbbcd38286779322fb3fe24381247838401da38595d2223bf48d8325e2bb",
+    "events/src/main/kotlin/commerce/order/events/generated/OrderConfirmed.kt": "6c477961f4855621ce7a62b1347fa198024bfd4ec8bba576db80173b83e6da98",
+    "events/src/main/kotlin/commerce/order/events/generated/OrderConfirmedAmounts.kt": "6aef3d367813985def3e2ee003c1e04513e948ebb833b1898578da15c30f4681",
+    "events/src/main/kotlin/commerce/order/events/generated/OrderConfirmedLinesInner.kt": "b99f5ab5f82f2e4bcb6e448c31f7f66abdd62c1690da338542db51ac36688c0b",
+    "events/src/main/kotlin/commerce/order/events/generated/PaymentCaptured.kt": "25ab59e74f27cdb43d777351efe1882d8e925b9dce56c1da604724cd00cfb7d7",
+    "events/src/main/kotlin/commerce/order/events/generated/ShippingDelivered.kt": "70457a3cd0bb0c3b4cbc976de8afb6a46cd29c516b4f469e0b196cd266308e7e",
+    "events/src/main/kotlin/commerce/order/events/generated/ShippingStatusChanged.kt": "1b405b423135f505de019829fffcaa3ba5066b200ad979c18f47b887dda6456a",
+    "events/src/main/kotlin/commerce/order/events/generated/Topics.kt": "728c6ac37328cded2a79e56d224e5e3caf2c3d6ad3a40b889d46817c773c57b0",
+    "events/src/main/proto/commerce/wms/v1/outbound_shipped.proto": "59de5ab40f87a437e6af5ffeacaaa5478305e112b4f1e8d842040d242f27a68b",
+    "events/src/main/proto/commerce/wms/v1/outbound_shortage.proto": "ce20f5e8cf1428409111a6737ed1cf343d02e894e1fe004a655e4b28e80d71f0",
+    "events/src/main/proto/commerce/wms/v1/outbound_status_changed.proto": "26aa7cbfa03269103b63985b4c9bf0c6cccce753893cabfa74fe3acdd883f3bd",
+    "events/src/main/resources/ojak-events.properties": "82dfe825eaaf08d15767767409baa3988215830d229ee09740b20c7a7438dbd7",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/catalog/generated/CallPolicies.kt": "864fb4af34398acbdcb8f1036e0de176331a2c3d61a029933b5ba1124e0bb53c",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/catalog/generated/apis/CatalogApi.kt": "5ae095732a9252c93c5ea5217539c170f14f51d3771c1d78cc63a545c78f8e68",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/catalog/generated/infrastructure/ApiAbstractions.kt": "0cf781ec873b9bea3651cee9edc78358053cb9481c9128567ec06d9a73aea8e8",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/catalog/generated/infrastructure/ApiClient.kt": "dc62d133e7ed824e3714afac90431c44c5d73660cceb82ef8aecfe9939ae9901",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/catalog/generated/infrastructure/PartConfig.kt": "f5cf7223ba655af97a8cff2e95ca4b8cb3c175072bb36647157ebda61ba43abd",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/catalog/generated/infrastructure/RequestConfig.kt": "e6a127fcc6e8d59dcc5480fed7f36002958fb4eb8394e2bf784c749a5ba3e010",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/catalog/generated/infrastructure/RequestMethod.kt": "d3f2c950f6eb519e2f95e88d7c3e3492dce128a0c845583f59b7dfc2eb701fa7",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/catalog/generated/infrastructure/Serializer.kt": "9d5181eb6e738044ce7dfba87e1433cddefe4e9f712d5ce7436229b79f71f7d7",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/catalog/generated/models/BatchGetSkusResult.kt": "ba11f3dbaf6d5214199172bb0457caf01a8b8abd8c837f01dbfc7906ef602ef0",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/catalog/generated/models/BatchGetSkusSkuDetail.kt": "bd5f371a032c91d62fcf7c2b2d4d905caf1cdb3f50d033c471bcb604dd005863",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/catalog/generated/models/Problem.kt": "d57e7e4f726ac3c62cfed9420eec12a7aee278a13454e0c734ca9f5584f922c2",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/catalog/generated/models/SkuBatchRequest.kt": "0f5b9ebb574e3eae1d0317f525629a7b67d6ae1e3ae9ffb498910c4728fddaf9",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/inventory/generated/CallPolicies.kt": "aaec1f976a62cba06f68d20f1839a2e574e1e540bf7d43f48ea138be821a41c9",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/inventory/generated/apis/InventoryApi.kt": "f43f87299bf92e6b871fc42dda364a14bdcd48bf01c3fdc5a448a18cdb3b0813",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/inventory/generated/infrastructure/ApiAbstractions.kt": "688c1a227498499b56702702e3e94fd3006218791bf605bc65f396615bca05af",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/inventory/generated/infrastructure/ApiClient.kt": "345bda056c8e08cc5735403f7cad841f5bf7d22ac8c5e1b64f57bf5c64a0e220",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/inventory/generated/infrastructure/PartConfig.kt": "53b2500b4fc4263ac0c9a311296d760a7c6246b109d1cc0ee32af4da857b0718",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/inventory/generated/infrastructure/RequestConfig.kt": "b62cc8f376be7b91e5717b8657b59feee4f640be239aeabea44d48dddf654bac",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/inventory/generated/infrastructure/RequestMethod.kt": "d0c0d3eddd1400d37245d1e084d67e32235818970f71fd90d026247a0255d78a",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/inventory/generated/infrastructure/Serializer.kt": "41aa6ead52ebf7f9e88bafac464fcbcf8980a92739bbe3887c15abc38f86293e",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/inventory/generated/models/Line.kt": "cedc95951660768ecf604504f6b716777dec80c92968ee913845d172599d41ad",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/inventory/generated/models/Problem.kt": "c8615bc51fc1ba0b0c3b676cb6180dfeb62a15bdbf73c96bd0f6faad34534529",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/inventory/generated/models/ReservationRequest.kt": "1aec528aafbb15b2c3ad46ba47bacbfc6d9a93f6474948dedc93f77a70df1baa",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/inventory/generated/models/ReserveStockResult.kt": "4cb645302327c37337df38becfdc88c8af3a28239db3daeb7dc51b569897b7a4",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/member/generated/CallPolicies.kt": "e53bdc05265c001653d81a7ec6a7d2e39a70cec1531ff33314fd504f1deb4f06",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/member/generated/apis/MemberApi.kt": "fdd8dc4751902b99b1e22ae9045bc8dca3edd771b0513464562b65f1102d0c14",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/member/generated/infrastructure/ApiAbstractions.kt": "468a0708035b1788225211a204033724d6d2ae0cf07c94b82e9b669c2324e9a4",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/member/generated/infrastructure/ApiClient.kt": "84bd8a8a9ef48d68cadbce2116bb459ef37682a4620b63dfac093cfd3892c985",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/member/generated/infrastructure/PartConfig.kt": "ff79bd784394e522692d7a820cc4ebf56970f85ad812e72bec4c07906358498c",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/member/generated/infrastructure/RequestConfig.kt": "d236a4ecdd62c18953de0358779d6e31a78c91c3a3f34a28ed7b2252ebfce3ec",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/member/generated/infrastructure/RequestMethod.kt": "b74ec42493723a1053af4ed1d63bf59f45c1ec97773fede0ef0ab1de8b90904c",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/member/generated/infrastructure/Serializer.kt": "e01a477cc41f0a27cd6919e874d2d70534e162050f2e997bcea2528069ff101c",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/member/generated/models/GetAddressResult.kt": "fb31ffd601a81daaa7fbb36fa232c555c7ae4935a96be34c156b0e35d829f4fe",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/member/generated/models/Problem.kt": "588924a7f193d1448a5c73d1de4e8f4f729fb4bde0e7c3a4ed1f32ccd0eb917c",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/payment/generated/CallPolicies.kt": "1f695a7a5f85b6d0ba08eed3682a27ecaf83705322732d84bf7799693a293d8c",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/payment/generated/apis/PaymentApi.kt": "3b1e6eb0d9af0f1fb7568cd0122169d7cb94703c4dada26b89d2d70b82f25d3c",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/payment/generated/infrastructure/ApiAbstractions.kt": "779d4a19c453d69b865a450079605c2404d4cd1b66213dffecdaddf80eb15995",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/payment/generated/infrastructure/ApiClient.kt": "cc59aea601993f454a121c9e63077c5cb6a17d0e330fdf1ec7228dadd62cb49f",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/payment/generated/infrastructure/PartConfig.kt": "ff8ffbc6ef66473082ff02f78ebc9bc4df882129c5e26b78d8b78979bd4b27c7",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/payment/generated/infrastructure/RequestConfig.kt": "dad86dcecf939cef5971026b65ace32af7652673ca2f11a7d3b61d4d27374f4f",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/payment/generated/infrastructure/RequestMethod.kt": "8ba51bf208c5c258fd3ab33f1c1a710e2aaf89eb552850fc3f68562cfb312733",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/payment/generated/infrastructure/Serializer.kt": "4b8815a68903701d28644144d767e8a798be8e21af5f27c19a13a0d245cb3969",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/payment/generated/models/CreatePaymentRequest.kt": "4d8c412610e6dce4ac720dac816ece7ea8b1c85fc995d3cca2328652a4a5041c",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/payment/generated/models/CreatePaymentResult.kt": "81d27e5a2a363cab7be3a71beb130ab661536fca09111e1f3e1b16deb3d5d66d",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/payment/generated/models/Problem.kt": "2f4fa5fa59a541cbec14fd63057d2d55eb3188d302a083f2a89d9fc5a08e4098",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/point/generated/CallPolicies.kt": "cd996b6267b70ee558585c0c4f2d93701c8f0b1c81e83fe46f181a95eceb13ff",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/point/generated/apis/PointApi.kt": "40f657308677dbe45d759cc0824ec69bd5bd9084a68ca1cfe82e519fadcb0167",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/point/generated/infrastructure/ApiAbstractions.kt": "665cea05ba12cade05ea233bdf14ea4dbdbedb1fefa2e1f2216faa4254bf8905",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/point/generated/infrastructure/ApiClient.kt": "8e07ea7be48fbad6b0395790a2b1631b01920274f6f41dc6c5b1851b038dd4aa",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/point/generated/infrastructure/PartConfig.kt": "a35d2560a936be70028d8d37861b9a165aa87d76b02cd4df623859d9bf0569b4",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/point/generated/infrastructure/RequestConfig.kt": "213563e0b111e9d6e41d4dda9d10ff14b95e0244814e33721c39444a46f268e2",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/point/generated/infrastructure/RequestMethod.kt": "fc79911953c0da41779cf9ee4920e1fa074b1b9418475d0d95202836d4876ed3",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/point/generated/infrastructure/Serializer.kt": "f3333cf3207810994f18d69bf2a185d89c7292bc2dfaca38913ee0d9eea01e1e",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/point/generated/models/HoldPointsResult.kt": "e8610a2e6cbc2e842b266882cd706eb85ef134fa315acfecdc37c4ea6ae70f28",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/point/generated/models/PointHoldRequest.kt": "694df3055bb09ce4c66534ee1b069f8b94b88d44be7146e5a2c0d1207be0f715",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/point/generated/models/Problem.kt": "c987b825bef0e05692b77bb8ed99f534f4a90ada1c627725d972aa03d2db8bf1",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/CallPolicies.kt": "fabdc61c49d783c90edea5cd64569d56fa73008b0a99858f63b372b7f19a7436",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/apis/PromotionApi.kt": "0c835875e4957059b9941c92911e8855c36088eb1a81480255089ca3164243e9",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/infrastructure/ApiAbstractions.kt": "d08a7468eb780c7d5c66abfc5c00db9b6ae3c286bc6f8988e5434844f1cd8cdd",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/infrastructure/ApiClient.kt": "de219a2e5627668156b8dd23676beaf04a339de406fd82ab3b0574e8ad590654",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/infrastructure/PartConfig.kt": "758a022c0b55efb8607b9871a9f8250212d97a5b2b6bdd7e0a1fde32bf196814",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/infrastructure/RequestConfig.kt": "111b73be3d7a7da16ce5e36dcae68a5542f82b044117a23fbe3ab259d22ecfd7",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/infrastructure/RequestMethod.kt": "27af6cb3aed568e32e81c2655a8dc77d9080d2310110b94d1e1100e4b2d5301f",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/infrastructure/Serializer.kt": "5c59faaf3add9bfeffa094c08d78b6dd5581bcb255ac94ed7341835bf7816364",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/models/CouponHoldRequest.kt": "73f9687e5cd6533008359ec35c9dc5593adb057843103c84a68e478c8a078d1f",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/models/HoldCouponHeldLineDiscount.kt": "8fb194a82d47a58033b65ee690cfc2075b2416244706d3ac13d44d2fda004ee9",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/models/HoldCouponResult.kt": "c0fcbd38104335e52042d50adfe47e1dad601c33624df142d822b468fc986b3d",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/models/Problem.kt": "ba5dfab3d41708abc5ac70829f99c9da607d91f9ace1e489a9be8fffe916cc69",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/models/QuoteCouponResult.kt": "82f4b378c0dfc5f00c83b01f8e53456d27c5922682aa624ca59780d463c4b598",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/models/QuoteLine.kt": "361959d1d5627e7e28f94ee7f05786e5f5af2c0d31218c9166c7486554748f6c",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/models/QuoteLineDiscount.kt": "f9042a73e1e100d6b9098a65818eec17b93fb0717536438c36d0582d40f18c2b",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/models/QuoteRequest.kt": "1ff07cc464bd8bb2813e4d4a14450fdb47435e2671fd6ff626c0d75d7fa4126e",
+    "infrastructure/src/main/kotlin/commerce/order/infrastructure/client/promotion/generated/models/QuoteResult.kt": "3b34ec779395a76c5c53a371a72b67829d8e5a1225d18de592c63678d85df22d"
+  }
+}

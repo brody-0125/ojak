@@ -1,0 +1,68 @@
+asyncapi: 3.0.0
+info:
+  title: shipping 이벤트
+  version: 1.0.0
+  contact:
+    name: 물류팀
+servers:
+  local:
+    host: localhost:9092
+    protocol: kafka
+channels:
+  claimReturnApproved:
+    address: commerce.claim.return-approved.v1
+  shippingStatusChanged:
+    address: commerce.shipping.status-changed.v1
+    description: 배송 단계 변화를 알린다
+    messages:
+      ShippingStatusChanged:
+        $ref: '#/components/messages/ShippingStatusChanged'
+  shippingDelivered:
+    address: commerce.shipping.delivered.v1
+    description: 배송 완료를 알린다
+    messages:
+      ShippingDelivered:
+        $ref: '#/components/messages/ShippingDelivered'
+  wmsOutboundShipped:
+    address: commerce.wms.outbound-shipped.v1
+operations:
+  onClaimReturnApproved:
+    action: receive
+    channel:
+      $ref: '#/channels/claimReturnApproved'
+  publishShippingStatusChanged:
+    action: send
+    channel:
+      $ref: '#/channels/shippingStatusChanged'
+  publishShippingDelivered:
+    action: send
+    channel:
+      $ref: '#/channels/shippingDelivered'
+  onWmsOutboundShipped:
+    action: receive
+    channel:
+      $ref: '#/channels/wmsOutboundShipped'
+components:
+  messages:
+    ShippingStatusChanged:
+      name: commerce.shipping.status-changed.v1
+      contentType: application/json
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: orderId
+          bindingVersion: 0.5.0
+      payload:
+        $ref: ../json-schema/shipping.status-changed.v1.schema.json
+    ShippingDelivered:
+      name: commerce.shipping.delivered.v1
+      contentType: application/json
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: orderId
+          bindingVersion: 0.5.0
+      payload:
+        $ref: ../json-schema/shipping.delivered.v1.schema.json

@@ -1,0 +1,87 @@
+---
+// 맵을 그릴 자리. 내용은 client/map/draw.ts가 채운다. 뒤에 있는 묶음이 위에 그려진다.
+import { floatingButton } from '@/styles/classes';
+const { t } = Astro.locals;
+const ARROWS = ['api', 'graphql', 'event', 'accent'];
+const ZOOM = [
+  { action: 'in', text: '+', label: t('map.zoomIn') },
+  { action: 'out', text: '−', label: t('map.zoomOut') },
+  { action: 'fit', text: t('map.fit'), title: t('map.fitHint') },
+  { action: 'full', text: t('map.fullScreen') },
+];
+/** 카드를 끌어서 옮기는 대신 누르는 버튼. 카드를 골랐을 때만 나온다. */
+const MOVE = [
+  { way: 'left', text: '←', label: t('map.moveLeft') },
+  { way: 'up', text: '↑', label: t('map.moveUp') },
+  { way: 'down', text: '↓', label: t('map.moveDown') },
+  { way: 'right', text: '→', label: t('map.moveRight') },
+];
+---
+
+<div class="relative in-fullscreen:min-h-64 in-fullscreen:flex-1">
+  <svg
+    class="service-map h-[calc(100vh-17.5rem)] min-h-104 w-full rounded-control border border-border max-sm:h-[62svh] max-sm:min-h-0 in-fullscreen:h-full in-fullscreen:min-h-0"
+    role="group"
+    aria-label={t('map.label')}
+    aria-describedby="map-keys"
+    data-map
+  >
+    <defs>
+      {ARROWS.map((kind) => (
+        <marker id={`arrow-${kind}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+          <path class={`arrow ${kind}`} d="M0,0 L8,4 L0,8 z" />
+        </marker>
+      ))}
+    </defs>
+    <g data-groups></g>
+    <g data-lines></g>
+    <g data-nodes></g>
+    <g data-tags aria-hidden="true"></g>
+  </svg>
+  <div
+    class="absolute top-2.5 right-2.5 flex gap-1"
+    role="group"
+    aria-label={t('map.moveCard')}
+    hidden
+    data-move-card
+    data-over
+  >
+    <span class="self-center rounded-small bg-card px-1.5 text-small text-muted" aria-hidden="true">
+      {t('map.move')}
+    </span>
+    {MOVE.map(({ way, text, label }) => (
+      <button
+        class:list={[floatingButton, 'text-control']}
+        type="button"
+        data-move={way}
+        aria-label={label}
+        title={label}
+      >
+        {text}
+      </button>
+    ))}
+  </div>
+  <div class="absolute bottom-2.5 left-2.5 flex gap-1" role="group" aria-label={t('map.zoom')} data-over>
+    {ZOOM.map(({ action, text, label, title }) => (
+      <button
+        class:list={[floatingButton, 'text-control']}
+        type="button"
+        data-do={action}
+        aria-label={label}
+        title={title ?? label}
+      >
+        {text}
+      </button>
+    ))}
+  </div>
+  <svg
+    class="absolute right-2.5 bottom-2.5 h-28 w-44 cursor-pointer touch-none rounded-control border border-control-border bg-card max-sm:bottom-16 max-sm:h-16 max-sm:w-24"
+    aria-hidden="true"
+    {...{ hidden: true }}
+    data-minimap
+    data-over
+  >
+    <g data-mini></g>
+    <rect class="fill-accent/15 stroke-accent stroke-2 [vector-effect:non-scaling-stroke]" data-window></rect>
+  </svg>
+</div>

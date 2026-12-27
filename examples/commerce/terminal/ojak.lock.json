@@ -1,0 +1,72 @@
+{
+  "ojak": "1.0.0",
+  "contracts": {
+    "wms-openapi": {
+      "sha256": "eaeaa947c29af8694016b34bb3dbdb3d302347ac6aba248362292bfb88ef2c3b",
+      "operations": [
+        "createDeviceSession",
+        "listMyTasks",
+        "claimNextTask",
+        "getTask",
+        "recordScan",
+        "recordScanBatch",
+        "reportShortage",
+        "recordInspection",
+        "completeTask",
+        "releaseTask",
+        "createPackage",
+        "shipPackage"
+      ],
+      "fields": {
+        "createDeviceSession": [
+          "token"
+        ],
+        "recordScan": [
+          "remainingQuantity"
+        ],
+        "createPackage": [
+          "packageId",
+          "trackingNumber",
+          "labelZpl"
+        ]
+      },
+      "http": {
+        "recordScan": {
+          "attempts": 3
+        },
+        "recordScanBatch": {
+          "attempts": 3
+        }
+      }
+    }
+  },
+  "files": {
+    "generated/wms-client/Cargo.toml": "727eb5e7892311f92e0f45c96f17d0024070fb84228eb10b8f959dc3fe6c02f7",
+    "generated/wms-client/src/apis/configuration.rs": "137d7d76ab007bc9e151f20a4e0b3a8dd91abeee69a3e240e28d8113c87a9c74",
+    "generated/wms-client/src/apis/mod.rs": "b2e471d79e9e80ae5ab9f70264d99ab134b8c7d2619350a67a2feaccef49907f",
+    "generated/wms-client/src/apis/wms_api.rs": "3e22a478ceb93d9b097c5f149b5eea162d6cdbfb3cdba0e85c798146e9f47463",
+    "generated/wms-client/src/lib.rs": "1a85ab1e64ac2cc66fde6c5ac6c4eeeebd3b6e1d985013700cc8fcff039bd769",
+    "generated/wms-client/src/models/batch_scan.rs": "17521767cd3803dd2ed7301f22821a7ecf7b5259207550f6ffa4333de6cee279",
+    "generated/wms-client/src/models/claim_next_request.rs": "b16798286aa20e1d9ce108d3bd53b8b3fb7814314939afb783b2e116cdf58410",
+    "generated/wms-client/src/models/claim_next_result.rs": "4cb3395db7de959bcce32f9cddd1d0da2421deea9c8d1a85636a44ff0e9ea5ef",
+    "generated/wms-client/src/models/create_device_session_result.rs": "0e8d110a3b082184214a6c00935b842454d3d8e46e56d45254c9d768e7940adc",
+    "generated/wms-client/src/models/create_package_result.rs": "943e8b096524bbd4f15bc2106f7a05415d880fd2ecce21970c61dd0ee6c5b7be",
+    "generated/wms-client/src/models/device_session_request.rs": "f9786b0db3037eb6d45c155418b2615fae0a98c8089dd8011856c08410d0a984",
+    "generated/wms-client/src/models/inspection_request.rs": "4de5ddead815adbe8e5062de10688ef7605e2734c3b34636916f3efbf317a701",
+    "generated/wms-client/src/models/line.rs": "ecf41cb0cf306ba4d7525a60eacbcb463377df31082a1775c030db3230d074f9",
+    "generated/wms-client/src/models/mod.rs": "ea3f55b2cdf27f8eda5bed7326682bbee1dde18594f41402951207de078c7fc3",
+    "generated/wms-client/src/models/package_request.rs": "af0a3c4aa20781fc56f5608a82d656cac5db629dc5a874cd4f4be6db24be4afd",
+    "generated/wms-client/src/models/package_shipment.rs": "66d525a171efcf60aa12ff5de5f28d83398a3893cef4dfc08455b2a355e2532e",
+    "generated/wms-client/src/models/problem.rs": "574a677ab3bb8b5bd600795c719bea9cb3517de3f7dbe73300f12b7e59d0bfaf",
+    "generated/wms-client/src/models/record_scan_result.rs": "1fb62e25c4d1e0c30910c8ca7e5e2715d6859b144ec82ec5b204e6a827836305",
+    "generated/wms-client/src/models/scan_batch_item.rs": "2901b826d5548f96c5be1bcb5c99423cb7e861636fbd45959ea066cd9eff7cee",
+    "generated/wms-client/src/models/scan_batch_request.rs": "99e9196014930feb39d20dd47c2b02e27ffeee87d6304e2fd2fb544027ea8e3e",
+    "generated/wms-client/src/models/scan_batch_result.rs": "50f5b003255fb9a3bb8b4e3640b11838076059ef3bca0bf0589c51f5039b6d80",
+    "generated/wms-client/src/models/scan_request.rs": "03999f05a57351ad8d632bc98339211df29758f8c1314bf92a29061c113fac16",
+    "generated/wms-client/src/models/shortage_request.rs": "4c6a053b787b5cd211f784ab495bba59464f0562c68e6d97d661fd7ca409ab8d",
+    "generated/wms-client/src/models/task.rs": "f09d322e35f678029f2e332bd00a8e63569bf52f9452e0c4876aecb32ce51f79",
+    "generated/wms-client/src/models/task_line.rs": "fa69504f5ba303b1a93ad4af21508144b67d6a35fcdd2cd5234fb9348ee682a5",
+    "generated/wms-client/src/models/task_list.rs": "84c3c5d888f04ed2aac5e1cdf611e04be7543c41ab3f4ffcbea812bf1165f1fe",
+    "generated/wms-client/src/policy.rs": "e6504136e1954cd665a25cf955cb29b93453b6daea502396c9145d0741b9fda7"
+  }
+}

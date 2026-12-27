@@ -1,0 +1,20 @@
+---
+// REST API의 메서드와 경로. 좁은 자리에서는 낱말의 가운데가 아니라 / 앞에서 줄을 바꾼다.
+import { itemPath } from '@/styles/classes';
+interface Props {
+  method: string;
+  path: string;
+}
+const { method, path } = Astro.props;
+const parts = path.split(/(?=\/)/);
+---
+
+<span class={itemPath}>
+  <strong class="text-text">{method}</strong>{' '}
+  {parts.map((part, i) => (
+    <Fragment>
+      {i > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ))}
+</span>

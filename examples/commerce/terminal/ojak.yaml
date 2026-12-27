@@ -1,0 +1,20 @@
+service: terminal
+language: rust
+output: generated
+# Warehouses install at different times, so earlier versions stay in use. Run ojak retire after all are replaced.
+installed: true
+uses:
+  wms:
+    apis:
+      createDeviceSession: [token]
+      listMyTasks: all
+      claimNextTask: all
+      getTask: all
+      recordScan: {fields: [remainingQuantity], attempts: 3}
+      recordScanBatch: {fields: all, attempts: 3}
+      reportShortage: all
+      recordInspection: all
+      completeTask: all
+      releaseTask: all
+      createPackage: [packageId, trackingNumber, labelZpl]
+      shipPackage: all

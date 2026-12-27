@@ -1,0 +1,9 @@
+---
+// 카드 안의 칸. 비어 있으면 자리를 차지하지 않으므로, 브라우저가 나중에 채울 곳에도 쓴다.
+import type { HTMLAttributes } from 'astro/types';
+type Props = Omit<HTMLAttributes<'div'>, 'class'>;
+---
+
+<div class="grid grid-cols-[minmax(0,1fr)] gap-3 border-t border-border p-4 empty:hidden" {...Astro.props}>
+  <slot />
+</div>

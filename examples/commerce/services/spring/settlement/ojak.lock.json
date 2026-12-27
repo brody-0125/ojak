@@ -1,0 +1,29 @@
+{
+  "ojak": "1.0.0",
+  "delivery": {
+    "attempts": 5
+  },
+  "contracts": {
+    "commerce.order.completed.v1": {
+      "version": "1",
+      "sha256": "d930086ebccc5534d57207ccf251ae8de8d036d366a49a908e8b52adb88f7b3b",
+      "fields": [
+        "orderId",
+        "completedAt",
+        "lines[].orderLineId",
+        "lines[].skuId",
+        "lines[].sellerId",
+        "lines[].quantity",
+        "lines[].unitPrice",
+        "lines[].discount",
+        "lines[].sellerDiscount"
+      ]
+    }
+  },
+  "files": {
+    "events/src/main/kotlin/commerce/settlement/events/generated/OrderCompleted.kt": "4442682b15c73222b8475bb9f43cba0f868eb3131e8abf7d85e4154be207151b",
+    "events/src/main/kotlin/commerce/settlement/events/generated/OrderCompletedLinesInner.kt": "dc8921b074ae15c072c296fc672d42fad5eaad8e0d4649b31197460d61b18d88",
+    "events/src/main/kotlin/commerce/settlement/events/generated/Topics.kt": "fec695c22011f33f5d3c65481a8afaf05c2e3cf581d54fd8f582d426ee928c7b",
+    "events/src/main/resources/ojak-events.properties": "1a0792ae0d3f15c51f262076c983106a7a49496d214b1e2a36bbd3344b34aaff"
+  }
+}

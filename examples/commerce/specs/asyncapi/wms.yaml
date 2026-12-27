@@ -1,0 +1,372 @@
+asyncapi: 3.0.0
+info:
+  title: wms 이벤트
+  version: 1.0.0
+  contact:
+    name: 물류팀
+servers:
+  local:
+    host: localhost:9092
+    protocol: kafka
+channels:
+  catalogProductChanged:
+    address: commerce.catalog.product-changed.v1
+  orderConfirmed:
+    address: commerce.order.confirmed.v1
+  claimReturnApproved:
+    address: commerce.claim.return-approved.v1
+  wmsStockAdjusted:
+    address: commerce.wms.stock-adjusted.v1
+    description: 물류센터의 재고 증감을 알린다
+    messages:
+      WmsStockAdjusted:
+        $ref: '#/components/messages/WmsStockAdjusted'
+  wmsOutboundStatusChanged:
+    address: commerce.wms.outbound-status-changed.v1
+    description: 출고 작업의 진행을 알린다
+    messages:
+      WmsOutboundStatusChanged:
+        $ref: '#/components/messages/WmsOutboundStatusChanged'
+  wmsOutboundShortage:
+    address: commerce.wms.outbound-shortage.v1
+    description: 출고할 수 없는 결품을 알린다
+    messages:
+      WmsOutboundShortage:
+        $ref: '#/components/messages/WmsOutboundShortage'
+  wmsOutboundShipped:
+    address: commerce.wms.outbound-shipped.v1
+    description: 상차가 끝난 출고와 송장 번호를 알린다
+    messages:
+      WmsOutboundShipped:
+        $ref: '#/components/messages/WmsOutboundShipped'
+  wmsReturnInspected:
+    address: commerce.wms.return-inspected.v1
+    description: 반품 상품의 검수 결과를 알린다
+    messages:
+      WmsReturnInspected:
+        $ref: '#/components/messages/WmsReturnInspected'
+operations:
+  onCatalogProductChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/catalogProductChanged'
+  onOrderConfirmed:
+    action: receive
+    channel:
+      $ref: '#/channels/orderConfirmed'
+    description: 출고 생성
+  onClaimReturnApproved:
+    action: receive
+    channel:
+      $ref: '#/channels/claimReturnApproved'
+  publishWmsStockAdjusted:
+    action: send
+    channel:
+      $ref: '#/channels/wmsStockAdjusted'
+  publishWmsOutboundStatusChanged:
+    action: send
+    channel:
+      $ref: '#/channels/wmsOutboundStatusChanged'
+  publishWmsOutboundShortage:
+    action: send
+    channel:
+      $ref: '#/channels/wmsOutboundShortage'
+  publishWmsOutboundShipped:
+    action: send
+    channel:
+      $ref: '#/channels/wmsOutboundShipped'
+  publishWmsReturnInspected:
+    action: send
+    channel:
+      $ref: '#/channels/wmsReturnInspected'
+components:
+  messages:
+    WmsStockAdjusted:
+      name: commerce.wms.stock-adjusted.v1
+      contentType: application/protobuf
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: skuId
+          bindingVersion: 0.5.0
+      payload:
+        schemaFormat: application/vnd.google.protobuf;version=3
+        schema: "syntax = \"proto3\";
+
+
+          package commerce.wms.v1;
+
+
+          import \"google/protobuf/timestamp.proto\";
+
+
+          option go_package = \"commerce/shipping/internal/api/adapter/generated/wmsv1;wmsv1\";
+
+          option java_multiple_files = true;
+
+          option java_package = \"commerce.wms.v1\";
+
+
+          // commerce.wms.stock-adjusted.v1 · 출고 외의 실물 재고 증감
+
+          message StockAdjusted {
+
+          \  string sku_id = 1;
+
+          \  // 변경 후 총수량이 아니라 증감 수량
+
+          \  int32 quantity_delta = 2;
+
+          \  Reason reason = 3;
+
+          \  string warehouse_id = 4;
+
+          \  google.protobuf.Timestamp adjusted_at = 5;
+
+
+          \  enum Reason {
+
+          \    REASON_UNSPECIFIED = 0;
+
+          \    REASON_INBOUND = 1;
+
+          \    REASON_COUNT = 2;
+
+          \    REASON_PICK_SHORTAGE = 3;
+
+          \    REASON_RETURN_RESTOCK = 4;
+
+          \  }
+
+          }\n"
+    WmsOutboundStatusChanged:
+      name: commerce.wms.outbound-status-changed.v1
+      contentType: application/protobuf
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: orderId
+          bindingVersion: 0.5.0
+      payload:
+        schemaFormat: application/vnd.google.protobuf;version=3
+        schema: "syntax = \"proto3\";
+
+
+          package commerce.wms.v1;
+
+
+          import \"google/protobuf/timestamp.proto\";
+
+
+          option go_package = \"commerce/shipping/internal/api/adapter/generated/wmsv1;wmsv1\";
+
+          option java_multiple_files = true;
+
+          option java_package = \"commerce.wms.v1\";
+
+
+          // commerce.wms.outbound-status-changed.v1 · 피킹 시작, 포장 완료
+
+          message OutboundStatusChanged {
+
+          \  string outbound_order_id = 1;
+
+          \  string order_id = 2;
+
+          \  Status status = 3;
+
+          \  google.protobuf.Timestamp changed_at = 4;
+
+
+          \  enum Status {
+
+          \    STATUS_UNSPECIFIED = 0;
+
+          \    STATUS_PICKING = 1;
+
+          \    STATUS_PACKED = 2;
+
+          \  }
+
+          }\n"
+    WmsOutboundShortage:
+      name: commerce.wms.outbound-shortage.v1
+      contentType: application/protobuf
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: orderId
+          bindingVersion: 0.5.0
+      payload:
+        schemaFormat: application/vnd.google.protobuf;version=3
+        schema: "syntax = \"proto3\";
+
+
+          package commerce.wms.v1;
+
+
+          import \"google/protobuf/timestamp.proto\";
+
+
+          option go_package = \"commerce/shipping/internal/api/adapter/generated/wmsv1;wmsv1\";
+
+          option java_multiple_files = true;
+
+          option java_package = \"commerce.wms.v1\";
+
+
+          // commerce.wms.outbound-shortage.v1 · 피킹 결품 확정
+
+          message OutboundShortage {
+
+          \  string outbound_order_id = 1;
+
+          \  string order_id = 2;
+
+          \  repeated MissingLine missing_lines = 3;
+
+          \  google.protobuf.Timestamp confirmed_at = 4;
+
+          \  // true면 결품을 뺀 나머지 상품을 계속 출고한다.
+
+          \  bool continues = 5;
+
+
+          \  message MissingLine {
+
+          \    string sku_id = 1;
+
+          \    int32 quantity = 2;
+
+          \  }
+
+          }\n"
+    WmsOutboundShipped:
+      name: commerce.wms.outbound-shipped.v1
+      contentType: application/protobuf
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: orderId
+          bindingVersion: 0.5.0
+      payload:
+        schemaFormat: application/vnd.google.protobuf;version=3
+        schema: "syntax = \"proto3\";
+
+
+          package commerce.wms.v1;
+
+
+          import \"google/protobuf/timestamp.proto\";
+
+
+          option go_package = \"commerce/shipping/internal/api/adapter/generated/wmsv1;wmsv1\";
+
+          option java_multiple_files = true;
+
+          option java_package = \"commerce.wms.v1\";
+
+
+          // commerce.wms.outbound-shipped.v1 · 상차 완료
+
+          message OutboundShipped {
+
+          \  string outbound_order_id = 1;
+
+          \  string order_id = 2;
+
+          \  string warehouse_id = 3;
+
+          \  repeated Package packages = 4;
+
+          \  google.protobuf.Timestamp shipped_at = 5;
+
+
+          \  message Package {
+
+          \    string package_id = 1;
+
+          \    string tracking_number = 2;
+
+          \    repeated Line lines = 3;
+
+          \  }
+
+
+          \  message Line {
+
+          \    string sku_id = 1;
+
+          \    int32 quantity = 2;
+
+          \  }
+
+          }\n"
+    WmsReturnInspected:
+      name: commerce.wms.return-inspected.v1
+      contentType: application/protobuf
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: orderId
+          bindingVersion: 0.5.0
+      payload:
+        schemaFormat: application/vnd.google.protobuf;version=3
+        schema: "syntax = \"proto3\";
+
+
+          package commerce.wms.v1;
+
+
+          import \"google/protobuf/timestamp.proto\";
+
+
+          option go_package = \"commerce/shipping/internal/api/adapter/generated/wmsv1;wmsv1\";
+
+          option java_multiple_files = true;
+
+          option java_package = \"commerce.wms.v1\";
+
+
+          // commerce.wms.return-inspected.v1 · 반품 검수 완료
+
+          message ReturnInspected {
+
+          \  string claim_id = 1;
+
+          \  string order_id = 2;
+
+          \  repeated InspectedLine lines = 3;
+
+          \  google.protobuf.Timestamp inspected_at = 4;
+
+
+          \  message InspectedLine {
+
+          \    string sku_id = 1;
+
+          \    int32 quantity = 2;
+
+          \    Grade grade = 3;
+
+          \  }
+
+
+          \  enum Grade {
+
+          \    GRADE_UNSPECIFIED = 0;
+
+          \    GRADE_RESTOCK = 1;
+
+          \    GRADE_DISPOSE = 2;
+
+          \    GRADE_REJECTED = 3;
+
+          \  }
+
+          }\n"

@@ -1,0 +1,54 @@
+service: storefront-bff
+language: typescript
+output: src/clients
+uses:
+  member:
+    apis:
+      registerMember: all
+      getMe: all
+  search:
+    apis:
+      searchProducts: all
+      suggest: all
+  cart:
+    apis:
+      getCart: all
+      putCartItem: all
+      deleteCartItem: all
+  promotion:
+    apis:
+      getCoupons: all
+      quote: all
+  review:
+    apis:
+      createReview: all
+  order:
+    apis:
+      createOrder: all
+      listOrders: all
+      getOrder: all
+      completeOrder: all
+  payment:
+    apis:
+      confirmPayment: all
+      getPayment: all
+  point:
+    apis:
+      getPointBalance: all
+      listPointTransactions: all
+  claim:
+    apis:
+      createClaim: all
+      getClaim: all
+  notification:
+    apis:
+      getPreferences: all
+      putPreferences: all
+  inventory:
+    apis:
+      getAvailability: all
+  shipping:
+    apis:
+      getShipment: all
+# A file owned by this project that sets the addresses
+owned: src/support/clients.ts

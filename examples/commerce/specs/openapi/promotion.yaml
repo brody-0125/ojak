@@ -1,0 +1,763 @@
+openapi: 3.0.3
+info:
+  title: 프로모션 API
+  version: 1.0.0
+  contact:
+    name: 마케팅팀
+servers:
+- url: http://localhost:8095/api/v1
+security:
+- serviceKey: []
+paths:
+  /coupons:
+    get:
+      operationId: getCoupons
+      summary: 내 쿠폰
+      tags:
+      - promotion
+      parameters:
+      - name: X-Member-Id
+        in: header
+        required: true
+        schema:
+          type: string
+        description: 호출 서비스가 인증을 마친 회원
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coupons'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /quotes:
+    post:
+      operationId: quote
+      summary: 할인 금액 계산
+      tags:
+      - promotion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteRequest'
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 업무 규칙 위반
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /coupon-holds:
+    post:
+      operationId: holdCoupon
+      summary: 쿠폰 예약
+      tags:
+      - promotion
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CouponHoldRequest'
+      responses:
+        '201':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CouponHold'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 업무 규칙 위반
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /coupon-holds/{holdId}:
+    delete:
+      operationId: releaseCouponHold
+      summary: 쿠폰 예약 취소
+      tags:
+      - promotion
+      parameters:
+      - name: holdId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: 성공
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /target-groups/{groupId}:
+    put:
+      operationId: putTargetGroup
+      summary: 상품 그룹과 셀러 그룹 저장
+      tags:
+      - promotion
+      parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TargetGroupRequest'
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TargetGroup'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /campaigns/{campaignId}:
+    put:
+      operationId: putCampaign
+      summary: 쿠폰 발행 조건 등록
+      tags:
+      - promotion
+      parameters:
+      - name: campaignId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignRequest'
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /campaigns/{campaignId}/coupons:
+    post:
+      operationId: issueCoupon
+      summary: 회원에게 쿠폰 발급
+      tags:
+      - promotion
+      parameters:
+      - name: campaignId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueCouponRequest'
+      responses:
+        '201':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coupon'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    serviceKey:
+      type: apiKey
+      in: header
+      name: X-Service-Key
+      description: 서비스별 자격 증명
+  schemas:
+    Coupon:
+      type: object
+      required:
+      - couponId
+      - name
+      - discount
+      - expiresAt
+      properties:
+        couponId:
+          type: string
+        name:
+          type: string
+        discount:
+          type: integer
+          format: int64
+          description: 할인 금액. 정률 쿠폰이면 최대 할인 금액이다.
+        discountRate:
+          type: integer
+          format: int32
+          description: 정률 쿠폰의 할인율(%). 정액 쿠폰에는 없다.
+        expiresAt:
+          type: string
+          format: date-time
+        tier:
+          type: string
+          enum:
+          - FIRST
+          - SECOND
+        combinable:
+          type: boolean
+        minAmount:
+          type: integer
+          format: int64
+        target:
+          $ref: '#/components/schemas/Target'
+      example:
+        couponId: cpn_welcome
+        name: 가입 축하 쿠폰
+        discount: 3000
+        expiresAt: '2026-12-24T10:15:30Z'
+        tier: SECOND
+        combinable: true
+        minAmount: 0
+        target: {type: ALL}
+    Coupons:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Coupon'
+      example:
+        items:
+        - couponId: cpn_welcome
+          name: 가입 축하 쿠폰
+          discount: 3000
+          expiresAt: '2026-12-24T10:15:30Z'
+    QuoteLine:
+      type: object
+      required:
+      - skuId
+      - quantity
+      - unitPrice
+      properties:
+        skuId:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        unitPrice:
+          type: integer
+          format: int64
+        productId:
+          type: string
+          description: 상품을 지정한 쿠폰을 적용할지 정하는 값
+        sellerId:
+          type: string
+          description: 셀러를 지정한 쿠폰을 적용할지 정하는 값. 직매입 상품이면 뺀다.
+      example:
+        skuId: SKU-10023
+        quantity: 2
+        unitPrice: 15900
+    QuoteRequest:
+      type: object
+      required:
+      - lines
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteLine'
+        couponId:
+          type: string
+          deprecated: true
+          description: 쿠폰 한 장만 쓸 때의 이전 필드. couponIds를 쓴다.
+        couponIds:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+      example:
+        lines:
+        - skuId: SKU-10023
+          quantity: 2
+          unitPrice: 15900
+        couponId: cpn_welcome
+    Quote:
+      type: object
+      required:
+      - items
+      - discount
+      - shippingFee
+      properties:
+        items:
+          type: integer
+          format: int64
+        discount:
+          type: integer
+          format: int64
+        shippingFee:
+          type: integer
+          format: int64
+        lines:
+          type: array
+          description: 상품마다 나눈 할인. 요청의 lines와 순서가 같다.
+          items:
+            $ref: '#/components/schemas/LineDiscount'
+        coupons:
+          type: array
+          items:
+            $ref: '#/components/schemas/CouponResult'
+      example:
+        items: 31800
+        discount: 3000
+        shippingFee: 0
+        lines:
+        - skuId: SKU-10023
+          discount: 3000
+        coupons:
+        - couponId: cpn_welcome
+          result: APPLIED
+          discount: 3000
+    CouponHoldRequest:
+      type: object
+      required:
+      - orderId
+      - memberId
+      properties:
+        orderId:
+          type: string
+        memberId:
+          type: string
+        couponId:
+          type: string
+          deprecated: true
+          description: 쿠폰 한 장만 쓸 때의 이전 필드. couponIds를 쓴다.
+        couponIds:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+        lines:
+          type: array
+          description: 주문할 상품. 넣으면 할인을 다시 계산해 응답의 lines로 돌려준다.
+          items:
+            $ref: '#/components/schemas/QuoteLine'
+      example:
+        orderId: ord_01JFXQ8Z3N
+        memberId: mem_01JABC4T7K
+        couponId: cpn_welcome
+    CouponHold:
+      type: object
+      required:
+      - holdId
+      - expiresAt
+      properties:
+        holdId:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        lines:
+          type: array
+          description: 예약할 때 정한 상품별 할인과 셀러 부담액. 요청에 lines가 없으면 없다.
+          items:
+            $ref: '#/components/schemas/HeldLineDiscount'
+      example:
+        holdId: hld_1
+        expiresAt: '2026-12-24T10:15:30Z'
+    Discount:
+      type: object
+      description: 정액이면 amount만, 정률이면 rate와 maxAmount를 적는다.
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          enum:
+          - AMOUNT
+          - RATE
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+        rate:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+          description: 할인율(%)
+        maxAmount:
+          type: integer
+          format: int64
+          minimum: 1
+      example:
+        type: RATE
+        rate: 10
+        maxAmount: 5000
+    Target:
+      type: object
+      description: 쿠폰을 적용할 상품. ALL이 아니면 id에 상품, 셀러, 그룹의 번호를 적는다.
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          enum:
+          - ALL
+          - PRODUCT
+          - SELLER
+          - PRODUCT_GROUP
+          - SELLER_GROUP
+        id:
+          type: string
+      example:
+        type: SELLER
+        id: SEL-100
+    CostShare:
+      type: object
+      description: 할인 금액을 나눠 부담하는 비율(%). 두 값의 합은 100이다. 직매입 상품의 할인은 플랫폼이 모두 부담한다.
+      required:
+      - platform
+      - seller
+      properties:
+        platform:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+        seller:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+      example:
+        platform: 60
+        seller: 40
+    CampaignRequest:
+      type: object
+      required:
+      - name
+      - tier
+      - combinable
+      - discount
+      - minAmount
+      - target
+      - costShare
+      - validDays
+      properties:
+        name:
+          type: string
+        tier:
+          type: string
+          enum:
+          - FIRST
+          - SECOND
+          description: 1차 쿠폰은 상품마다 한 장까지, 2차 쿠폰은 주문마다 한 장까지 쓴다. 2차 할인은 1차 할인을 뺀 금액으로 계산한다.
+        combinable:
+          type: boolean
+          description: false면 같은 상품에 다른 단계의 쿠폰을 함께 적용하지 않는다.
+        discount:
+          $ref: '#/components/schemas/Discount'
+        minAmount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 적용할 상품의 합계가 이 금액 이상일 때만 할인한다.
+        target:
+          $ref: '#/components/schemas/Target'
+        costShare:
+          $ref: '#/components/schemas/CostShare'
+        validDays:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 365
+          description: 발급한 날부터 쓸 수 있는 일수
+      example:
+        name: 키보드랩 10% 할인
+        tier: FIRST
+        combinable: true
+        discount: {type: RATE, rate: 10, maxAmount: 5000}
+        minAmount: 30000
+        target: {type: SELLER, id: SEL-100}
+        costShare: {platform: 60, seller: 40}
+        validDays: 14
+    Campaign:
+      type: object
+      description: 등록한 발행 조건. 이미 발급한 쿠폰의 할인과 정산이 달라지지 않도록 등록한 뒤에는 바꿀 수 없다.
+      required:
+      - campaignId
+      properties:
+        campaignId:
+          type: string
+      example:
+        campaignId: cmp_keyboard10
+    IssueCouponRequest:
+      type: object
+      required:
+      - memberId
+      properties:
+        memberId:
+          type: string
+      example:
+        memberId: mem_01JABC4T7K
+    TargetGroupRequest:
+      type: object
+      required:
+      - type
+      - name
+      - memberIds
+      properties:
+        type:
+          type: string
+          enum:
+          - PRODUCT
+          - SELLER
+        name:
+          type: string
+        memberIds:
+          type: array
+          items:
+            type: string
+          description: 그룹에 넣을 상품 번호나 셀러 번호. 저장할 때마다 전체를 바꾼다.
+      example:
+        type: SELLER
+        name: 신규 입점 셀러
+        memberIds:
+        - SEL-100
+        - SEL-200
+    TargetGroup:
+      type: object
+      required:
+      - groupId
+      properties:
+        groupId:
+          type: string
+      example:
+        groupId: grp_new_sellers
+    CouponResult:
+      type: object
+      required:
+      - couponId
+      - result
+      - discount
+      properties:
+        couponId:
+          type: string
+        result:
+          type: string
+          enum:
+          - APPLIED
+          - NOT_APPLICABLE
+          - UNAVAILABLE
+          description: NOT_APPLICABLE은 적용할 상품이 없거나 최소 금액에 못 미친 쿠폰, UNAVAILABLE은 이미 썼거나 기한이 지난 쿠폰이다.
+        discount:
+          type: integer
+          format: int64
+      example:
+        couponId: cpn_welcome
+        result: APPLIED
+        discount: 3000
+    LineDiscount:
+      type: object
+      required:
+      - skuId
+      - discount
+      properties:
+        skuId:
+          type: string
+        discount:
+          type: integer
+          format: int64
+      example:
+        skuId: SKU-10023
+        discount: 3000
+    HeldLineDiscount:
+      type: object
+      required:
+      - skuId
+      - discount
+      - sellerDiscount
+      properties:
+        skuId:
+          type: string
+        discount:
+          type: integer
+          format: int64
+        sellerDiscount:
+          type: integer
+          format: int64
+          description: discount 가운데 셀러가 부담하는 금액
+      example:
+        skuId: SKU-10023
+        discount: 3000
+        sellerDiscount: 0
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+        code:
+          type: string
+        detail:
+          type: string
+      example:
+        type: about:blank
+        title: 무선 마우스
+        status: 409
+        code: OUT_OF_STOCK
+        detail: 재고가 부족합니다.

@@ -1,0 +1,20 @@
+{
+  "name": "storefront-bff",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "check": "tsc --noEmit",
+    "test": "SERVICE_KEY=temp-storefront-bff-key node --import tsx --test 'test/**/*.test.ts'"
+  },
+  "dependencies": {
+    "@commerce/gateway": "file:../../platform/runtime/node",
+    "ioredis": "^5.6.0",
+    "tsx": "^4.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0"
+  }
+}

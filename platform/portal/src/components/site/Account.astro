@@ -1,0 +1,39 @@
+---
+// 계정 메뉴. 로그인 서버가 토큰에 넣은 이름과 프로필 이미지를 보여 준다. 이미지가 없으면 이름의 첫 글자를 쓴다. 동작은 client/account.ts에 있다.
+import Menu from '@/components/ui/Menu.astro';
+import { button, menuItem } from '@/styles/classes';
+interface Props {
+  realmUrl: string;
+}
+const { t } = Astro.locals;
+/** 글자는 이름과 겹쳐 읽히지 않게 CSS로 그린다. */
+const avatar =
+  'inline-grid shrink-0 place-items-center overflow-hidden rounded-pill bg-accent/12 font-medium text-accent uppercase data-letter:before:content-[attr(data-letter)]';
+---
+
+<ojak-account class="flex items-center gap-2" data-realm={Astro.props.realmUrl}>
+  <button class={button} type="button" data-log-in>
+    {t('account.logIn')}
+  </button>
+  <Menu quiet hidden class="right-0 min-w-56 p-1">
+    <Fragment slot="label">
+      <span class:list={[avatar, 'size-6 text-badge']} aria-hidden="true" data-avatar></span>
+      <span class="inline-block max-w-36 truncate max-sm:sr-only" data-name></span>
+    </Fragment>
+    <div class="mb-1 flex items-center gap-3 border-b border-border px-3 pt-2 pb-3">
+      <span class:list={[avatar, 'size-10']} aria-hidden="true" data-avatar></span>
+      <div class="min-w-0">
+        <p class="m-0 font-medium wrap-anywhere" data-name></p>
+        <p class="m-0 text-small text-muted wrap-anywhere empty:hidden" data-id></p>
+      </div>
+    </div>
+    <p class="m-0 px-3 py-1 text-small text-muted">{t('account.method')}</p>
+    <button class={menuItem} type="button" data-log-out>
+      {t('account.logOut')}
+    </button>
+  </Menu>
+  <span class="text-small empty:hidden" role="status"></span>
+</ojak-account>
+<script>
+  import '@/client/account';
+</script>

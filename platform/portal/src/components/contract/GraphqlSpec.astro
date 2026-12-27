@@ -1,0 +1,63 @@
+---
+// GraphQL의 조회와 변경 항목
+import Command from '@/components/ui/Command.astro';
+import Links from '@/components/ui/Links.astro';
+import Table from '@/components/ui/Table.astro';
+import Text from '@/components/ui/Text.astro';
+import { link } from '@/lib/catalog/links';
+import type { Query } from '@/lib/catalog/types';
+import { pullSchema } from '@/lib/command';
+import Users from './Users.astro';
+interface Props {
+  queries: Query[];
+}
+const { t } = Astro.locals,
+  service = Astro.props.queries[0]?.service;
+---
+
+{service && (
+  <Fragment>
+    <h2>{t('spec.useGraphql')}</h2>
+    <p>
+      <Text of="spec.useGraphqlHow" values={{ service }} />
+    </p>
+    <p>{t('spec.pullSchema')}</p>
+    <Command text={pullSchema(service)} />
+  </Fragment>
+)}
+<h2>{t('spec.queries')}</h2>
+{Astro.props.queries.map((q) => (
+  <section id={q.operation}>
+    <h3>{q.operation}</h3>
+    <Links>
+      <li>{q.type}</li>
+      {q.deprecated && <li>{t('common.deprecated')}</li>}
+      <li>
+        <Text of="spec.returns" values={{ type: q.returns }} />
+      </li>
+      <li>
+        <a href={link.map({ focus: q.id })}>{t('common.showOnMap')}</a>
+      </li>
+    </Links>
+    {q.description && <p>{q.description}</p>}
+    {q.args.length > 0 && (
+      <div class="mb-3">
+        <Table label={q.operation} head={[t('spec.argument'), t('api.type'), t('common.description')]}>
+          {q.args.map((a) => (
+            <tr>
+              <th scope="row">
+                <code>{a.name}</code>
+              </th>
+              <td>
+                <code>{a.type}</code>
+                {a.required && ` ${t('api.required')}`}
+              </td>
+              <td>{a.description}</td>
+            </tr>
+          ))}
+        </Table>
+      </div>
+    )}
+    <Users users={q.users} />
+  </section>
+))}

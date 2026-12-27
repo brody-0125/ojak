@@ -1,0 +1,107 @@
+---
+// 조건과 조건 그룹을 추가하는 필터. 조건과 그룹은 아래의 template을 복사해 만든다(client/filter/builder.ts).
+import Icon from '@/components/ui/Icon.astro';
+import Menu from '@/components/ui/Menu.astro';
+import type { FilterField } from '@/lib/views/filters';
+import { iconButton, quietButton, select } from '@/styles/classes';
+interface Props {
+  /** 이 화면에서 고를 수 있는 필드와 값 */
+  fields: FilterField[];
+  /** 이름이 같은 메뉴는 하나만 펼친다. */
+  name?: string;
+}
+const { fields, name } = Astro.props;
+const { t } = Astro.locals;
+const list = 'grid gap-2';
+/** 조건과 그룹의 왼쪽 칸. 앞의 조건과 묶는 말을 적는다. 좁은 화면에서는 조건 위에 놓인다. */
+const lead = 'flex min-h-control items-center text-muted max-sm:min-h-0 max-sm:data-first:hidden';
+---
+
+<input type="hidden" name="filter" />
+<Menu stretch name={name} class="w-[min(44rem,90vw)] max-sm:w-auto gap-3 p-3">
+  <span slot="label" data-filters-label>
+    {t('filter.title')}
+  </span>
+  <fieldset class="grid min-w-0 gap-3" data-builder>
+    <legend class="sr-only">{t('filter.title')}</legend>
+    <div class={list} data-conditions></div>
+    <div class="flex flex-wrap gap-2">
+      <button class={quietButton} type="button" data-add="condition">
+        <Icon name="plus" />
+        {t('filter.addCondition')}
+      </button>
+      <button class={quietButton} type="button" data-add="group">
+        <Icon name="plus" />
+        {t('filter.addGroup')}
+      </button>
+    </div>
+  </fieldset>
+  <slot />
+</Menu>
+
+<template data-new="operator">
+  <select class:list={[select, 'text-text']} aria-label={t('filter.match')}>
+    <option value="AND">{t('filter.and')}</option>
+    <option value="OR">{t('filter.or')}</option>
+  </select>
+</template>
+<template data-new="condition">
+  <div
+    class="grid grid-cols-[5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto] gap-2 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+    role="group"
+    aria-label={t('filter.condition')}
+    data-condition
+  >
+    <div class:list={[lead, 'max-sm:col-span-3']} data-join></div>
+    <select class={select} aria-label={t('filter.field')} data-field>
+      {fields.map(({ field, label }) => (
+        <option value={field}>{label}</option>
+      ))}
+    </select>
+    <select class:list={[select, 'max-sm:col-span-2']} aria-label={t('filter.comparison')} data-comparison>
+      <option value="EQUALS">{t('filter.equals')}</option>
+      <option value="NOT_EQUALS">{t('filter.notEquals')}</option>
+    </select>
+    <select class:list={[select, 'max-sm:col-span-2']} aria-label={t('filter.value')} data-value>
+      <option value="">{t('filter.choose')}</option>
+    </select>
+    <button
+      class={iconButton}
+      type="button"
+      aria-label={t('filter.removeCondition')}
+      title={t('filter.removeCondition')}
+      data-drop
+    >
+      <Icon name="close" />
+    </button>
+  </div>
+</template>
+<template data-new="group">
+  <div
+    class="grid grid-cols-[5rem_minmax(0,1fr)] gap-2 max-sm:grid-cols-1"
+    role="group"
+    aria-label={t('filter.group')}
+    data-group
+  >
+    <div class:list={[lead, 'self-start sm:mt-2']} data-join></div>
+    <div class="grid gap-2 rounded-control bg-sunken p-2">
+      <div class={list} data-conditions></div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button class={quietButton} type="button" data-add="condition">
+          <Icon name="plus" />
+          {t('filter.addCondition')}
+        </button>
+        <button class:list={[quietButton, 'text-muted']} type="button" data-drop>
+          {t('filter.removeGroup')}
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+{fields.map(({ field, values }) => (
+  <template data-values={field}>
+    {values.map(({ value, label }) => (
+      <option value={value}>{label}</option>
+    ))}
+  </template>
+))}

@@ -1,0 +1,32 @@
+---
+// 이름으로 찾는 칸. 적는 동안 브라우저가 목록(datalist)을 보여 준다.
+import Icon from '@/components/ui/Icon.astro';
+import { catalog } from '@/lib/catalog/store';
+import { input } from '@/styles/classes';
+const { t } = Astro.locals;
+const { services, events, apis, graphql } = catalog;
+const items = [
+  ...services.map((s) => ({ id: s.id, about: s.description ?? s.title })),
+  ...events.map((e) => ({ id: e.id, about: e.purpose })),
+  ...apis.map((a) => ({ id: a.id, about: a.summary })),
+  ...graphql.map((q) => ({ id: q.id, about: t('map.graphqlItem', { type: q.type }) })),
+];
+---
+
+<div class="relative min-w-40 flex-[0_1_13rem] max-sm:flex-[1_0_100%]">
+  <Icon name="search" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+  <input
+    class:list={[input, 'w-full pl-9']}
+    type="search"
+    data-find
+    list="items"
+    autocomplete="off"
+    aria-label={t('map.findHint')}
+    placeholder={t('map.findHint')}
+  />
+</div>
+<datalist id="items">
+  {items.map(({ id, about }) => (
+    <option value={id}>{about}</option>
+  ))}
+</datalist>

@@ -1,0 +1,19 @@
+---
+import Menu from '@/components/ui/Menu.astro';
+import { menuItem } from '@/styles/classes';
+const { t } = Astro.locals;
+const ACTIONS = [
+  { action: 'link', label: t('map.copyLink') },
+  { action: 'mermaid', label: t('map.copyMermaid') },
+  { action: 'svg', label: t('map.saveSvg') },
+  { action: 'png', label: t('map.savePng') },
+];
+---
+
+<Menu stretch label={t('map.share')} name="map-menu">
+  {ACTIONS.map(({ action, label }) => (
+    <button class={menuItem} type="button" data-do={action}>
+      {label}
+    </button>
+  ))}
+</Menu>

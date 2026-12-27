@@ -1,0 +1,26 @@
+{
+  "openPortal": "Open the portal",
+  "another": "Log in with another account",
+  "notices": {
+    "notRunning": {
+      "title": "The portal is not running",
+      "text": "Open it again in a moment."
+    },
+    "noAccess": {
+      "title": "You do not have access",
+      "text": "The account {name} cannot open this page. Ask a platform administrator to add it to the developers group."
+    },
+    "tooLong": {
+      "title": "The login took too long",
+      "text": "Open the portal again to log in."
+    },
+    "notCompleted": {
+      "title": "Login was not completed",
+      "text": "Open the portal again to log in."
+    },
+    "loginFailed": {
+      "title": "Could not finish the login",
+      "text": "Open the portal again in a moment."
+    }
+  }
+}

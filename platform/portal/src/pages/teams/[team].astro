@@ -1,0 +1,82 @@
+---
+import Contacts from '@/components/ui/Contacts.astro';
+import Icon from '@/components/ui/Icon.astro';
+import ApiPath from '@/components/ui/ApiPath.astro';
+import ItemName from '@/components/ui/ItemName.astro';
+import Links from '@/components/ui/Links.astro';
+import Table from '@/components/ui/Table.astro';
+import Page from '@/layouts/Page.astro';
+import { link } from '@/lib/catalog/links';
+import { ofTeam } from '@/lib/catalog/select';
+import { catalog, teamAt } from '@/lib/catalog/store';
+import { button, itemPath } from '@/styles/classes';
+const { t } = Astro.locals;
+const name = teamAt(Astro.params.team!);
+if (!name) return new Response(null, { status: 404 });
+const { services, apis, events } = ofTeam(name);
+const { contacts, links } = catalog.teamInfo[name];
+---
+
+<Page title={name} trail={[{ name: t('nav.teams'), href: '/teams/' }]}>
+  <a class={button} href={link.map({ team: name })} slot="actions">
+    <Icon name="map" />
+    {t('common.showOnMap')}
+  </a>
+  {links.length > 0 && (
+    <Links>
+      {links.map(({ url, title }) => (
+        <li>
+          <a href={url}>{title}</a>
+        </li>
+      ))}
+    </Links>
+  )}
+  {contacts.length > 0 && (
+    <>
+      <h2>{t('common.contacts')}</h2>
+      <Contacts of={contacts} />
+    </>
+  )}
+  {services.length > 0 && (
+    <>
+      <h2>{t('nav.services')}</h2>
+      <Table label={t('nav.services')} head={[t('common.service')]}>
+        {services.map((s) => (
+          <tr>
+            <ItemName href={link.service(s.id)} name={s.id}>
+              {s.description ?? s.title}
+            </ItemName>
+          </tr>
+        ))}
+      </Table>
+    </>
+  )}
+  {apis.length > 0 && (
+    <>
+      <h2>{t('nav.apis')}</h2>
+      <Table label={t('nav.apis')} head={[t('api.kind')]}>
+        {apis.map((a) => (
+          <tr>
+            <ItemName href={link.api(a.id)} name={a.summary}>
+              <ApiPath method={a.method} path={a.path} />
+            </ItemName>
+          </tr>
+        ))}
+      </Table>
+    </>
+  )}
+  {events.length > 0 && (
+    <>
+      <h2>{t('nav.events')}</h2>
+      <Table label={t('nav.events')} head={[t('common.event')]}>
+        {events.map((e) => (
+          <tr>
+            <ItemName href={link.event(e.id)} name={e.purpose || e.id}>
+              <span class={itemPath}>{e.id}</span>
+            </ItemName>
+          </tr>
+        ))}
+      </Table>
+    </>
+  )}
+</Page>

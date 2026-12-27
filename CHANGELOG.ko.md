@@ -1,0 +1,27 @@
+# 변경 이력
+
+[English](CHANGELOG.md)
+
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 형식으로 변경 사항을 기록하고 [Semantic Versioning](https://semver.org/)에 따라 버전을 정합니다.
+
+## [Unreleased]
+
+### 추가
+
+- CLI와 MCP의 배포 검사 결과에 `verdict`와 `allowed`를 추가했습니다. [판정 기준](docs/compatibility.ko.md)을 참고하세요.
+- `bash tools/test-local.sh`로 Docker 없이 CLI, MCP, 섶다리, 포털과 패키지를 검사합니다. Docker 통합 테스트는 `bash tools/test-integration.sh`로 실행합니다.
+- [배포 가이드](docs/distribution.ko.md)에 빌드 도구, 패키지 형식, 필요한 서비스를 정리했습니다.
+
+### 변경
+
+- 커머스 예시를 `examples/commerce/`로 옮겼습니다. 예시 명령은 이 폴더에서 실행합니다.
+- 비공개 npm 패키지 이름을 `@ojak/cli`와 `@ojak/portal`로 변경했습니다. 실행 명령은 `ojak`을 유지합니다. Node.js 22.23.4 이상이 필요합니다.
+- 모의 서버 섶다리를 `platform/seopdari/`로 옮겼습니다. 기존 `MOCK_SERVER_URL`과 `ojak mock`은 그대로 사용할 수 있습니다.
+- 플랫폼 설명서를 설치, 배포, 코드 생성, 운영 등 주제별로 나눴습니다.
+
+### 수정
+
+- 비교 대상이 없을 때 CLI가 호환성을 확인한 것처럼 안내하던 문제를 수정했습니다.
+- 아키텍처 테스트가 `example-client`처럼 하이픈을 포함한 어댑터 이름도 검사합니다.
+- 배포 검사에서 형식이 잘못된 기록을 거부합니다. CLI는 배포 기록을 저장하기 전에 빈 리비전을 거부합니다.
+- 압축을 풀 때 사라진 작업 공간의 심볼릭 링크와 실행 권한을 `bash examples/commerce/tools/prepare-workspace.sh`로 복구할 수 있습니다.

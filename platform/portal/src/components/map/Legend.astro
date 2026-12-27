@@ -1,0 +1,36 @@
+---
+// 맵에 지금 나온 것만 보여 주는 범례. data-key가 그려진 카드나 선의 종류와 같을 때만 보인다(client/map/conditions.ts).
+const { t } = Astro.locals;
+const card = 'inline-block h-3 w-6 border-[1.5px] align-[-0.1em]';
+const line = 'inline-block w-6 border-t-[1.5px] align-[0.25em]';
+const KEYS = [
+  { key: 'service', label: t('legend.service'), mark: `${card} rounded-small border-control-border bg-card` },
+  { key: 'event', label: t('legend.event'), mark: `${card} rounded-pill border-event bg-card` },
+  { key: 'api', label: t('legend.api'), mark: `${card} border-control-border bg-sunken` },
+  { key: 'graphql', label: t('legend.graphql'), mark: `${card} border-graphql bg-sunken` },
+  { key: 'api line', label: t('legend.calls'), mark: `${line} border-line` },
+  {
+    key: 'graphql line',
+    label: t('legend.queries'),
+    mark: 'inline-block h-[1.5px] w-6 bg-[repeating-linear-gradient(90deg,var(--color-graphql)_0_9px,transparent_9px_12px,var(--color-graphql)_12px_14px,transparent_14px_17px)] align-[0.25em]',
+  },
+  { key: 'event line', label: t('legend.publishes'), mark: `${line} border-dashed border-line` },
+];
+const role = 'rounded-pill border px-1.5 text-badge font-semibold';
+---
+
+<p class="my-1.5 flex flex-wrap gap-x-4.5 gap-y-1 text-small text-muted">
+  {KEYS.map(({ key, label, mark }) => (
+    <span data-key={key}>
+      <i class:list={[mark, 'mr-1.5']} />
+      {label}
+    </span>
+  ))}
+  <span>
+    <b class:list={[role, 'border-primary bg-primary text-on-primary']}>{t('legend.provider')}</b>{' '}
+    {t('legend.providerIs')}
+  </span>
+  <span>
+    <b class:list={[role, 'border-accent text-accent']}>{t('legend.consumer')}</b> {t('legend.consumerIs')}
+  </span>
+</p>

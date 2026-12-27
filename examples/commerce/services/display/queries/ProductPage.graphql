@@ -1,0 +1,19 @@
+query ProductPage($productId: ID!, $client: ClientInput!) {
+  productPage(productId: $productId, client: $client) {
+    title
+    sections {
+      __typename
+      id
+      ... on ProductDetailSection {
+        description
+        product { productId name imageUrl price discountedPrice soldOut action { ...ActionFields } }
+      }
+      ... on ReviewSummarySection { averageRating reviewCount }
+    }
+  }
+}
+fragment ActionFields on Action {
+  __typename
+  ... on NavigateAction { url }
+  ... on AddToCartAction { skuId }
+}

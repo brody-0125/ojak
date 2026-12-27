@@ -1,0 +1,16 @@
+[package]
+name = "gateway"
+license = "Apache-2.0"
+version = "1.0.0"
+edition = "2021"
+description = "Common code used with generated code. Handles only Kafka connections, retries and tracing."
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+http = "1"
+rdkafka = { version = "0.38", features = ["cmake-build", "ssl-vendored"] }
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "time", "macros", "sync"] }
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }

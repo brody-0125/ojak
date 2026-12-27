@@ -1,0 +1,8 @@
+service: web-tracking
+language: typescript
+client: fetch
+output: src/api
+uses:
+  storefront-bff:
+    apis:
+      getTracking: all

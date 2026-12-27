@@ -1,0 +1,10 @@
+service: point
+language: go
+output: internal/generated
+events:
+  commerce.member.registered.v1: [memberId]
+  commerce.member.withdrawn.v1: [memberId]
+  commerce.order.confirmed.v1: [holds.pointHoldId]
+  commerce.order.cancelled.v2: [fullyCancelled, refund.point, holds.pointHoldId]
+  commerce.order.completed.v1: [orderId, memberId, paid]
+  commerce.claim.refund-requested.v1: [orderId, refundAmount, pointRestoreAmount]

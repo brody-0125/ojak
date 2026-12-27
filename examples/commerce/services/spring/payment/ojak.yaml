@@ -1,0 +1,8 @@
+service: payment
+language: kotlin
+output: infrastructure/src/main/kotlin
+package: commerce.payment.infrastructure.client
+eventsOutput: events/src/main
+events:
+  commerce.claim.refund-requested.v1: [orderId, claimId, refundAmount]
+  commerce.order.cancelled.v2: [orderId, fullyCancelled, refund.payment]

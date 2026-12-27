@@ -1,0 +1,41 @@
+---
+// 스키마의 필드를 목록으로 보여 준다. 안쪽 객체와 배열의 항목도 이어서 펼친다.
+import type { Schema } from '@/lib/catalog/types';
+import { describeSchema } from '@/lib/views/schema';
+interface Props {
+  schema?: Schema;
+  nested?: boolean;
+}
+const { schema, nested } = Astro.props;
+const { t } = Astro.locals;
+const { fields, choices, type } = describeSchema(schema, t);
+---
+
+{fields.length > 0 ? (
+  <ul class:list={['my-1', nested ? 'list-[circle] border-l border-border pl-5.5' : 'list-disc pl-4.5']}>
+    {fields.map((f) => (
+      <li class="my-1">
+        <code>{f.name}</code>{' '}
+        <span class="text-muted">
+          {f.type}
+          {f.required && t('schema.required')}
+          {f.deprecated && t('schema.deprecated')}
+        </span>
+        {f.description && <span> {f.description}</span>}
+        {f.limits && <div class="text-small text-muted">{f.limits}</div>}
+        {f.nested.map((child) => (
+          <Astro.self schema={child} nested />
+        ))}
+      </li>
+    ))}
+  </ul>
+) : choices.length > 0 ? (
+  choices.map((choice, i) => (
+    <>
+      <p class="text-small text-muted">{choice.title ?? t('schema.option', { number: i + 1 })}</p>
+      <Astro.self schema={choice} />
+    </>
+  ))
+) : (
+  <p class="text-muted">{type}</p>
+)}

@@ -1,0 +1,185 @@
+/*
+ * 서비스 맵(/map/)의 SVG. 카드와 선은 client/map/draw.ts가 그리고, 강조와 흐림은 map의 상태 클래스에 따라 한꺼번에 바뀐다.
+ * 요소마다 유틸리티 클래스를 붙이면 상태마다 모든 요소를 고쳐야 하므로 이 그림만 선택자로 적는다.
+ * 상태: cross(도메인 사이 강조), quiet(태그 숨김), focused(카드 하나를 가리키는 중), on(그 카드와 관계있는 것), chosen(고른 카드)
+ */
+.service-map {
+  touch-action: none;
+  cursor: grab;
+
+  a {
+    cursor: pointer;
+  }
+  a:focus {
+    outline: none;
+  }
+  text {
+    fill: var(--color-text);
+  }
+
+  .card {
+    fill: var(--color-card);
+    stroke: var(--color-line);
+  }
+  .name {
+    fill: var(--color-accent);
+    font-size: var(--text-map-service);
+    font-weight: var(--font-weight-bold);
+  }
+  .sub,
+  .head-line {
+    fill: var(--color-muted);
+    font-size: var(--text-map-detail);
+  }
+  a:is(:hover, :focus-visible) text {
+    text-decoration: underline;
+  }
+
+  :is(.api, .graphql, .event) .name {
+    font-size: var(--text-map-message);
+  }
+  .api .card {
+    fill: var(--color-sunken);
+  }
+  .api .name {
+    fill: var(--color-text);
+  }
+  .graphql .card {
+    fill: var(--color-sunken);
+    stroke: var(--color-graphql);
+  }
+  .graphql .name {
+    fill: var(--color-graphql);
+  }
+  .event .card {
+    stroke: var(--color-event);
+  }
+  .event .name {
+    fill: var(--color-event);
+  }
+  a:hover .card {
+    stroke: var(--color-accent);
+    stroke-width: 2;
+  }
+  .chosen .card {
+    stroke: var(--color-accent);
+    stroke-width: 2.5;
+  }
+  /* 고른 카드와 초점이 있는 카드를 구분하게 초점은 글자색으로 더 굵게 그린다. */
+  a:focus-visible .card {
+    stroke: var(--color-text);
+    stroke-width: 4;
+  }
+
+  .zone {
+    fill: var(--color-sunken);
+    fill-opacity: 0.6;
+    stroke: var(--color-border);
+  }
+  .zone-name {
+    fill: var(--color-muted);
+    font-size: var(--text-map-detail);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .line {
+    fill: none;
+    stroke: var(--color-line);
+    stroke-width: 1.4;
+  }
+  .line.event {
+    stroke-dasharray: 5 4;
+  }
+  .line.graphql {
+    stroke: var(--color-graphql);
+    stroke-dasharray: 9 3 2 3;
+  }
+  .arrow {
+    fill: var(--color-line);
+  }
+  .arrow.graphql {
+    fill: var(--color-graphql);
+  }
+  .arrow.accent {
+    fill: var(--color-accent);
+  }
+  .hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 12;
+  }
+  g:hover > .hit {
+    cursor: help;
+  }
+  .dot {
+    fill: var(--color-accent);
+  }
+  .dot.event {
+    fill: var(--color-event);
+  }
+  .dot.graphql {
+    fill: var(--color-graphql);
+  }
+
+  .tag {
+    pointer-events: none;
+  }
+  .tag rect {
+    stroke: var(--color-accent);
+  }
+  .tag text {
+    font-size: var(--text-map-tag);
+    font-weight: var(--font-weight-semibold);
+  }
+  .tag.provider rect {
+    fill: var(--color-primary);
+    stroke: var(--color-primary);
+  }
+  .tag.provider text {
+    fill: var(--color-on-primary);
+  }
+  .tag.consumer rect {
+    fill: var(--color-card);
+  }
+  .tag.consumer text {
+    fill: var(--color-accent);
+  }
+
+  &.cross .line {
+    stroke-width: 0.8;
+    opacity: 0.8;
+  }
+  &.cross .line.far {
+    opacity: 1;
+    stroke: var(--color-accent);
+    stroke-width: 2.5;
+    marker-end: url(#arrow-accent);
+  }
+  &.quiet .tag {
+    display: none;
+  }
+  &.focused :is(.line, .tag) {
+    opacity: 0.12;
+  }
+  /* 관계없는 카드도 이름은 읽을 수 있게, 흐리게 하는 대신 색을 뺀다. */
+  &.focused a:not(.on) {
+    .card {
+      fill: var(--color-page);
+      stroke: var(--color-border);
+    }
+    text {
+      fill: var(--color-muted);
+      font-weight: var(--font-weight-normal);
+    }
+  }
+  &.focused .on {
+    opacity: 1;
+  }
+  &.focused .line.on {
+    stroke: var(--color-accent);
+    marker-end: url(#arrow-accent);
+  }
+  &.quiet.focused .tag.on {
+    display: inline;
+  }
+}

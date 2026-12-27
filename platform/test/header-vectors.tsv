@@ -1,0 +1,11 @@
+hmac-sha256	test-salt	text	order	1700000000	0	s	hex	{account}	{signature}	-	90c2fcc03d0a54c82e7c1713379c98eadbe518dda5085c79d49bde39ccc6a4b7
+hmac-sha512	test-salt	text	order	1700000000	0	s	base64	{account}	{signature}	-	iVhW8jaa7Qf3OHZ0jG4k5MmRReHzk5IAJ9sc09GOHc+rzO7kRL0b44lKseRhv8gZoiguguVTxhNTbg22G3sQHA==
+hmac-sha1	test-salt	text	order	1700000000	0	s	hex	{account}	{signature}	-	3eb630667a34e10756588637f511f199ddd70707
+hmac-sha256	00ff10ab	hex	주문	1700000000	300	s	base64url	{account}:{expiresAt}	{account}.{expiresAt}.{signature}	-	주문.1700000300.e99nndfBFP3Eptq55JtrTqeSSeywX3_glufXPaXh2Q8
+hmac-sha256	AP8Qqw==	base64	order	1700000000	300	ms	hex	{account}|{issuedAt}|{expiresAt}	{account}:{issuedAt}:{expiresAt}:{signature}	-	order:1700000000000:1700000300000:7d524cbe7f7906f237d575957735cc5fe68126c8dc025c478e719302785c5932
+sha256	test-salt	text	order	1700000000	0	s	hex	{account}{salt}	{signature}	-	514226992c5020ba82bbe53aa93e7f4149210a4165baa006ec3ff0fc2265fb64
+sha512	test-salt	text	order	1700000000	60	s	base64url	{salt}:{account}:{expiresAt}	{expiresAt}.{signature}	-	1700000060.AKqUJjVs6Ur75F_7fXjsqcIgSpvu4Coyd1uKl_X-Chs2Am-nT07Ik4SdVFSFmWIWCdH5I8KK7R0vwgfUKd3X2A
+jwt-hs256	test-salt	text	order	1700000000	300	s	-	-	-	-	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJvcmRlciIsImlhdCI6MTcwMDAwMDAwMCwiZXhwIjoxNzAwMDAwMzAwfQ.VMKUeOEH__qtHbF9nIfZ_shZn01YdBuNTh4WOfTJZaw
+jwt-hs512	test-salt	text	order	1700000000	300	s	-	-	-	-	eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJvcmRlciIsImlhdCI6MTcwMDAwMDAwMCwiZXhwIjoxNzAwMDAwMzAwfQ.UXj_LeOUvZ8OB9O5r0rTDBTFin1CgR8nUk-ar-wD6t1IGY_u8_w846M9HzHI_f5Z3mvC807oKbDSIylNVIEzAA
+jwt-hs256	test-salt	text	주문 "a"	1700000000	60	s	-	-	-	,"iss":"ojak","admin":true,"level":2	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiLso7zrrLggXCJhXCIiLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MTcwMDAwMDA2MCwiaXNzIjoib2phayIsImFkbWluIjp0cnVlLCJsZXZlbCI6Mn0.w7j4Ewhu6OIZzPFk4IZn-QBwrRYu1CKPSTSDWsmWnqA
+jwt-hs512	test-salt	text	order	1700000000	0	s	-	-	-	,"aud":"결제"	eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJvcmRlciIsImlhdCI6MTcwMDAwMDAwMCwiYXVkIjoi6rKw7KCcIn0.h9PC9SYSSqfglafWPqBYzKNjdQpI-sF13qRuGhORcWNEVEYvzT4R7UTEbKBdjxh83h9o128dQ30CekZ0co65tQ

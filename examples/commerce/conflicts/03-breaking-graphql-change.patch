@@ -1,0 +1,12 @@
+diff --git a/specs/graphql/display.graphql b/specs/graphql/display.graphql
+index 83783aa..4febf34 100644
+--- a/specs/graphql/display.graphql
++++ b/specs/graphql/display.graphql
+@@ -51,7 +51,6 @@ type ProductCard {
+   imageUrl: String!
+   price: Int!
+   discountedPrice: Int
+-  soldOut: Boolean!
+   action: Action!
+ }
+ 

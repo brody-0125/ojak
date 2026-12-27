@@ -1,0 +1,13 @@
+# A consumer whose code is not in this repository. When the code moves here, replace this with that project's ojak.yaml.
+service: app
+# Users update at unknown times, so earlier versions stay in use. Run ojak retire for versions that are no longer supported.
+installed: true
+uses:
+  storefront-bff:
+    apis:
+      checkout: all
+      confirmCheckout: all
+      getMyPage: all
+      getTracking: all
+  display:
+    graphql: services/display/queries/{Home,ProductPage}.graphql

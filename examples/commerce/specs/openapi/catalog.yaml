@@ -1,0 +1,362 @@
+openapi: 3.0.3
+info:
+  title: 상품 API
+  version: 1.0.0
+  contact:
+    name: 상품팀
+servers:
+- url: http://localhost:8092/api/v1
+security:
+- serviceKey: []
+paths:
+  /products/{productId}:
+    get:
+      operationId: getProduct
+      summary: 상품 상세
+      tags:
+      - catalog
+      parameters:
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    patch:
+      operationId: updateProduct
+      summary: 상품 수정
+      tags:
+      - catalog
+      parameters:
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProductRequest'
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /skus/batch-get:
+    post:
+      operationId: batchGetSkus
+      summary: SKU와 판매가 일괄 조회
+      tags:
+      - catalog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SkuBatchRequest'
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkuBatch'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /products:
+    post:
+      operationId: createProduct
+      summary: 상품 등록
+      tags:
+      - catalog
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductRequest'
+      responses:
+        '201':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    serviceKey:
+      type: apiKey
+      in: header
+      name: X-Service-Key
+      description: 서비스별 자격 증명
+  schemas:
+    Sku:
+      type: object
+      required:
+      - skuId
+      - barcode
+      - name
+      - price
+      properties:
+        skuId:
+          type: string
+        barcode:
+          type: string
+        name:
+          type: string
+        price:
+          type: integer
+          format: int64
+      example:
+        skuId: SKU-10023
+        barcode: '8801234567890'
+        name: 무선 마우스
+        price: 15900
+    Product:
+      type: object
+      required:
+      - productId
+      - name
+      - description
+      - categoryId
+      - imageUrl
+      - skus
+      properties:
+        productId:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        categoryId:
+          type: string
+        imageUrl:
+          type: string
+        skus:
+          type: array
+          items:
+            $ref: '#/components/schemas/Sku'
+      example:
+        productId: PRD-1002
+        name: 무선 마우스
+        description: 조용한 클릭의 무선 마우스
+        categoryId: CAT-10
+        imageUrl: https://img.example.com/1.jpg
+        skus:
+        - skuId: SKU-10023
+          barcode: '8801234567890'
+          name: 무선 마우스
+          price: 15900
+    SkuBatchRequest:
+      type: object
+      required:
+      - skuIds
+      properties:
+        skuIds:
+          type: array
+          items:
+            type: string
+      example:
+        skuIds:
+        - SKU-10023
+    SkuDetail:
+      type: object
+      required:
+      - skuId
+      - barcode
+      - name
+      - price
+      - productId
+      - imageUrl
+      properties:
+        skuId:
+          type: string
+        barcode:
+          type: string
+        name:
+          type: string
+        price:
+          type: integer
+          format: int64
+        productId:
+          type: string
+        sellerId:
+          type: string
+          description: 상품을 파는 입점 셀러. 직매입 상품이면 없다.
+        imageUrl:
+          type: string
+      example:
+        skuId: SKU-10023
+        barcode: '8801234567890'
+        name: 무선 마우스
+        price: 15900
+        productId: PRD-1002
+        imageUrl: https://img.example.com/1.jpg
+    SkuBatch:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkuDetail'
+      example:
+        items:
+        - skuId: SKU-10023
+          barcode: '8801234567890'
+          name: 무선 마우스
+          price: 15900
+          productId: PRD-1002
+          imageUrl: https://img.example.com/1.jpg
+    CreateProductRequest:
+      type: object
+      required:
+      - name
+      - description
+      - categoryId
+      - imageUrl
+      - skus
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        categoryId:
+          type: string
+        imageUrl:
+          type: string
+        skus:
+          type: array
+          items:
+            $ref: '#/components/schemas/Sku'
+      example:
+        name: 무선 마우스
+        description: 조용한 클릭의 무선 마우스
+        categoryId: CAT-10
+        imageUrl: https://img.example.com/1.jpg
+        skus:
+        - skuId: SKU-10023
+          barcode: '8801234567890'
+          name: 무선 마우스
+          price: 15900
+    UpdateProductRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        imageUrl:
+          type: string
+      example:
+        name: 무선 마우스
+        description: 조용한 클릭의 무선 마우스
+        imageUrl: https://img.example.com/1.jpg
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+        code:
+          type: string
+        detail:
+          type: string
+      example:
+        type: about:blank
+        title: 무선 마우스
+        status: 409
+        code: OUT_OF_STOCK
+        detail: 재고가 부족합니다.

@@ -1,0 +1,211 @@
+openapi: 3.0.3
+info:
+  title: 취소, 반품 API
+  version: 1.0.0
+  contact:
+    name: 주문팀
+servers:
+- url: http://localhost:8098/api/v1
+security:
+- serviceKey: []
+paths:
+  /claims:
+    post:
+      operationId: createClaim
+      summary: 취소, 반품 신청
+      tags:
+      - claim
+      parameters:
+      - name: X-Member-Id
+        in: header
+        required: true
+        schema:
+          type: string
+        description: 호출 서비스가 인증을 마친 회원
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateClaimRequest'
+      responses:
+        '201':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /claims/{claimId}:
+    get:
+      operationId: getClaim
+      summary: 신청 상태
+      tags:
+      - claim
+      parameters:
+      - name: claimId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Member-Id
+        in: header
+        required: true
+        schema:
+          type: string
+        description: 호출 서비스가 인증을 마친 회원
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    serviceKey:
+      type: apiKey
+      in: header
+      name: X-Service-Key
+      description: 서비스별 자격 증명
+  schemas:
+    ClaimLine:
+      type: object
+      required:
+      - orderLineId
+      - quantity
+      properties:
+        orderLineId:
+          type: integer
+          format: int32
+          minimum: 0
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+      example:
+        orderLineId: 1
+        quantity: 2
+    CreateClaimRequest:
+      type: object
+      required:
+      - orderId
+      - type
+      - reason
+      properties:
+        orderId:
+          type: string
+        type:
+          type: string
+          enum:
+          - CANCEL
+          - RETURN
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClaimLine'
+        reason:
+          type: string
+      example:
+        orderId: ord_01JFXQ8Z3N
+        type: CANCEL
+        lines:
+        - orderLineId: 1
+          quantity: 2
+        reason: text
+    Claim:
+      type: object
+      required:
+      - claimId
+      - orderId
+      - type
+      - status
+      properties:
+        claimId:
+          type: string
+        orderId:
+          type: string
+        type:
+          type: string
+          enum:
+          - CANCEL
+          - RETURN
+        status:
+          type: string
+          enum:
+          - REQUESTED
+          - APPROVED
+          - INSPECTED
+          - REFUNDING
+          - COMPLETED
+          - REJECTED
+        refundAmount:
+          type: integer
+          format: int64
+      example:
+        claimId: clm_01JG0A7
+        orderId: ord_01JFXQ8Z3N
+        type: CANCEL
+        status: REQUESTED
+        refundAmount: 1
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+        code:
+          type: string
+        detail:
+          type: string
+      example:
+        type: about:blank
+        title: 무선 마우스
+        status: 409
+        code: OUT_OF_STOCK
+        detail: 재고가 부족합니다.

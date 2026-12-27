@@ -1,0 +1,156 @@
+---
+import ContractTest from '@/components/panels/ContractTest.astro';
+import Proposals from '@/components/panels/Proposals.astro';
+import Dependencies from '@/components/relations/Dependencies.astro';
+import Contacts from '@/components/ui/Contacts.astro';
+import Icon from '@/components/ui/Icon.astro';
+import ApiPath from '@/components/ui/ApiPath.astro';
+import ItemName from '@/components/ui/ItemName.astro';
+import Links from '@/components/ui/Links.astro';
+import Table from '@/components/ui/Table.astro';
+import Page from '@/layouts/Page.astro';
+import { link } from '@/lib/catalog/links';
+import { ofService, serviceById } from '@/lib/catalog/select';
+import { catalog } from '@/lib/catalog/store';
+import { button, notice, itemPath, number } from '@/styles/classes';
+const { t } = Astro.locals;
+const service = serviceById(Astro.params.service);
+if (!service) return new Response(null, { status: 404 });
+const { id, team, domain, language } = service;
+const { apis, queries, published, subscribed } = ofService(id);
+/** 이 서비스가 이벤트를 받는 용도. 하나도 적지 않았으면 그 열을 두지 않는다. */
+const purposeOf = (e: (typeof subscribed)[number]) => e.subscribers.find((x) => x.service === id)?.purpose;
+const explained = subscribed.some(purposeOf);
+---
+
+<Page
+  title={id}
+  trail={[{ name: t('nav.services'), href: '/services/' }]}
+  outline={[
+    service.contacts.length > 0 && { id: 'contacts', name: t('common.contacts') },
+    apis.length > 0 && { id: 'apis', name: t('nav.apis') },
+    queries.length > 0 && { id: 'graphql', name: t('spec.graphql') },
+    published.length > 0 && { id: 'published', name: t('service.publishedEvents') },
+    subscribed.length > 0 && { id: 'subscribed', name: t('service.subscribedEvents') },
+    { id: 'related', name: t('service.related') },
+    service.offers && { id: 'proposals', name: t('proposals.title') },
+    service.test && { id: 'contract-test', name: t('contractTest.title') },
+  ]}
+>
+  {catalog.editUrl && (
+    <a class={button} href={catalog.editUrl} slot="actions">
+      {t('service.editDescription')}
+    </a>
+  )}
+  <a class={button} href={link.map({ focus: id, view: 'messages' })} slot="actions">
+    <Icon name="map" />
+    {t('common.showOnMap')}
+  </a>
+  <Fragment slot="lead">
+    <p class="m-0 text-muted">{service.description ?? service.title}</p>
+    <Links>
+      {team && (
+        <li>
+          {t('common.team')}: <a href={link.team(team)}>{team}</a>
+        </li>
+      )}
+      {domain && <li>{t('service.domainIs', { domain: catalog.domains[domain].title })}</li>}
+      {language && <li>{t('service.languageIs', { language })}</li>}
+      {service.specs.map(({ type }) => (
+        <li>
+          <a href={link.spec(id, type)}>{t('service.spec', { name: t(`spec.${type}`) })}</a>
+        </li>
+      ))}
+      {service.links.map(({ url, title }) => (
+        <li>
+          <a href={url}>{title}</a>
+        </li>
+      ))}
+    </Links>
+    {!service.recorded && <p class={notice}>{t('service.notRecorded')}</p>}
+  </Fragment>
+  {service.contacts.length > 0 && (
+    <>
+      <h2 id="contacts">{t('common.contacts')}</h2>
+      <Contacts of={service.contacts} />
+    </>
+  )}
+
+  {apis.length > 0 && (
+    <>
+      <h2 id="apis">{t('nav.apis')}</h2>
+      <Table label={t('nav.apis')} head={[t('api.kind'), { name: t('api.usedBy'), number: true }]}>
+        {apis.map((a) => (
+          <tr>
+            <ItemName href={link.api(a.id)} name={a.summary}>
+              <ApiPath method={a.method} path={a.path} />
+            </ItemName>
+            <td class={number}>{a.users.length}</td>
+          </tr>
+        ))}
+      </Table>
+    </>
+  )}
+  {queries.length > 0 && (
+    <>
+      <h2 id="graphql">{t('spec.graphql')}</h2>
+      <Table
+        label={t('spec.graphql')}
+        head={[t('mapPanel.operation'), t('api.type'), { name: t('api.usedBy'), number: true }]}
+      >
+        {queries.map((q) => (
+          <tr>
+            <th scope="row">
+              <a href={link.query(q)}>{q.operation}</a>
+            </th>
+            <td>{q.type}</td>
+            <td class={number}>{q.users.length}</td>
+          </tr>
+        ))}
+      </Table>
+    </>
+  )}
+  {published.length > 0 && (
+    <>
+      <h2 id="published">{t('service.publishedEvents')}</h2>
+      <Table
+        label={t('service.publishedEvents')}
+        head={[t('common.event'), { name: t('event.subscribers'), number: true }]}
+      >
+        {published.map((e) => (
+          <tr>
+            <ItemName href={link.event(e.id)} name={e.purpose || e.id}>
+              <span class={itemPath}>{e.id}</span>
+            </ItemName>
+            <td class={number}>{e.subscribers.length}</td>
+          </tr>
+        ))}
+      </Table>
+    </>
+  )}
+  {subscribed.length > 0 && (
+    <>
+      <h2 id="subscribed">{t('service.subscribedEvents')}</h2>
+      <Table
+        label={t('service.subscribedEvents')}
+        head={[t('common.event'), ...(explained ? [t('common.purpose')] : []), t('event.publishedBy')]}
+      >
+        {subscribed.map((e) => (
+          <tr>
+            <ItemName href={link.event(e.id)} name={e.purpose || e.id}>
+              <span class={itemPath}>{e.id}</span>
+            </ItemName>
+            {explained && <td>{purposeOf(e)}</td>}
+            <td>
+              <a href={link.service(e.owner)}>{e.owner}</a>
+            </td>
+          </tr>
+        ))}
+      </Table>
+    </>
+  )}
+  <h2 id="related">{t('service.related')}</h2>
+  <Dependencies of={service} />
+  {service.offers && <Proposals service={id} />}
+  {service.test && <ContractTest {...service.test} />}
+</Page>

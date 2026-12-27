@@ -1,0 +1,67 @@
+---
+// 아직 합의하지 않은 스펙을 보여 주고, 의견을 나누는 MR로 잇는다. service가 없으면 모든 서비스의 제안이다.
+import Command from '@/components/ui/Command.astro';
+import Panel from '@/components/ui/Panel.astro';
+import PanelPart from '@/components/ui/PanelPart.astro';
+import Text from '@/components/ui/Text.astro';
+import { proposalsOf } from '@/lib/catalog/select';
+import type { Change, Proposal } from '@/lib/catalog/types';
+import { addProposal } from '@/lib/command';
+import { badge, row, textButton } from '@/styles/classes';
+interface Props {
+  service?: string;
+}
+const { service } = Astro.props;
+const { t } = Astro.locals;
+const KIND = {
+  Added: 'proposals.added',
+  Changed: 'proposals.changed',
+  Removed: 'proposals.removed',
+} as const satisfies Record<Change['kind'], string>;
+const commandOf = (p: Proposal) =>
+  addProposal(
+    p.service,
+    p.name,
+    p.changes.filter((c) => c.kind !== 'Removed').map((c) => c.id),
+  );
+const proposals = proposalsOf(service).map((p) => ({ ...p, command: commandOf(p) }));
+---
+
+<Panel title={t('proposals.title')} intro={t(service ? 'proposals.introService' : 'proposals.introAll')} id="proposals">
+  <PanelPart>
+    {proposals.length === 0 && <div class="text-muted">{t('proposals.none')}</div>}
+    {proposals.map((p) => (
+      <div class="grid grid-cols-[minmax(0,1fr)] gap-2 not-first:border-t not-first:border-border not-first:pt-3">
+        <div class={row}>
+          <span class={p.merged ? badge.ok : badge.warn}>
+            {t(p.merged ? 'proposals.merged' : 'proposals.inReview')}
+          </span>
+          <strong>{p.name}</strong>
+          <span class="text-muted">
+            <Text of="proposals.revision" values={{ service: p.service, revision: p.revision, at: p.at }} />
+          </span>
+          {p.url?.startsWith('https://') && (
+            <a class={textButton} href={p.url} rel="noreferrer">
+              {t('proposals.comment')}
+            </a>
+          )}
+        </div>
+        {p.changes.length > 0 ? (
+          <ul class="mt-1 list-disc pl-5">
+            {p.changes.map((c) => (
+              <li>
+                {t(KIND[c.kind])}: {c.summary} <span class="text-muted">{c.id}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          !p.merged && (
+            <div class="text-muted">{p.broken ? t('proposals.broken', { contract: p.contract }) : p.contract}</div>
+          )
+        )}
+        {p.command && <Command text={p.command} />}
+        {p.command && p.mock && <div class="text-muted">{t('proposals.mock', { address: p.mock })}</div>}
+      </div>
+    ))}
+  </PanelPart>
+</Panel>

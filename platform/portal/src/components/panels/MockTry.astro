@@ -1,0 +1,61 @@
+---
+// API 페이지의 "호출해 보기". 동작은 client/mock-try.ts에 있다.
+import Field from '@/components/ui/Field.astro';
+import Panel from '@/components/ui/Panel.astro';
+import PanelPart from '@/components/ui/PanelPart.astro';
+import type { MockCall } from '@/lib/catalog/types';
+import { codeInput, select, submitButton } from '@/styles/classes';
+type Props = MockCall;
+const { base, method, path, params, responses, body } = Astro.props;
+const { t } = Astro.locals;
+const MOST_ROWS = 12;
+---
+
+<seopdari-try class="block" data-base={base} data-method={method} data-path={path}>
+  <Panel id="mock" title={t('mock.title')} intro={t('mock.intro')}>
+    <form class="grid gap-3 border-t border-border p-4">
+      <Field id="mock-address" label={t('mock.address')}>
+        <input class={codeInput} id="mock-address" readonly value={base} />
+      </Field>
+      {params.map((p) => (
+        <Field id={`mock-${p.in}-${p.name}`} label={p.name} required={p.required}>
+          <input
+            class={codeInput}
+            id={`mock-${p.in}-${p.name}`}
+            data-param={p.name}
+            data-in={p.in}
+            value={p.value}
+            required={p.required}
+          />
+        </Field>
+      ))}
+      {body && (
+        <Field id="mock-body" label={t('mock.body')}>
+          <textarea
+            class={codeInput}
+            id="mock-body"
+            name="body"
+            rows={Math.min(body.split('\n').length, MOST_ROWS)}
+            set:text={body}
+          />
+        </Field>
+      )}
+      {responses.length > 1 && (
+        <Field id="mock-status" label={t('mock.status')}>
+          <select class:list={[select, 'w-full']} id="mock-status" name="status">
+            {responses.map(({ status, description }, i) => (
+              <option value={i ? status : ''}>{description ? `${status} ${description}` : status}</option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <button class={submitButton} type="submit">
+        {t('mock.call')}
+      </button>
+    </form>
+    <PanelPart role="status" data-out />
+  </Panel>
+</seopdari-try>
+<script>
+  import '@/client/mock-try';
+</script>

@@ -1,0 +1,39 @@
+---
+// 최근에 등록된 버전에서 바뀐 API와 이벤트. 바뀐 내용은 각 페이지의 변경 이력에 있다.
+import Badge from '@/components/ui/Badge.astro';
+import Table from '@/components/ui/Table.astro';
+import Time from '@/components/ui/Time.astro';
+import { link } from '@/lib/catalog/links';
+import { recentChanges } from '@/lib/views/recent';
+const { t } = Astro.locals;
+const rows = recentChanges();
+---
+
+{rows.length > 0 && (
+  <>
+    <h2 id="recent">{t('recent.title')}</h2>
+    <Table label={t('recent.title')} head={[t('changes.date'), t('recent.service'), t('recent.changed')]}>
+      {rows.map(({ service, at, items, more }) => (
+        <tr>
+          <td class="whitespace-nowrap">
+            <Time at={at} />
+          </td>
+          <th scope="row">
+            <a href={link.service(service)}>{service}</a>
+          </th>
+          <td>
+            <ul class="m-0 grid list-none gap-1 p-0">
+              {items.map(({ name, href, added, breaking }) => (
+                <li>
+                  <a href={href}>{name}</a> {added && <Badge>{t('recent.added')}</Badge>}
+                  {breaking && <Badge tone="bad">{t('changes.breaking')}</Badge>}
+                </li>
+              ))}
+              {more > 0 && <li class="text-muted">{t('recent.more', { count: more })}</li>}
+            </ul>
+          </td>
+        </tr>
+      ))}
+    </Table>
+  </>
+)}

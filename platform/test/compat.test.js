@@ -1,0 +1,256 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { apiChanges, canRead, newlyRequired, pairProblems, protoSchema, responseSchema, typeChanges } from '../lib/compatibility/compat.js';
+
+const event = (properties, required = []) => ({ type: 'object', properties, required });
+const text = { type: 'string' };
+const levels = (writer, reader) => canRead(writer, reader).map((p) => `${p.level} ${p.path}`);
+
+test('발행자가 더한 항목은 구독자를 깨뜨리지 않는다', () => assert.deepEqual(levels(event({ a: text, b: text }, ['a', 'b']), event({ a: text }, ['a'])), []));
+test('구독자가 필수로 읽는 항목이 없거나 선택으로 바뀌면 깨진다', () => {
+  assert.deepEqual(levels(event({}), event({ a: text }, ['a'])), ['block a']);
+  assert.deepEqual(levels(event({ a: text }), event({ a: text }, ['a'])), ['block a']);
+});
+test('선택 항목이 없으면 주의만 준다', () => assert.deepEqual(levels(event({}), event({ a: text })), ['warn a']));
+test('안쪽 항목의 타입, 숫자 크기, 모르는 값을 찾는다', () => {
+  const nested = (schema) => event({ lines: { type: 'array', items: event({ v: schema }) } });
+  assert.deepEqual(levels(nested({ type: 'integer' }), nested(text)), ['block lines[].v']);
+  assert.deepEqual(levels(nested({ type: 'integer', format: 'int64' }), nested({ type: 'integer', format: 'int32' })), ['block lines[].v']);
+  assert.deepEqual(levels(nested({ ...text, enum: ['A', 'B'] }), nested({ ...text, enum: ['A'] })), ['block lines[].v']);
+});
+
+const kinds = (values) => protoSchema(`syntax = "proto3"; package p; enum Kind { UNKNOWN = 0; ${values} } message M { Kind kind = 1; }`);
+const proto = (fields) => protoSchema(`syntax = "proto3"; package p; message M { ${fields} }`);
+test('Protobuf: 번호를 reserved로 남겨도 구독자가 쓰는 필드를 지우면 깨진다', () => {
+  assert.deepEqual(levels(proto('reserved 2; string a = 1;'), proto('string a = 1; string b = 2;')), ['block b']);
+  assert.deepEqual(levels(proto('string a = 3;'), proto('string a = 1;')), ['block a']);
+});
+
+const api = (operation, access = {}) => ({ type: 'OPENAPI', content: JSON.stringify({ openapi: '3.0.3', paths: { '/x': { post: { operationId: 'x', ...access, ...operation } } } }) });
+const body = (schema) => ({ content: { 'application/json': { schema } } });
+const use = { caller: 'a', operations: ['x'] };
+test('API: 요청은 제공자가, 응답은 사용자가 읽는 방향으로 비교한다', () => {
+  const op = (request, response) => api({ requestBody: body(request), responses: { 200: body(response) } });
+  const before = op(event({ a: text }, ['a']), event({ r: text }, ['r']));
+  assert.deepEqual(pairProblems(op(event({ a: text }, ['a']), event({ r: text, s: text }, ['r', 's'])), before, use), []);
+  assert.equal(pairProblems(op(event({ a: text, b: text }, ['a', 'b']), event({ r: text }, ['r'])), before, use)[0].path, 'x request.b');
+  assert.equal(pairProblems(op(event({ a: text }, ['a']), event({})), before, use)[0].path, 'x response.r');
+});
+test('API: 쓰지 않는 API의 변경은 무시하고, 승인이 없으면 막는다', () => {
+  const before = api({ responses: { 204: {} } });
+  assert.deepEqual(pairProblems(api({ operationId: 'y', responses: {} }), before, { caller: 'a', operations: [] }), []);
+  const restricted = api({ responses: { 204: {} } }, { 'x-allowed-callers': ['b'] });
+  assert.equal(pairProblems(restricted, before, use)[0].message, 'the caller is not approved');
+});
+
+const integer = { type: 'integer' }, date = { ...text, format: 'date' };
+const response = (schema, components = {}) => ({ type: 'OPENAPI', content: JSON.stringify({ openapi: '3.1.0', paths: { '/x': { get: { operationId: 'x', responses: { 200: body(schema) } } } }, components }) });
+const blocks = (now, built) => pairProblems(now, built, use).filter((p) => p.level === 'block').map((p) => p.path);
+/** 이름, 새 스키마, 사용자가 코드를 만든 스키마, 막혀야 하는 곳 */
+const CHANGES = [
+  ['allOf 안에서 지운 필드', { allOf: [event({ b: text }, ['b'])] }, { allOf: [event({ a: text, b: text }, ['a', 'b'])] }, ['x response.a']],
+  ['oneOf에 하나뿐인 종류의 타입', { oneOf: [event({ a: integer }, ['a'])] }, { oneOf: [event({ a: text }, ['a'])] }, ['x response.a']],
+  ['oneOf에 새로 생긴 종류', { oneOf: [event({ card: text }, ['card']), event({ bank: text }, ['bank'])] }, { oneOf: [event({ card: text }, ['card']), event({ point: text }, ['point'])] }, ['x response']],
+  ['oneOf 옆에 공통으로 적은 필드', { ...event({ id: integer }, ['id']), oneOf: [event({ a: text }), event({ b: text })] }, { ...event({ id: text }, ['id']), oneOf: [event({ a: text }), event({ b: text })] }, ['x response.id']],
+  ['map의 값 타입', { type: 'object', additionalProperties: integer }, { type: 'object', additionalProperties: text }, ['x response{}']],
+  ['null을 허용하게 된 필드(3.0)', event({ a: { ...text, nullable: true } }, ['a']), event({ a: text }, ['a']), ['x response.a']],
+  ['null을 허용하게 된 필드(3.1)', event({ a: { type: ['string', 'null'] } }, ['a']), event({ a: text }, ['a']), ['x response.a']],
+  ['date에서 date-time으로', event({ a: { ...text, format: 'date-time' } }), event({ a: date }), ['x response.a']],
+  ['바꾸지 않은 3.1의 null 허용', event({ a: { type: ['string', 'null'] } }), event({ a: { type: ['string', 'null'] } }), []],
+  ['표기만 바꾼 null 허용', event({ a: { anyOf: [text, { type: 'null' }] } }), event({ a: { ...text, nullable: true } }), []],
+  ['null을 더는 보내지 않음', event({ a: text }), event({ a: { type: ['string', 'null'] } }), []],
+  ['날짜를 문자열로 읽음', event({ a: date }), event({ a: text }), []],
+];
+for (const [name, now, built, expected] of CHANGES) test(`API 응답: ${name}`, () => assert.deepEqual(blocks(response(now), response(built)), expected));
+
+test('API: $ref로 적은 응답과 파라미터, path에 적은 공통 파라미터도 비교한다', () => {
+  const doc = (item, components) => ({ type: 'OPENAPI', content: JSON.stringify({ openapi: '3.0.3', paths: { '/x': item }, components }) });
+  const shared = (schema) => doc({ get: { operationId: 'x', responses: { 200: { $ref: '#/components/responses/R' } } } }, { responses: { R: body(schema) } });
+  assert.deepEqual(blocks(shared(event({ b: text })), shared(event({ a: text }, ['a']))), ['x response.a']);
+  const get = { operationId: 'x', responses: { 204: {} } }, q = { in: 'query', name: 'q', required: true, schema: text };
+  const plain = doc({ get });
+  assert.deepEqual(blocks(doc({ parameters: [q], get }), plain), ['x q']);
+  const byRef = doc({ get: { ...get, parameters: [{ $ref: '#/components/parameters/Q' }] } }, { parameters: { Q: q } });
+  assert.deepEqual(blocks(byRef, plain), ['x q']);
+  assert.deepEqual(blocks(byRef, byRef), []);
+});
+test('자기 자신을 참조하는 타입도 끝까지 비교하고 멈춘다', () => {
+  const tree = (name) => response({ $ref: '#/components/schemas/Node' }, { schemas: { Node: event({ [name]: text, children: { type: 'array', items: { $ref: '#/components/schemas/Node' } } }, [name]) } });
+  assert.deepEqual(blocks(tree('a'), tree('a')), []);
+  assert.deepEqual(blocks(tree('b'), tree('a')), ['x response.a']);
+  assert.deepEqual(levels(proto('string a = 1; M next = 2;'), proto('string a = 1; M next = 2;')), []);
+  assert.deepEqual(levels(proto('M next = 2;'), proto('string a = 1; M next = 2;')), ['block a']);
+});
+test('Protobuf: 모든 숫자 타입과 map을 읽고, 전송 방식이나 범위가 달라지면 막는다', () => {
+  for (const type of ['uint32', 'uint64', 'sint32', 'sint64', 'fixed32', 'fixed64', 'sfixed32', 'sfixed64', 'float', 'double', 'bool', 'bytes']) assert.deepEqual(levels(proto(`${type} a = 1;`), proto(`${type} a = 1;`)), [], type);
+  for (const [now, built] of [['uint32', 'int32'], ['int32', 'sint32'], ['float', 'double'], ['map<string, int64>', 'map<string, string>'], ['map<int32, string>', 'map<string, string>'], ['int32', 'map<string, int32>']]) {
+    assert.equal(levels(proto(`${now} a = 1;`), proto(`${built} a = 1;`)).length, 1, `${now}를 ${built}로 읽음`);
+  }
+  assert.deepEqual(levels(proto('int32 a = 1;'), proto('int64 a = 1;')), []);
+});
+test('이벤트에 더한 필수 필드만 고른다', () => {
+  const contract = (schema) => ({ type: 'JSON', content: JSON.stringify(schema) });
+  const before = contract(event({ a: text, b: text, lines: { type: 'array', items: event({ sku: text }, ['sku']) } }, ['a']));
+  const after = contract(event({ a: text, b: text, c: text, d: text, lines: { type: 'array', items: event({ sku: text, qty: integer }, ['sku', 'qty']) } }, ['a', 'b', 'c']));
+  assert.deepEqual(newlyRequired(before, after), ['b', 'c', 'lines[].qty']);
+  assert.deepEqual(newlyRequired(before, before), []);
+});
+
+/** 요청 본문이 schema인 API. more에는 바꿔 볼 부분을 적는다. */
+const takes = (schema, more = {}, components = {}) => ({ type: 'OPENAPI', content: JSON.stringify({ openapi: '3.1.0', paths: { '/x': { post: { operationId: 'x', requestBody: body(schema), responses: { 204: {} }, ...more } } }, components }) });
+const all = (now, built) => pairProblems(now, built, use).map((p) => `${p.level} ${p.path}`);
+const one = (schema) => event({ a: schema });
+/** 이름, 새 요청 스키마, 이전 요청 스키마, 나와야 하는 문제. 두 스키마를 바꾸면 조건이 느슨해진 것이라 문제가 없어야 한다. */
+const STRICTER = [
+  ['maxLength가 줄어듦', one({ ...text, maxLength: 10 }), one({ ...text, maxLength: 50 }), ['block x request.a']],
+  ['minLength가 생김', one({ ...text, minLength: 1 }), one(text), ['block x request.a']],
+  ['maximum이 생김', one({ ...integer, maximum: 5 }), one(integer), ['block x request.a']],
+  ['경계를 뺀 범위(3.0)', one({ type: 'number', maximum: 5, exclusiveMaximum: true }), one({ type: 'number', maximum: 5 }), ['block x request.a']],
+  ['경계를 뺀 범위(3.1)', one({ type: 'number', exclusiveMinimum: 0 }), one({ type: 'number', minimum: 0 }), ['block x request.a']],
+  ['minItems가 생김', one({ type: 'array', items: text, minItems: 1 }), one({ type: 'array', items: text }), ['block x request.a']],
+  ['배열 안의 조건', one({ type: 'array', items: { ...text, maxLength: 3 } }), one({ type: 'array', items: text }), ['block x request.a[]']],
+  ['allOf 안의 조건', one({ allOf: [{ ...text, maxLength: 9 }, { maxLength: 5 }] }), one({ ...text, maxLength: 9 }), ['block x request.a']],
+  ['multipleOf가 생김', one({ ...integer, multipleOf: 10 }), one({ ...integer, multipleOf: 5 }), ['block x request.a']],
+  ['uniqueItems가 생김', one({ type: 'array', items: text, uniqueItems: true }), one({ type: 'array', items: text }), ['block x request.a']],
+  ['pattern이 생김', one({ ...text, pattern: '^A' }), one(text), ['block x request.a']],
+];
+for (const [name, now, built, expected] of STRICTER) test(`API 요청의 조건: ${name}`, () => {
+  assert.deepEqual(all(takes(now), takes(built)), expected);
+  assert.deepEqual(all(takes(built), takes(now)), []);
+  assert.deepEqual(all(takes(now), takes(now)), []);
+});
+test('API 요청의 조건: 표기만 다르거나, 보내는 값이 정해져 있고 조건에 맞으면 문제로 보지 않는다', () => {
+  assert.deepEqual(all(takes(one({ ...integer, exclusiveMaximum: 10 })), takes(one({ ...integer, maximum: 9 }))), []);
+  assert.deepEqual(all(takes(one({ ...text, minLength: 0 })), takes(one(text))), []);
+  assert.deepEqual(all(takes(one({ ...text, maxLength: 3, pattern: '^[A-Z]+$' })), takes(one({ ...text, enum: ['ABC'] }))), []);
+  assert.deepEqual(all(takes(one({ ...text, maxLength: 2 })), takes(one({ ...text, enum: ['ABC'] }))), ['block x request.a']);
+});
+test('API 요청의 조건: 어느 쪽이 엄격한지 계산할 수 없으면 확인하라고 알린다', () => {
+  assert.deepEqual(all(takes(one({ ...text, pattern: '^A' })), takes(one({ ...text, pattern: '^B' }))), ['warn x request.a']);
+  assert.deepEqual(all(takes(one({ ...text, format: 'email' })), takes(one(text))), ['warn x request.a']);
+});
+test('API 요청: 받지 않게 된 필드는 거절되면 막고, 무시되면 확인하라고 알린다', () => {
+  const before = takes(event({ a: text, b: text }));
+  assert.deepEqual(all(takes({ ...event({ a: text }), additionalProperties: false }), before), ['block x request.b']);
+  assert.deepEqual(all(takes(event({ a: text })), before), ['warn x request.b']);
+});
+test('API 요청: 본문이 필수가 되거나 content type이 바뀌면 막는다', () => {
+  const plain = takes(one(text)), none = takes(one(text), { requestBody: undefined }), required = takes(one(text), { requestBody: { required: true, ...body(one(text)) } });
+  assert.deepEqual([all(required, plain), all(required, none), all(plain, none), all(plain, required)], [['block x request'], ['block x request'], [], []]);
+  assert.deepEqual(all(none, plain), ['warn x request']);
+  assert.deepEqual(all(takes(one(text), { requestBody: { content: { 'multipart/form-data': { schema: one(text) } } } }), plain), ['block x request']);
+  assert.deepEqual(all(takes(one(text), { requestBody: { content: { 'text/csv': {}, 'application/json; charset=utf-8': { schema: one(text) } } } }), plain), []);
+});
+test('API 파라미터: 배열을 적는 방식과 조건을 비교하고, 없어진 파라미터를 알린다', () => {
+  const list = (more) => takes(one(text), { parameters: [{ name: 'q', in: 'query', schema: { type: 'array', items: text }, ...more }] });
+  assert.deepEqual(all(list({ explode: false }), list()), ['block x q']);
+  assert.deepEqual(all(list({ explode: true, style: 'form' }), list()), []);
+  assert.deepEqual(all(list({ schema: { type: 'array', items: text, maxItems: 5 } }), list()), ['block x q']);
+  assert.deepEqual(all(takes(one(text)), list()), ['warn x q']);
+});
+test('API 인증: 이름이 아니라 방식과 scope를 비교한다', () => {
+  const key = { type: 'apiKey', in: 'header', name: 'X-Service-Key' }, oauth = { type: 'oauth2', flows: {} };
+  const secured = (security, securitySchemes) => takes(one(text), { security }, { securitySchemes });
+  const before = secured([{ k: [] }], { k: key });
+  assert.deepEqual(all(before, takes(one(text))), ['block x']);
+  assert.deepEqual(all(takes(one(text)), before), []);
+  assert.deepEqual(all(secured([{ renamed: [] }], { renamed: { ...key, name: 'x-service-key' } }), before), []);
+  assert.deepEqual(all(secured([{ k: [] }], { k: { ...key, name: 'X-Other' } }), before), ['block x']);
+  assert.deepEqual(all(secured([{ o: ['read', 'write'] }], { o: oauth }), secured([{ o: ['read'] }], { o: oauth })), ['block x']);
+  assert.deepEqual(all(before, secured([{ k: [] }, { o: [] }], { k: key, o: oauth })), ['warn x']);
+});
+test('API 응답: 헤더와 content type을 비교한다', () => {
+  const gives = (r) => takes(one(text), { responses: { 200: { ...body(one(text)), ...r } } }), etag = (required) => gives({ headers: { ETag: { required, schema: text } } });
+  assert.deepEqual(all(gives({}), etag(true)), ['block x response header ETag']);
+  assert.deepEqual(all(gives({}), etag(false)), ['warn x response header ETag']);
+  assert.deepEqual(all(gives({ headers: { etag: { required: true, schema: text } } }), etag(true)), []);
+  assert.deepEqual(all(gives({ content: { 'text/csv': { schema: text } } }), gives({})), ['block x response']);
+  assert.deepEqual(all(gives({ content: { 'application/hal+json': { schema: one(text) } } }), gives({})), []);
+});
+test('API: springdoc이 적는 */*는 JSON으로 읽는다', () => {
+  const as = (type, schema = one(text)) => takes(one(text), { requestBody: { content: { [type]: { schema } } }, responses: { 200: { content: { [type]: { schema } } } } });
+  for (const [now, built] of [['*/*', 'application/json'], ['application/json', '*/*'], ['application/*', '*/*'], ['*/*', '*/*']]) assert.deepEqual(all(as(now), as(built)), [], `${built} -> ${now}`);
+  assert.deepEqual(all(as('*/*', event({})), as('*/*', event({ a: text }, ['a']))).filter((p) => p.includes('response')), ['block x response.a']);
+  assert.deepEqual(responseSchema({ content: JSON.stringify({ paths: { '/x': { get: { operationId: 'x', responses: { 200: { content: { 'application/xml': { schema: { type: 'object' } }, '*/*': { schema: text } } } } } } } }) }, 'x'), text);
+});
+test('자리마다 타입이 다른 배열은 자리별로 비교한다', () => {
+  const pair = (...prefixItems) => event({ p: { type: 'array', prefixItems } }), list = event({ p: { type: 'array', items: text } }), int = { type: 'integer' };
+  assert.deepEqual(levels(pair(text, text), pair(text, int)), ['block p[1]']);
+  assert.deepEqual(levels(pair(text, int), list), ['block p[1]']);
+  assert.deepEqual([levels(pair(text, int), pair(text, int)), levels(pair(text, text), list)], [[], []]);
+  const api = (schema) => ({ type: 'OPENAPI', content: JSON.stringify({ openapi: '3.1.0', paths: { '/x': { get: { operationId: 'x', responses: { 200: body(schema) } } } } }) });
+  assert.deepEqual(typeChanges(api(pair(text, text)), api(pair(text, int))), [{ path: 'x response.p[1]', before: 'integer', after: 'string' }]);
+});
+test('응답과 이벤트에서는 길이나 정규식 조건을 비교하지 않는다', () => assert.deepEqual(levels(one(text), one({ ...text, maxLength: 5, pattern: '^A' })), []));
+
+test('버전 비교: 모든 API를 보고, 호출 권한과 구현 여부는 바뀐 것만 알린다', () => {
+  const doc = (ops) => ({ type: 'OPENAPI', content: JSON.stringify({ openapi: '3.0.3', paths: Object.fromEntries(Object.entries(ops).map(([id, op]) => [`/${id}`, { get: { operationId: id, responses: { 204: {} }, ...op } }])) }) });
+  const changes = (now, built) => apiChanges(doc(now), doc(built)).map((p) => `${p.level} ${p.path}`);
+  const same = { a: { 'x-allowed-callers': ['cart'] }, b: { 'x-draft': ['cart'] }, c: {} };
+  assert.deepEqual(changes(same, same), []);
+  assert.deepEqual(changes({ a: { 'x-allowed-callers': ['order'] }, b: {} }, same), ['block a', 'block c']);
+  assert.deepEqual(changes({ ...same, c: { 'x-allowed-callers': ['cart'] } }, same), ['warn c']);
+  assert.deepEqual(changes({ ...same, d: {} }, same), []);
+});
+test('Protobuf enum은 이름이 아니라 번호로 읽는다', () => {
+  const read = (now, built) => canRead(kinds(now), kinds(built)).map((p) => `${p.level} ${p.message}`);
+  assert.deepEqual(read('A = 1; B = 2;', 'A = 1;'), ['warn unknown value: B']);
+  assert.deepEqual(read('A = 2; B = 1;', 'A = 1; B = 2;'), ['block A is sent as 2, which is read as B', 'block B is sent as 1, which is read as A']);
+  assert.deepEqual(read('A = 3;', 'A = 1;'), ['block A is sent as 3, which is read as an unknown value']);
+  assert.deepEqual(read('ALPHA = 1;', 'A = 1;'), ['warn the value 1 was renamed from A to ALPHA. Check that it means the same']);
+  assert.deepEqual(read('', 'A = 1;'), []);
+  assert.deepEqual(read('option allow_alias = true; A = 1; ALPHA = 1;', 'A = 1;'), []);
+});
+test('Protobuf의 bytes를 문자열로 읽으면 막는다', () => {
+  assert.deepEqual(levels(proto('bytes a = 1;'), proto('string a = 1;')), ['block a']);
+  assert.deepEqual(levels(proto('string a = 1;'), proto('bytes a = 1;')), ['block a']);
+  assert.deepEqual(levels(proto('repeated bytes a = 1;'), proto('repeated string a = 1;')), ['block a[]']);
+});
+
+const pay = (kind, fields) => event({ kind: { type: 'string', enum: [kind] }, ...fields }, ['kind', ...Object.keys(fields)]);
+test('이름 없는 종류의 필드가 바뀌면 모르는 종류라고 하지 않고 그 필드를 한 번만 알린다', () => {
+  const found = (writer, reader) => canRead(writer, reader).map((p) => `${p.path}: ${p.message}`), number = { type: 'integer' };
+  const before = { oneOf: [pay('card', { no: text }), pay('point', { used: number })] };
+  assert.deepEqual(found({ oneOf: [pay('card', { no: number }), pay('point', { used: number })] }, before), ['no: type integer is read as string']);
+  assert.deepEqual(found({ oneOf: [pay('card', {}), pay('point', { used: number })] }, before), ['no: a required field is missing']);
+  assert.deepEqual(found({ oneOf: [...before.oneOf, pay('bank', { no: text })] }, before), ['body: unknown variant: object']);
+  const shared = (type) => ({ allOf: [event({ id: type }, ['id']), before] });
+  assert.deepEqual(found(shared(number), shared(text)), ['id: type integer is read as string']);
+});
+test('필수 필드만 다르게 적은 oneOf는 응답에서는 객체 하나로 비교하고, 요청에서는 조건으로 비교한다', () => {
+  const plain = event({ id: text, email: text, phone: text }, ['id']), either = { ...plain, oneOf: [{ required: ['email'] }, { required: ['phone'] }] };
+  assert.deepEqual([canRead(plain, either), canRead(either, plain), canRead(either, either, '', [], true)], [[], [], []]);
+  assert.deepEqual(canRead(plain, either, '', [], true).map((p) => p.level), ['block']);
+});
+
+test('요청에 enum을 더하면 이제 받는 값을 알린다', () => {
+  const messages = canRead({ type: 'string' }, { type: 'string', enum: ['A', 'B'] }, 'v', [], true).map((p) => p.message);
+  assert.deepEqual(messages, ['now accepts only: A, B']);
+});
+
+test('API: exact and subtype media ranges take precedence over broader wildcards', () => {
+  const content = { '*/*': { schema: text }, 'application/*': { schema: text }, 'Application/JSON; charset=utf-8': { schema: integer } };
+  const op = (content) => api({ requestBody: { content }, responses: { 200: { content } } });
+  const consumer = op(body(text).content);
+  for (const entries of [Object.entries(content), Object.entries(content).reverse()]) {
+    assert.deepEqual(blocks(op(Object.fromEntries(entries)), consumer), ['x request', 'x response']);
+  }
+  assert.deepEqual(blocks(op({ '*/*': { schema: text }, 'application/*': { schema: integer } }), consumer), ['x request', 'x response']);
+  assert.deepEqual(blocks(op({ '*/*': { schema: integer }, 'application/json': { schema: text } }), consumer), []);
+});
+
+test('API: losing every success response blocks both a version diff and a consumer check', () => {
+  const before = api({ responses: { 200: body(text) } });
+  const after = api({ responses: { 404: {} } });
+  assert.deepEqual(blocks(after, before), ['x response']);
+  assert.deepEqual(apiChanges(after, before).map((p) => [p.level, p.path]), [['block', 'x response']]);
+  assert.deepEqual(blocks(api({ responses: { 200: body(text), 404: {} } }), before), []);
+});
+
+test('API: empty media maps produce a blocking result instead of a TypeError', () => {
+  const brokenBody = takes(text, { requestBody: { content: {} } });
+  assert.deepEqual(blocks(takes(text), brokenBody), ['x request']);
+  const param = (content) => takes(text, { parameters: [{ in: 'query', name: 'q', content }] });
+  assert.deepEqual(blocks(param({}), param(body(text).content)), ['x q']);
+  assert.deepEqual(blocks(param(body(text).content), param({})), ['x q']);
+});

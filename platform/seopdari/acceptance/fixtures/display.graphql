@@ -1,0 +1,85 @@
+# mockId: Display GraphQL : 1.0
+type Query {
+  stock(sku: String!): Int
+  page(slug: String!, client: ClientInput!): Page
+  productPage(productId: ID!, client: ClientInput!): Page
+}
+
+input ClientInput {
+  platform: Platform!
+  appVersion: String!
+}
+
+enum Platform { WEB IOS ANDROID }
+
+type Page {
+  id: ID!
+  title: String!
+  sections: [Section!]!
+}
+
+interface Section {
+  id: ID!
+}
+
+type HeroBannerSection implements Section {
+  id: ID!
+  imageUrl: String!
+  altText: String!
+  action: Action
+}
+
+type ProductCarouselSection implements Section {
+  id: ID!
+  heading: String!
+  products: [ProductCard!]!
+}
+
+type ProductDetailSection implements Section {
+  id: ID!
+  product: ProductCard!
+  description: String!
+}
+
+type ReviewSummarySection implements Section {
+  id: ID!
+  averageRating: Float
+  reviewCount: Int!
+}
+
+type ProductCard {
+  productId: ID!
+  name: String!
+  imageUrl: String!
+  price: Int!
+  discountedPrice: Int
+  soldOut: Boolean!
+  action: Action!
+}
+
+union Action = NavigateAction | AddToCartAction
+
+type NavigateAction { url: String! }
+
+type AddToCartAction { skuId: ID! }
+
+"백오피스 전용. 게시할 때마다 버전이 남는다."
+type Mutation {
+  savePageDraft(input: PageDraftInput!): PageVersion!
+  publishPage(slug: String!): PageVersion!
+}
+
+input PageDraftInput {
+  slug: String!
+  title: String!
+  "섹션 구성. 각 항목은 type과 설정값을 가진다."
+  sectionsJson: String!
+}
+
+type PageVersion {
+  slug: String!
+  version: Int!
+  status: PageStatus!
+}
+
+enum PageStatus { DRAFT PUBLISHED }

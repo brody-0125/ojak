@@ -1,0 +1,250 @@
+[
+ {
+  "name": "valid",
+  "success": true,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "charset content type",
+  "success": true,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "extra field",
+  "success": true,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "empty array",
+  "success": true,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "missing required field",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "missing root field",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "number as string",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "decimal for integer",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "below minimum",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "over int32",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "null value",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "array instead of object",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "status 201",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "status 204 empty",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "status 302",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "declared 400 with problem",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "declared 400 with wrong body",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "declared 401 with problem",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "undeclared 500",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "text/plain content type",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "problem content type on 200",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "no content type",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "invalid JSON",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "empty body",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "slow 12s",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "connection closed",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/availability?skuIds=SKU-10023"
+  }
+ },
+ {
+  "name": "order valid",
+  "success": true,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/orders/example"
+  }
+ },
+ {
+  "name": "order unknown enum",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/orders/example"
+  }
+ },
+ {
+  "name": "order bad date-time",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/orders/example"
+  }
+ },
+ {
+  "name": "order null optional",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/orders/example"
+  }
+ },
+ {
+  "name": "order nested type",
+  "success": false,
+  "request": {
+   "method": "GET",
+   "url": "/api/v1/orders/example"
+  }
+ }
+]

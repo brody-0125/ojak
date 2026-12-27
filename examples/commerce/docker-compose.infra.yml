@@ -1,0 +1,66 @@
+# 커머스 예시의 인프라. 공통 Kafka와 Ojak의 서버는 platform/local/compose.yml에 있고, 여기에는 서비스별 PostgreSQL과 Redis, 관측 도구를 둔다.
+include:
+  - path: [../../platform/local/compose.yml, auth/compose.yml]
+
+x-pg: &pg
+  image: postgres:17-alpine
+  environment: { POSTGRES_USER: app, POSTGRES_PASSWORD: temp, POSTGRES_DB: app }
+  healthcheck: { test: ["CMD-SHELL", "pg_isready -U app"], interval: 2s, timeout: 3s, retries: 30 }
+x-redis: &redis
+  image: redis:7-alpine
+  command: ["redis-server", "--save", "", "--appendonly", "no"]
+
+services:
+  # 관측. 서비스는 alloy로 추적을 보내고 로그는 파일로 남긴다. 화면은 http://localhost:3000이다.
+  alloy:
+    image: grafana/alloy:v1.23.0
+    command: [run, --disable-reporting, --storage.path=/tmp/alloy, /etc/alloy/config.alloy]
+    ports: ["4318:4318"]
+    volumes: ["./observability/alloy.alloy:/etc/alloy/config.alloy:ro", "${LOGS:-/tmp/commerce-msa-logs}:/logs:ro"]
+  tempo:
+    image: grafana/tempo:3.1.2
+    command: [-config.file=/etc/tempo.yaml]
+    ports: ["3200:3200"]
+    volumes: ["./observability/tempo.yaml:/etc/tempo.yaml:ro"]
+  loki:
+    image: grafana/loki:3.7.11
+    command: [-config.file=/etc/loki.yaml]
+    ports: ["3101:3100"]
+    volumes: ["./observability/loki.yaml:/etc/loki.yaml:ro"]
+  mimir:
+    image: grafana/mimir:3.2.7
+    command: [-config.file=/etc/mimir.yaml]
+    ports: ["9009:9009"]
+    volumes: ["./observability/mimir.yaml:/etc/mimir.yaml:ro"]
+  grafana:
+    image: grafana/grafana:13.4.1
+    ports: ["3000:3000"]
+    environment:
+      # 이 컴퓨터에서만 쓰는 예시라 로그인 없이 연다.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Editor
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_USERS_DEFAULT_LANGUAGE: ko-KR
+    volumes:
+      - ./observability/datasources.yaml:/etc/grafana/provisioning/datasources/all.yaml:ro
+      - ./observability/dashboards.yaml:/etc/grafana/provisioning/dashboards/all.yaml:ro
+      - ./observability/dashboards:/var/lib/grafana/dashboards:ro
+
+  order-db: { <<: *pg, ports: ["5501:5432"] }
+  payment-db: { <<: *pg, ports: ["5502:5432"] }
+  wms-db: { <<: *pg, ports: ["5503:5432"] }
+  inventory-db: { <<: *pg, ports: ["5504:5432"] }
+  shipping-db: { <<: *pg, ports: ["5505:5432"] }
+  display-db: { <<: *pg, ports: ["5506:5432"] }
+  point-db: { <<: *pg, ports: ["5507:5432"] }
+  promotion-db: { <<: *pg, ports: ["5508:5432"] }
+  claim-db: { <<: *pg, ports: ["5509:5432"] }
+  settlement-db: { <<: *pg, ports: ["5510:5432"] }
+
+  wms-redis: { <<: *redis, ports: ["6603:6379"] }
+  inventory-redis: { <<: *redis, ports: ["6604:6379"] }
+  shipping-redis: { <<: *redis, ports: ["6605:6379"] }
+  display-redis: { <<: *redis, ports: ["6606:6379"] }
+  bff-redis: { <<: *redis, ports: ["6607:6379"] }

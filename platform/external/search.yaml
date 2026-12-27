@@ -1,0 +1,6 @@
+# A service replaced by a mock server
+service: search
+events:
+  commerce.catalog.product-changed.v1: all
+  commerce.inventory.availability-changed.v1: all
+  commerce.review.published.v1: all

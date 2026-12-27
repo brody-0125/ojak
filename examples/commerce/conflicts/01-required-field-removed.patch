@@ -1,0 +1,38 @@
+diff --git a/specs/json-schema/order.confirmed.v1.schema.json b/specs/json-schema/order.confirmed.v1.schema.json
+index 8af493d..c9214cb 100644
+--- a/specs/json-schema/order.confirmed.v1.schema.json
++++ b/specs/json-schema/order.confirmed.v1.schema.json
+@@ -8,8 +8,7 @@
+     "memberId",
+     "confirmedAt",
+     "lines",
+-    "amounts",
+-    "holds"
++    "amounts"
+   ],
+   "properties": {
+     "orderId": {
+@@ -85,23 +84,6 @@
+           "format": "int64"
+         }
+       }
+-    },
+-    "holds": {
+-      "type": "object",
+-      "required": [
+-        "reservationId"
+-      ],
+-      "properties": {
+-        "reservationId": {
+-          "type": "string"
+-        },
+-        "couponHoldId": {
+-          "type": "string"
+-        },
+-        "pointHoldId": {
+-          "type": "string"
+-        }
+-      }
+     }
+   }
+ }

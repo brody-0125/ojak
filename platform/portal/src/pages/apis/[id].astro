@@ -1,0 +1,72 @@
+---
+import Access from '@/components/contract/Access.astro';
+import AddCommand from '@/components/contract/AddCommand.astro';
+import Changes from '@/components/contract/Changes.astro';
+import Operation from '@/components/contract/Operation.astro';
+import Users from '@/components/contract/Users.astro';
+import MockTry from '@/components/panels/MockTry.astro';
+import Icon from '@/components/ui/Icon.astro';
+import Links from '@/components/ui/Links.astro';
+import Text from '@/components/ui/Text.astro';
+import Page from '@/layouts/Page.astro';
+import { link } from '@/lib/catalog/links';
+import { apiById } from '@/lib/catalog/store';
+import { button, notice } from '@/styles/classes';
+const { t } = Astro.locals;
+const api = apiById(Astro.params.id!);
+if (!api) return new Response(null, { status: 404 });
+const { service, operation, team, callers } = api;
+---
+
+<Page
+  title={api.summary}
+  trail={[{ name: t('nav.apis'), href: '/apis/' }]}
+  outline={[
+    { id: 'use', name: t('common.howToUse') },
+    { id: 'users', name: t('common.usedBy') },
+    { id: 'contract', name: t('api.requestAndResponse') },
+    { id: 'changes', name: t('changes.title') },
+    { id: 'mock', name: t('mock.title') },
+  ]}
+>
+  <a class={button} href={link.map({ focus: api.id })} slot="actions">
+    <Icon name="map" />
+    {t('common.showOnMap')}
+  </a>
+  <Fragment slot="lead">
+    <p class="m-0 font-mono text-panel wrap-anywhere text-muted">
+      <strong class="text-text">{api.method}</strong> {api.path}
+    </p>
+    <Links>
+      <li>
+        <Text of="api.operationOf" values={{ operation, service }} href={link.service(service)} />
+      </li>
+      {team && (
+        <li>
+          {t('common.team')}: <a href={link.team(team)}>{team}</a>
+        </li>
+      )}
+      <li>
+        <Access api={api} />
+      </li>
+    </Links>
+    {api.description && <p class="mb-0">{api.description}</p>}
+  </Fragment>
+  <h2 id="use">{t('common.howToUse')}</h2>
+  <p>{t('api.runInProject')}</p>
+  <AddCommand service={service} operation={operation} fields={api.fields} />
+  <p>{callers ? <Text of="api.approved" values={{ services: callers.join(', '), service }} /> : t('api.noApproval')}</p>
+
+  {api.serverOnly && <p>{t('api.serverOnly')}</p>}
+  {api.draft && <p class={notice}>{t('api.draft')}</p>}
+
+  <h2 id="users">{t('common.usedBy')}</h2>
+  <Users users={api.users} />
+
+  <h2 id="contract">{t('api.requestAndResponse')}</h2>
+  <Operation api={api} />
+
+  <h2 id="changes">{t('changes.title')}</h2>
+  <Changes changes={api.changes} />
+  <MockTry {...api.mock} />
+</Page>

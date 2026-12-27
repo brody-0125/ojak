@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Ojak</title>
+<script>
+  document.documentElement.style.colorScheme = localStorage.getItem('theme') ?? 'light dark';
+  // Keycloak에는 돌아올 주소를 이 페이지 하나만 등록한다. 보던 화면으로 돌아가면 그 화면이 로그인을 마친다.
+  const back = sessionStorage.getItem('signed-in-back');
+  sessionStorage.removeItem('signed-in-back');
+  const { pathname, search } = new URL(back && back.startsWith('/') ? back : '/', location.origin);
+  location.replace(pathname + search + location.hash);
+</script>

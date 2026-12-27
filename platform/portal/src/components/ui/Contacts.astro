@@ -1,0 +1,22 @@
+---
+// 서비스나 팀에 대해 물어볼 사람
+import Links from '@/components/ui/Links.astro';
+import type { Contact } from '@/lib/catalog/types';
+interface Props {
+  of: Contact[];
+}
+---
+
+<Links>
+  {Astro.props.of.map((one) => (
+    <li class="min-w-0 break-all">
+      {'email' in one ? (
+        <a href={`mailto:${encodeURIComponent(one.email).replace('%40', '@')}`}>{one.email}</a>
+      ) : one.url ? (
+        <a href={one.url}>@{one.user}</a>
+      ) : (
+        `@${one.user}`
+      )}
+    </li>
+  ))}
+</Links>

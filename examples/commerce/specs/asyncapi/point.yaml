@@ -1,0 +1,53 @@
+asyncapi: 3.0.0
+info:
+  title: point 이벤트
+  version: 1.0.0
+  contact:
+    name: 마케팅팀
+servers:
+  local:
+    host: localhost:9092
+    protocol: kafka
+channels:
+  memberRegistered:
+    address: commerce.member.registered.v1
+  memberWithdrawn:
+    address: commerce.member.withdrawn.v1
+  orderConfirmed:
+    address: commerce.order.confirmed.v1
+  orderCancelled:
+    address: commerce.order.cancelled.v2
+  orderCompleted:
+    address: commerce.order.completed.v1
+  claimRefundRequested:
+    address: commerce.claim.refund-requested.v1
+operations:
+  onMemberRegistered:
+    action: receive
+    channel:
+      $ref: '#/channels/memberRegistered'
+    description: 적립금 계좌 개설
+  onMemberWithdrawn:
+    action: receive
+    channel:
+      $ref: '#/channels/memberWithdrawn'
+    description: 적립금 소멸
+  onOrderConfirmed:
+    action: receive
+    channel:
+      $ref: '#/channels/orderConfirmed'
+    description: 적립금 사용 확정
+  onOrderCancelled:
+    action: receive
+    channel:
+      $ref: '#/channels/orderCancelled'
+    description: 적립금 복구
+  onOrderCompleted:
+    action: receive
+    channel:
+      $ref: '#/channels/orderCompleted'
+    description: 구매 적립
+  onClaimRefundRequested:
+    action: receive
+    channel:
+      $ref: '#/channels/claimRefundRequested'

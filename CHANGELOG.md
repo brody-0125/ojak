@@ -1,0 +1,27 @@
+# Changelog
+
+[한국어](CHANGELOG.ko.md)
+
+This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- CLI and MCP deployment reports include `verdict` and `allowed`. See the [decision table](docs/compatibility.md).
+- Run `bash tools/test-local.sh` to test the CLI, MCP, Seopdari, portal and packaged modules without Docker. Run `bash tools/test-integration.sh` for Docker integration tests.
+- The [distribution guide](docs/distribution.md) lists build tools, package formats and required services.
+
+### Changed
+
+- The commerce workspace now lives in `examples/commerce/`. Run example commands there.
+- The private npm packages are now `@ojak/cli` and `@ojak/portal`. The executable is still `ojak`. Node.js 22.23.4 or later is required.
+- The mock service now lives in `platform/seopdari/`. Existing integrations can keep using `MOCK_SERVER_URL` and `ojak mock`.
+- The platform reference links to separate guides for setup, deployment, code generation and operations.
+
+### Fixed
+
+- A check with no integrations no longer prints a positive compatibility message.
+- Architecture tests now check hyphenated adapter names such as `example-client`.
+- Deployment checks reject malformed records. The CLI rejects blank revisions before writing deployment records.
+- `bash examples/commerce/tools/prepare-workspace.sh` restores missing workspace links and executable permissions after extraction.

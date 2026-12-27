@@ -1,0 +1,33 @@
+asyncapi: 3.0.0
+info:
+  title: promotion 이벤트
+  version: 1.0.0
+  contact:
+    name: 마케팅팀
+servers:
+  local:
+    host: localhost:9092
+    protocol: kafka
+channels:
+  memberRegistered:
+    address: commerce.member.registered.v1
+  orderConfirmed:
+    address: commerce.order.confirmed.v1
+  orderCancelled:
+    address: commerce.order.cancelled.v2
+operations:
+  onMemberRegistered:
+    action: receive
+    channel:
+      $ref: '#/channels/memberRegistered'
+    description: 가입 쿠폰 지급
+  onOrderConfirmed:
+    action: receive
+    channel:
+      $ref: '#/channels/orderConfirmed'
+    description: 쿠폰 사용 확정
+  onOrderCancelled:
+    action: receive
+    channel:
+      $ref: '#/channels/orderCancelled'
+    description: 쿠폰 복구

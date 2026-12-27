@@ -1,0 +1,48 @@
+---
+import Table from '@/components/ui/Table.astro';
+import Text from '@/components/ui/Text.astro';
+import Page from '@/layouts/Page.astro';
+import { catalog } from '@/lib/catalog/store';
+import { healthChecks } from '@/lib/views/health';
+import { codes } from '@/styles/classes';
+const { t } = Astro.locals;
+const { editUrl, sync } = catalog;
+const checks = healthChecks(t);
+---
+
+<Page title={t('health.title')}>
+  <p>
+    {t('health.intro')} {editUrl && <a href={editUrl}>{t('health.edit')}</a>}{' '}
+    {sync && <Text of="health.checkedAt" values={{ at: sync.checkedAt }} />}
+  </p>
+  <Table label={t('health.title')}>
+    {checks.map(({ id, title, count }) => (
+      <tr>
+        <th scope="row">{count ? <a href={`#${id}`}>{title}</a> : title}</th>
+        <td>{count || t('common.none')}</td>
+      </tr>
+    ))}
+  </Table>
+  {checks
+    .filter(({ count }) => count > 0)
+    .map(({ id, title, fix, count, teams }) => (
+      <section id={id}>
+        <h2>{title}</h2>
+        <p>{fix}</p>
+        <Table label={title} head={[t('common.team'), t('common.itemCount', { count })]}>
+          {teams.map(({ name, href, items }) => (
+            <tr>
+              <th scope="row">{href ? <a href={href}>{name}</a> : name}</th>
+              <td>
+                <div class={codes}>
+                  {items.map((item) => (
+                    <a href={item.href}>{item.name}</a>
+                  ))}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </Table>
+      </section>
+    ))}
+</Page>

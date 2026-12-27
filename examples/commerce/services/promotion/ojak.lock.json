@@ -1,0 +1,39 @@
+{
+  "ojak": "1.0.0",
+  "delivery": {
+    "attempts": 5
+  },
+  "contracts": {
+    "commerce.member.registered.v1": {
+      "version": "1",
+      "sha256": "63488a6d857ee3dca724edeef5c049f6892ceac2916b85bab21f38a23ab59b7f",
+      "fields": [
+        "memberId",
+        "registeredAt"
+      ]
+    },
+    "commerce.order.cancelled.v2": {
+      "version": "1",
+      "sha256": "302fd4812717e3519f21ef1727a23497376dc3ab74a73fe8899569ace86af910",
+      "fields": [
+        "fullyCancelled",
+        "holds.couponHoldId"
+      ]
+    },
+    "commerce.order.confirmed.v1": {
+      "version": "1",
+      "sha256": "266b2d177d49549be3dcdb9cc79de87c7b664013adbe95b39286b2dd55bfc3d3",
+      "fields": [
+        "holds.couponHoldId"
+      ]
+    }
+  },
+  "files": {
+    "internal/generated/events/model_member_registered.go": "787148b3c95abc5396781c240dd3dbf2e96028bb4e2aa6ec7d47ab0b66acf8c7",
+    "internal/generated/events/model_order_cancelled_v2.go": "454464a824fc3f8d964b6c0f478c0267909afcb0c1a28e50e338c2a90bb8d91e",
+    "internal/generated/events/model_order_cancelled_v2_holds.go": "08770ddc2e9b07ceb8b1b3991496b951f06341e2aabb2e519668dca21a39dbf1",
+    "internal/generated/events/model_order_confirmed.go": "73bb27e024c36e53b46ba105bc0d76471f383c7bc85bd441a3d41366c33bf170",
+    "internal/generated/events/topics.go": "40da3154b331946d1047bc751afcea7bf2a06cc63f2521664731b2ad4d71c379",
+    "internal/generated/events/utils.go": "fb2e5fcb9825a42e4cb2d1f06bba284745a7e6798899d124997bcb661269e02b"
+  }
+}

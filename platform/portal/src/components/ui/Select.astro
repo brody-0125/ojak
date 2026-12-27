@@ -1,0 +1,14 @@
+---
+// 이름표가 위에 붙은 목록. 그 밖의 속성은 select에 그대로 붙는다.
+import type { HTMLAttributes } from 'astro/types';
+import { fieldLabel, select } from '@/styles/classes';
+type Props = Omit<HTMLAttributes<'select'>, 'class'> & { label: string };
+const { label, ...rest } = Astro.props;
+---
+
+<label class="grid min-w-0 gap-1">
+  <span class={fieldLabel}>{label}</span>
+  <select class:list={[select, 'w-full']} {...rest}>
+    <slot />
+  </select>
+</label>

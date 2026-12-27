@@ -1,0 +1,134 @@
+# Platform rules. A change needs review by the platform owners.
+
+# Addresses that ojak connects to. Replace them with your servers before you distribute ojak, so that developers, coding agents and
+# commit hooks do not have to set anything. The environment variables REGISTRY_URL, KEYCLOAK_REALM_URL, MOCK_SERVER_URL, PORTAL_URL and TEMPO_URL come first when set.
+addresses:
+  registry: http://localhost:8070
+  keycloakRealm: http://localhost:8180/realms/platform
+  mockServer: http://localhost:8586
+  portal: http://localhost:3100
+  tempo: http://localhost:3200   # Only for ojak usage
+
+# Group in the registry where the contracts are kept. The environment variable REGISTRY_GROUP comes first when set.
+registryGroup: commerce
+
+# Where people ask for access or report a problem, such as the address of a chat channel. It is shown when an account has no permission.
+# support: https://chat.example.com/platform
+
+# Prefix of the Kafka topic names. ojak creates and changes only topics and grants that start with it.
+# Protobuf packages and the folders under specs/proto start with the same name.
+topicPrefix: commerce.
+
+# For each environment, whether the impact check before deployment only reports (report) or blocks the deployment (block).
+# Switch to block starting with the environments where declarations match real use. Check the match with ojak usage.
+deployGate:
+  dev: report
+  staging: report
+  prod: block
+
+http:                         # REST calls between services. The values are examples. Set them from the response times of your APIs.
+  # timeoutMs is the total limit including retries and waits, attemptMs the limit of one request, attempts the maximum number of tries.
+  defaults: { timeoutMs: 3000, attemptMs: 1000, attempts: 2 }
+  # If an exception in ojak.yaml exceeds these values, no code is generated.
+  limits: { timeoutMs: 10000, attempts: 3 }
+
+delivery:
+  body: plain                 # The body holds only the message. No schema ID in front of it.
+  compression: [none, gzip]   # Decided from the results of platform/interop.
+  headers: [ce_id, ce_type, ce_source, ce_time, traceparent]
+  # default applies when the spec says nothing. A subscriber changes it with delivery.attempts in ojak.yaml, a topic owner with the channel bindings.
+  attempts: { default: 5, min: 3, max: 10 }
+  partitions: { default: 3, min: 3 }
+  replicas: 1                 # Value for the local environment with one broker. Use 3 in operation.
+  deadLetter: { partitions: 1, days: 3 }
+  freshness: PT1M             # An event must be published within this time after it happens.
+
+retention:                    # Retention of events in days. When the default is longer than the maximum, the maximum applies.
+  default: 7
+  max:
+    none: 30
+    indirect: 7               # can identify a person when combined with other data, such as memberId
+    direct: 3                 # email, name, phone number, address
+
+# An API that returns names, phone numbers and other direct personal data must limit its callers with x-allowed-callers, or know whose data is asked for.
+# It knows that when this request header is required, or when every way to call it takes one of these tokens (names of bearer security schemes).
+identity:
+  header: X-Member-Id
+  tokens: [customerToken]
+
+usage:
+  # Consumer groups that tests create briefly
+  ignoreGroups: [e2e-, ojak-]
+  # Gateways that call services on behalf of customers and devices. Their calls count as calls without a named caller
+  gateways: [auth-gateway]
+
+contractTest:
+  # How to get a token for APIs that need a logged-in caller. The name on the left is the security scheme in the spec.
+  # secretEnv is the environment variable that holds the client secret. OJAK_BEARER_TOKEN, when set, is used instead.
+  tokens:
+    customerToken: { issuer: "http://localhost:8180/realms/commerce", client: contract-test, secretEnv: OJAK_TEST_CUSTOMER_SECRET }
+  # Service key sent to APIs that take one, and the service it belongs to. These are development keys of the example. OJAK_SERVICE_KEY, when set, is used instead.
+  serviceKey: "temp-{caller}-key"
+  caller: storefront-bff
+  # Values put into test requests. Use ones that exist in the example data. Without one, the example in the spec is used.
+  values:
+    skuIds: SKU-10023
+    skuId: SKU-10023
+    productId: PRD-1002
+    X-Member-Id: mem_01JABC4T7K
+
+# People who can approve a proposal MR. A team name is info.contact.name of the spec, a person is a GitLab user name.
+approval:
+  teams:
+    상품팀: [catalog-dev1, catalog-dev2]
+    전시팀: [display-dev1, display-dev2]
+    주문팀: [order-dev1, order-dev2]
+    결제팀: [payment-dev1, payment-dev2]
+    정산팀: [settlement-dev1, settlement-dev2]
+    물류팀: [logistics-dev1, logistics-dev2]
+    회원팀: [member-dev1, member-dev2]
+    마케팅팀: [marketing-dev1, marketing-dev2]
+    프론트팀: [front-dev1, front-dev2]
+    플랫폼팀: [platform-dev1, platform-dev2]
+  # Service accounts whose approval does not count. Accounts that GitLab marks as bots are left out without listing them
+  bots: []
+  # Owning teams of services that have no spec
+  services: { app: 프론트팀, web: 프론트팀, web-tracking: 프론트팀, backoffice: 프론트팀, terminal: 물류팀 }
+
+# Services whose contracts and deployment records each repository may change. The left side is the GitLab project path (CI_PROJECT_PATH).
+# CI does not publish contracts of repositories or services that are not listed here. For a new repository, add one line in the platform repository.
+repositories:
+  commerce/commerce-core: [claim, order, payment, settlement, wms]
+  commerce/front: [web, web-tracking]
+  commerce/app: [app]
+  commerce/backoffice: [backoffice]
+  commerce/cart: [cart]
+  commerce/catalog: [catalog]
+  commerce/display: [display]
+  commerce/inventory: [inventory]
+  commerce/member: [member]
+  commerce/notification: [notification]
+  commerce/point: [point]
+  commerce/promotion: [promotion]
+  commerce/review: [review]
+  commerce/search: [search]
+  commerce/shipping: [shipping]
+  commerce/storefront-bff: [storefront-bff]
+  commerce/terminal: [terminal]
+
+# Common packages used by generated code (platform/runtime). Publish them first with ci/runtime.yml; the README explains it in "Publishing the common packages".
+# Never install these names from a public registry: they are not published there, and someone else could register them.
+# The names and versions must match the package files in platform/runtime. The Go name is the address of the platform repository and the folder of the module.
+runtime:
+  java: { package: commerce.gateway, artifact: "commerce:gateway", version: 1.0.0 }
+  typescript: { package: "@commerce/gateway", version: 1.0.0 }
+  go: { package: gitlab.example.com/commerce/platform/platform/runtime/go, version: 1.0.0 }
+  # For Rust, write the name used in code, so _ instead of -. git is the platform repository; Cargo reads the crates from the tag of that version.
+  # If you have a Cargo registry, write registry: <its name in .cargo/config.toml> instead of git.
+  rust: { kafka: gateway, http: gateway_http, version: 1.0.0, git: "https://gitlab.example.com/commerce/platform.git" }
+
+# Values ojak init writes into .gitlab-ci.yml. Replace them with your platform repository and image.
+ci:
+  project: commerce/platform
+  ref: "1.0.0"
+  image: registry.example.com/platform/ojak:1.0.0

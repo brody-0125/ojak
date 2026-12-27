@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package commerce.wms.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "commerce/shipping/internal/api/adapter/generated/wmsv1;wmsv1";
+option java_multiple_files = true;
+option java_package = "commerce.wms.v1";
+
+// commerce.wms.outbound-shortage.v1 · 피킹 결품 확정
+message OutboundShortage {
+  string order_id = 2;
+  repeated MissingLine missing_lines = 3;
+  // true면 결품을 뺀 나머지 상품을 계속 출고한다.
+  bool continues = 5;
+
+  message MissingLine {
+    string sku_id = 1;
+    int32 quantity = 2;
+  }
+}

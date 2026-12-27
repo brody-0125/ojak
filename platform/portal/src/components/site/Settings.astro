@@ -1,0 +1,51 @@
+---
+// 언어와 테마. 언어는 누르면 페이지를 다시 열므로, 고르는 것만으로 바뀌는 목록 대신 버튼으로 둔다.
+import Icon from '@/components/ui/Icon.astro';
+import Menu from '@/components/ui/Menu.astro';
+import { nameOf } from '@/i18n/locales';
+import { LOCALES } from '@/i18n/server';
+import { checkLine, fieldLabel, menuItem } from '@/styles/classes';
+const { t, locale } = Astro.locals;
+const THEMES = [
+  { value: '', name: t('settings.system') },
+  { value: 'light', name: t('settings.light') },
+  { value: 'dark', name: t('settings.dark') },
+];
+---
+
+<Menu quiet class="right-0 gap-3 p-3">
+  <Fragment slot="label">
+    <Icon name="globe" />
+    <span class="max-sm:sr-only">{t('settings.title')}</span>
+  </Fragment>
+  <div role="group" aria-labelledby="settings-language">
+    <span class={fieldLabel} id="settings-language">
+      {t('settings.language')}
+    </span>
+    {LOCALES.map((one) => (
+      <button
+        class:list={[menuItem, 'group/item -mx-3 px-3']}
+        type="button"
+        lang={one}
+        aria-current={one === locale ? 'true' : undefined}
+        data-language={one}
+      >
+        <Icon name="check" class="not-group-aria-[current=true]/item:invisible" />
+        {nameOf(one)}
+      </button>
+    ))}
+  </div>
+  <fieldset data-theme-choice>
+    <legend class={fieldLabel}>{t('settings.theme')}</legend>
+    {THEMES.map(({ value, name }) => (
+      <label class={checkLine}>
+        <input class="size-4.5 accent-primary" type="radio" name="theme" value={value} />
+        {name}
+      </label>
+    ))}
+  </fieldset>
+</Menu>
+<script>
+  import '@/client/language';
+  import '@/client/theme';
+</script>

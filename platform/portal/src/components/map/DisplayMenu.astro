@@ -1,0 +1,21 @@
+---
+// 그릴 것은 그대로 두고 보이는 방법만 바꾸는 조건
+import Check from '@/components/ui/Check.astro';
+import Menu from '@/components/ui/Menu.astro';
+import Select from '@/components/ui/Select.astro';
+import { catalog } from '@/lib/catalog/store';
+const { t } = Astro.locals;
+const hasDomains = catalog.services.some((s) => s.domain);
+---
+
+<Menu stretch label={t('map.display')} name="map-menu" class="min-w-64 gap-3 p-3">
+  <div data-cards>
+    <Select label={t('map.groupBy')} name="group">
+      <option value="">{t('map.groupNothing')}</option>
+      {hasDomains && <option value="domain">{t('common.domain')}</option>}
+      <option value="team">{t('common.team')}</option>
+    </Select>
+  </div>
+  {hasDomains && <Check name="cross" value="1" label={t('map.cross')} />}
+  <Check name="animate" value="1" label={t('map.animate')} />
+</Menu>

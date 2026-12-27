@@ -1,0 +1,24 @@
+---
+// 터미널에 붙여 넣는 명령과 복사 버튼. 동작은 client/command.ts에 있다.
+import Icon from './Icon.astro';
+import { codeInput, quietButton } from '@/styles/classes';
+interface Props {
+  text: string;
+}
+const { t } = Astro.locals;
+---
+
+<ojak-command class="my-2 block">
+  <div class="flex items-start gap-2 rounded-panel border border-border py-1.5 pr-1.5 pl-4">
+    <pre class="m-0 min-w-0 flex-1 self-center rounded-none bg-transparent p-0 py-1 wrap-anywhere whitespace-pre-wrap"><code data-command>{Astro.props.text}</code></pre>
+    <button class:list={[quietButton, 'text-control']} type="button">
+      <Icon name="copy" />
+      {t('command.copy')}
+    </button>
+  </div>
+  <p class="m-0 mt-1 text-small text-muted empty:hidden" role="status"></p>
+  <textarea class={codeInput} readonly hidden rows="3" aria-label={t('command.text')}></textarea>
+</ojak-command>
+<script>
+  import '@/client/command';
+</script>

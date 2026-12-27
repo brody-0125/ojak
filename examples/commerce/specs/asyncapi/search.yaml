@@ -1,0 +1,30 @@
+asyncapi: 3.0.0
+info:
+  title: search 이벤트
+  version: 1.0.0
+  contact:
+    name: 상품팀
+servers:
+  local:
+    host: localhost:9092
+    protocol: kafka
+channels:
+  catalogProductChanged:
+    address: commerce.catalog.product-changed.v1
+  reviewPublished:
+    address: commerce.review.published.v1
+  inventoryAvailabilityChanged:
+    address: commerce.inventory.availability-changed.v1
+operations:
+  onCatalogProductChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/catalogProductChanged'
+  onReviewPublished:
+    action: receive
+    channel:
+      $ref: '#/channels/reviewPublished'
+  onInventoryAvailabilityChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/inventoryAvailabilityChanged'

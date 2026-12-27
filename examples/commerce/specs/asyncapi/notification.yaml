@@ -1,0 +1,70 @@
+asyncapi: 3.0.0
+info:
+  title: notification 이벤트
+  version: 1.0.0
+  contact:
+    name: 플랫폼팀
+servers:
+  local:
+    host: localhost:9092
+    protocol: kafka
+channels:
+  memberRegistered:
+    address: commerce.member.registered.v1
+  memberWithdrawn:
+    address: commerce.member.withdrawn.v1
+  orderConfirmed:
+    address: commerce.order.confirmed.v1
+  orderCancelled:
+    address: commerce.order.cancelled.v2
+  paymentRefunded:
+    address: commerce.payment.refunded.v1
+  claimReturnApproved:
+    address: commerce.claim.return-approved.v1
+  shippingStatusChanged:
+    address: commerce.shipping.status-changed.v1
+  shippingDelivered:
+    address: commerce.shipping.delivered.v1
+  wmsOutboundShipped:
+    address: commerce.wms.outbound-shipped.v1
+operations:
+  onMemberRegistered:
+    action: receive
+    channel:
+      $ref: '#/channels/memberRegistered'
+    description: 가입 환영 메일 발송
+  onMemberWithdrawn:
+    action: receive
+    channel:
+      $ref: '#/channels/memberWithdrawn'
+    description: 수신 설정 삭제
+  onOrderConfirmed:
+    action: receive
+    channel:
+      $ref: '#/channels/orderConfirmed'
+    description: 주문 확정 알림
+  onOrderCancelled:
+    action: receive
+    channel:
+      $ref: '#/channels/orderCancelled'
+    description: 주문 취소 알림
+  onPaymentRefunded:
+    action: receive
+    channel:
+      $ref: '#/channels/paymentRefunded'
+  onClaimReturnApproved:
+    action: receive
+    channel:
+      $ref: '#/channels/claimReturnApproved'
+  onShippingStatusChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/shippingStatusChanged'
+  onShippingDelivered:
+    action: receive
+    channel:
+      $ref: '#/channels/shippingDelivered'
+  onWmsOutboundShipped:
+    action: receive
+    channel:
+      $ref: '#/channels/wmsOutboundShipped'

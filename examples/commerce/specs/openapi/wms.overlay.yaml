@@ -1,0 +1,40 @@
+overlay: 1.0.0
+info: { title: wms 확장 필드, version: 1.0.0 }
+extends: ./wms.yaml
+actions:
+  - target: $.paths['/tasks'].get
+    update: {x-allowed-callers: [terminal]}
+  - target: $.paths['/tasks/claim-next'].post
+    update: {x-allowed-callers: [terminal]}
+  - target: $.paths['/tasks/{taskId}'].get
+    update: {x-allowed-callers: [terminal]}
+  - target: $.paths['/tasks/{taskId}/scans'].post
+    update: {x-allowed-callers: [terminal]}
+  - target: $.paths['/scan-batches'].post
+    update: {x-allowed-callers: [terminal]}
+  - target: $.paths['/tasks/{taskId}/shortages'].post
+    update: {x-allowed-callers: [terminal]}
+  - target: $.paths['/tasks/{taskId}/inspections'].post
+    update: {x-allowed-callers: [terminal]}
+  - target: $.paths['/tasks/{taskId}/complete'].post
+    update: {x-allowed-callers: [terminal]}
+  - target: $.paths['/tasks/{taskId}/release'].post
+    update: {x-allowed-callers: [terminal]}
+  - target: $.paths['/outbound-orders/{outboundOrderId}/packages'].post
+    update: {x-allowed-callers: [terminal], x-client-policy: {attemptMs: 4000, timeoutMs: 8000}}
+  - target: $.paths['/packages/{packageId}/ship'].post
+    update: {x-allowed-callers: [terminal]}
+  - target: $.paths['/locations/{barcode}/stocks'].get
+    update: {x-allowed-callers: [terminal]}
+  - target: $.paths['/skus/by-barcode/{barcode}'].get
+    update: {x-allowed-callers: [terminal]}
+  - target: $.paths['/inbound-orders'].post
+    update: {x-allowed-callers: [backoffice]}
+  - target: $.paths['/outbound-orders/{outboundOrderId}'].get
+    update: {x-allowed-callers: [backoffice]}
+  - target: $.paths['/outbound-orders/by-order/{orderId}/cancellation'].put
+    update: {x-allowed-callers: [claim]}
+  - target: $.components.schemas.DeviceSessionRequest.properties.workerBadge
+    update: {x-privacy: indirect}
+  - target: $.components.schemas.DeviceSession.properties.workerBadge
+    update: {x-privacy: indirect}

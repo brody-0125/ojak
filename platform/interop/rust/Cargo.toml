@@ -1,0 +1,17 @@
+[package]
+name = "interop"
+license = "Apache-2.0"
+version = "1.0.0"
+edition = "2024"
+
+[workspace]
+
+[dependencies]
+prost = "0.14"
+prost-types = "0.14"
+rdkafka = { version = "0.38", features = ["cmake-build", "zstd"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+
+[build-dependencies]
+prost-build = "0.14"
+protox = "0.9"

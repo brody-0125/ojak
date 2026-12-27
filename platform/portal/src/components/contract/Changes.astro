@@ -1,0 +1,85 @@
+---
+// API나 이벤트가 버전마다 어떻게 바뀌었는지. 바로 앞 버전과 견준 결과는 platform/lib/history.js가 만든다.
+import Badge from '@/components/ui/Badge.astro';
+import Codes from '@/components/ui/Codes.astro';
+import Table from '@/components/ui/Table.astro';
+import Time from '@/components/ui/Time.astro';
+import type { VersionChange } from '@/lib/catalog/types';
+interface Props {
+  changes: VersionChange[];
+}
+const { t } = Astro.locals;
+const LABEL = {
+  parameterAdded: t('changes.parameterAdded'),
+  parameterChanged: t('changes.parameterChanged'),
+  parameterRemoved: t('changes.parameterRemoved'),
+  requestAdded: t('changes.requestAdded'),
+  requestChanged: t('changes.requestChanged'),
+  requestRemoved: t('changes.requestRemoved'),
+  responseAdded: t('changes.responseAdded'),
+  responseChanged: t('changes.responseChanged'),
+  responseRemoved: t('changes.responseRemoved'),
+  bodyAdded: t('changes.bodyAdded'),
+  bodyChanged: t('changes.bodyChanged'),
+  bodyRemoved: t('changes.bodyRemoved'),
+};
+const groups = (details: VersionChange['details']) => [...Map.groupBy(details, (d) => LABEL[`${d.part}${d.kind}`])];
+const { changes } = Astro.props;
+---
+
+{changes.length === 0 ? (
+  <p>{t('changes.none')}</p>
+) : (
+  <Table label={t('changes.title')} head={[t('changes.version'), t('changes.date'), t('changes.what')]}>
+    {changes.map((change) => (
+      <tr>
+        <th scope="row">{change.version}</th>
+        <td class="whitespace-nowrap">
+          <Time at={change.at} />
+        </td>
+        <td>
+          {change.breaking && (
+            <p class="mt-0 mb-1">
+              <Badge tone="bad">{t('changes.breaking')}</Badge>
+            </p>
+          )}
+          {change.kind === 'Added' ? (
+            t('changes.newApi')
+          ) : change.details.length === 0 ? (
+            t('changes.other')
+          ) : (
+            <dl class="m-0 grid gap-y-1.5">
+              {groups(change.details).map(([label, all]) => (
+                <div>
+                  <dt>{label}</dt>
+                  <dd class="m-0">
+                    {all.some((d) => !d.values) && <Codes of={all.filter((d) => !d.values).map((d) => d.path)} />}
+                    {all.map(
+                      (d) =>
+                        d.values && (
+                          <>
+                            <code>{d.path}</code>
+                            <ul class="mt-0.5 mb-1.5 list-disc pl-4.5 text-small">
+                              {d.values.map(({ name, before, after }) => (
+                                <li>
+                                  {t('changes.value', {
+                                    name,
+                                    before: before ?? t('changes.unset'),
+                                    after: after ?? t('changes.unset'),
+                                  })}
+                                </li>
+                              ))}
+                            </ul>
+                          </>
+                        ),
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </td>
+      </tr>
+    ))}
+  </Table>
+)}

@@ -1,0 +1,106 @@
+---
+import Header from '@/components/site/Header.astro';
+import Sidebar from '@/components/site/Sidebar.astro';
+import Contents, { type Part } from '@/components/ui/Contents.astro';
+import Text from '@/components/ui/Text.astro';
+import { catalog } from '@/lib/catalog/store';
+import { notice } from '@/styles/classes';
+import '@/styles/global.css';
+
+const SITE = 'Ojak';
+interface Props {
+  title: string;
+  /** 이 페이지가 속한 목록과 서비스. 제목 위에 링크로 적는다. */
+  trail?: { name: string; href: string }[];
+  /** 목록이나 맵처럼 화면의 너비를 모두 쓰는 페이지 */
+  wide?: boolean;
+  /** 목록에 있는 항목의 수. 제목 옆에 적는다. */
+  count?: number;
+  /** 긴 페이지의 차례. 넓은 화면에서는 본문의 오른쪽에 둔다. 차례 위에 둘 내용은 lead에 넣는다. */
+  outline?: Part[];
+}
+const { title, trail, wide, count, outline } = Astro.props;
+const { sync } = catalog;
+const { t } = Astro.locals;
+---
+
+<!doctype html>
+<html lang={Astro.locals.locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; base-uri 'none'" />
+    <title>{title === SITE ? title : `${title} | ${SITE}`}</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline src="/theme.js"></script>
+  </head>
+  <body class="flex min-h-screen flex-col">
+    <a
+      class="absolute -top-20 left-2 z-5 rounded-control bg-primary px-4 py-2 font-semibold text-on-primary focus:top-2"
+      href="#content"
+    >
+      {t('nav.skip')}
+    </a>
+    <Header />
+    <div class="flex flex-1 max-lg:flex-col">
+      <Sidebar />
+      <div class="flex min-w-0 flex-1 bg-card max-lg:border-t max-lg:border-border lg:rounded-tl-frame">
+        <main id="content" tabindex="-1" class="w-full min-w-0 flex-1 px-6 pt-5 pb-16 max-sm:px-4">
+          <div class:list={[!wide && 'max-w-text']}>
+            {sync?.stale && (
+              <p class={notice} role="status">
+                <Text of="nav.stale" values={{ at: sync.checkedAt }} />
+              </p>
+            )}
+            {trail && (
+              <nav aria-label={t('nav.trail')}>
+                <ol class="flex flex-wrap gap-x-2 text-small">
+                  {trail.map(({ name, href }) => (
+                    <li class="after:ml-2 after:text-muted after:content-['/'_/_'']">
+                      <a
+                        class="inline-block min-h-6 text-muted no-underline hover:text-text hover:underline"
+                        href={href}
+                      >
+                        {name}
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            )}
+            <div class="mb-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+              <div class="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+                <h1 class="m-0">{title}</h1>
+                {count !== undefined && <span class="text-muted tabular-nums">{count}</span>}
+              </div>
+              {Astro.slots.has('actions') && (
+                <div class="flex flex-wrap gap-2">
+                  <slot name="actions" />
+                </div>
+              )}
+            </div>
+            {outline ? (
+              <>
+                <slot name="lead" />
+                <div class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-x-10 border-t border-border pt-4 xl:grid-cols-[minmax(0,1fr)_12rem]">
+                  <Contents of={outline} />
+                  <div class="min-w-0 xl:col-start-1 xl:row-start-1 [&>:first-child]:mt-0">
+                    <slot />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <slot />
+            )}
+          </div>
+        </main>
+        <slot name="side" />
+      </div>
+    </div>
+    <script>
+      import '@/client/content-language';
+      import '@/client/local-time';
+      import '@/client/scrollable';
+    </script>
+  </body>
+</html>

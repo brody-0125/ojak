@@ -1,0 +1,75 @@
+asyncapi: 3.0.0
+info:
+  title: Order Events
+  version: 1.0.0
+channels:
+  orderConfirmed:
+    address: commerce.order.confirmed.v1
+    messages:
+      OrderConfirmed:
+        $ref: '#/components/messages/OrderConfirmed'
+  orderShipped:
+    address: acceptance.order.shipped.v1
+    messages:
+      OrderShipped:
+        $ref: '#/components/messages/OrderShipped'
+  orderAudit:
+    address: acceptance.order.audit.v1
+    messages:
+      OrderAudit:
+        $ref: '#/components/messages/OrderAudit'
+operations:
+  publishOrderShipped:
+    action: send
+    x-mock-frequency: 10
+    channel:
+      $ref: '#/channels/orderShipped'
+    messages:
+      - $ref: '#/channels/orderShipped/messages/OrderShipped'
+  receiveOrderAudit:
+    action: receive
+    channel:
+      $ref: '#/channels/orderAudit'
+    messages:
+      - $ref: '#/channels/orderAudit/messages/OrderAudit'
+  publishOrderConfirmed:
+    action: send
+    channel:
+      $ref: '#/channels/orderConfirmed'
+    messages:
+      - $ref: '#/channels/orderConfirmed/messages/OrderConfirmed'
+components:
+  messages:
+    OrderShipped:
+      contentType: application/json
+      payload:
+        type: object
+      examples:
+        - name: templated
+          payload: {id: '{{ uuid() }}', box: '{{ randomInt(1, 5) }}', note: 'at {{ now(yyyy) }}'}
+    OrderAudit:
+      contentType: application/json
+      payload:
+        type: object
+        required: [orderId]
+        properties:
+          orderId: {type: string}
+    OrderConfirmed:
+      contentType: application/json
+      headers:
+        type: object
+        properties:
+          ce_type: {type: string}
+      payload:
+        type: object
+        required: [orderId, amount]
+        properties:
+          orderId: {type: string}
+          amount: {type: integer}
+      examples:
+        - name: first
+          headers: {ce_type: order.confirmed}
+          payload: {orderId: O-1, amount: 1000}
+        - name: second
+          headers: {ce_type: order.confirmed}
+          payload: {orderId: O-2, amount: 2500}

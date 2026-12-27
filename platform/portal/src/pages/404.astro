@@ -1,0 +1,15 @@
+---
+import Empty from '@/components/ui/Empty.astro';
+import Page from '@/layouts/Page.astro';
+import { button } from '@/styles/classes';
+const { t } = Astro.locals;
+---
+
+<Page title={t('notFound.title')}>
+  <Empty>
+    {t('notFound.text')}
+    <a class={button} href="/search/" slot="action">
+      {t('notFound.search')}
+    </a>
+  </Empty>
+</Page>

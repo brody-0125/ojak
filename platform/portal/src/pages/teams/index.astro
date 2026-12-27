@@ -1,0 +1,31 @@
+---
+import Table from '@/components/ui/Table.astro';
+import Page from '@/layouts/Page.astro';
+import { link } from '@/lib/catalog/links';
+import { ofTeam } from '@/lib/catalog/select';
+import { catalog } from '@/lib/catalog/store';
+import { itemName, number } from '@/styles/classes';
+const { t } = Astro.locals;
+const head = [
+  t('common.team'),
+  ...[t('nav.services'), t('nav.apis'), t('nav.events')].map((name) => ({ name, number: true })),
+];
+const teams = catalog.teams.map((name) => ({ name, ...ofTeam(name) }));
+---
+
+<Page title={t('nav.teams')} count={teams.length} wide>
+  <Table label={t('nav.teams')} head={head}>
+    {teams.map(({ name, services, apis, events }) => (
+      <tr>
+        <th scope="row">
+          <a class={itemName} href={link.team(name)}>
+            {name}
+          </a>
+        </th>
+        <td class={number}>{services.length}</td>
+        <td class={number}>{apis.length}</td>
+        <td class={number}>{events.length}</td>
+      </tr>
+    ))}
+  </Table>
+</Page>

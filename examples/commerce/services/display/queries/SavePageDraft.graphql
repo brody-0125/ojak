@@ -1,0 +1,3 @@
+mutation SavePageDraft($input: PageDraftInput!) {
+  savePageDraft(input: $input) { slug version status }
+}

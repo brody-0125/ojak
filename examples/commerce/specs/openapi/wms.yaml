@@ -1,0 +1,1394 @@
+openapi: 3.0.3
+info:
+  title: WMS API
+  version: 1.0.0
+  contact:
+    name: 물류팀
+servers:
+- url: http://localhost:8084/api/v1
+  description: 서비스의 주소. 다른 서비스가 서비스 키로 호출한다.
+- url: http://localhost:8000/wms/api/v1
+  description: 공통 인증 게이트웨이. 단말은 이 주소를 호출한다.
+security:
+- deviceToken: []
+paths:
+  /device-sessions:
+    post:
+      operationId: createDeviceSession
+      summary: 단말 로그인
+      tags:
+      - wms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceSessionRequest'
+      security: []
+      responses:
+        '201':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceSession'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 등록되지 않은 단말
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: 인증 서버에 연결하지 못함. 잠시 뒤 다시 시도
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /tasks:
+    get:
+      operationId: listMyTasks
+      summary: 내 작업 목록
+      tags:
+      - wms
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskList'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /tasks/claim-next:
+    post:
+      operationId: claimNextTask
+      summary: 다음 작업 배정
+      tags:
+      - wms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimNextRequest'
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimNextResult'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /tasks/{taskId}:
+    get:
+      operationId: getTask
+      summary: 작업 상세
+      tags:
+      - wms
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /tasks/{taskId}/scans:
+    post:
+      operationId: recordScan
+      summary: 스캔 기록
+      tags:
+      - wms
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanRequest'
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanResult'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 업무 규칙 위반
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /scan-batches:
+    post:
+      operationId: recordScanBatch
+      summary: 오프라인 스캔 일괄 전송
+      tags:
+      - wms
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanBatchRequest'
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanBatchResult'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /tasks/{taskId}/shortages:
+    post:
+      operationId: reportShortage
+      summary: 결품 신고
+      tags:
+      - wms
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShortageRequest'
+      responses:
+        '204':
+          description: 성공
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 업무 규칙 위반
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /tasks/{taskId}/inspections:
+    post:
+      operationId: recordInspection
+      summary: 반품 검수
+      tags:
+      - wms
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InspectionRequest'
+      responses:
+        '204':
+          description: 성공
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 업무 규칙 위반
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /tasks/{taskId}/complete:
+    post:
+      operationId: completeTask
+      summary: 작업 완료
+      tags:
+      - wms
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 업무 규칙 위반
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /tasks/{taskId}/release:
+    post:
+      operationId: releaseTask
+      summary: 작업 반납
+      tags:
+      - wms
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: 성공
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /outbound-orders/{outboundOrderId}/packages:
+    post:
+      operationId: createPackage
+      summary: 포장 완료, 송장 라벨 받기
+      tags:
+      - wms
+      parameters:
+      - name: outboundOrderId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackageRequest'
+      responses:
+        '201':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Package'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 업무 규칙 위반
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /packages/{packageId}/ship:
+    post:
+      operationId: shipPackage
+      summary: 상차 스캔
+      tags:
+      - wms
+      parameters:
+      - name: packageId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageShipment'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /locations/{barcode}/stocks:
+    get:
+      operationId: getLocationStocks
+      summary: 위치별 재고
+      tags:
+      - wms
+      parameters:
+      - name: barcode
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationStocks'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /skus/by-barcode/{barcode}:
+    get:
+      operationId: getSkuByBarcode
+      summary: 바코드로 상품 찾기
+      tags:
+      - wms
+      parameters:
+      - name: barcode
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sku'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /inbound-orders:
+    post:
+      operationId: createInboundOrder
+      security:
+      - serviceKey: []
+      summary: 입고 예정 등록
+      tags:
+      - wms
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InboundOrderRequest'
+      responses:
+        '201':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboundOrder'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 업무 규칙 위반
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /outbound-orders/{outboundOrderId}:
+    get:
+      operationId: getOutboundOrder
+      security:
+      - serviceKey: []
+      summary: 출고 상태
+      tags:
+      - wms
+      parameters:
+      - name: outboundOrderId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboundOrder'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /outbound-orders/by-order/{orderId}/cancellation:
+    put:
+      operationId: cancelOutboundOrder
+      security:
+      - serviceKey: []
+      summary: 출고 취소
+      tags:
+      - wms
+      parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cancellation'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    deviceToken:
+      type: http
+      scheme: bearer
+      description: 단말 로그인으로 받은 토큰. 게이트웨이가 확인한다.
+    serviceKey:
+      type: apiKey
+      in: header
+      name: X-Service-Key
+  schemas:
+    DeviceSessionRequest:
+      type: object
+      required:
+      - deviceId
+      - deviceKey
+      - workerBadge
+      properties:
+        deviceId:
+          type: string
+        deviceKey:
+          type: string
+        workerBadge:
+          type: string
+      example:
+        deviceId: pda-07
+        deviceKey: temp-pda-07
+        workerBadge: W1023
+    DeviceSession:
+      type: object
+      required:
+      - token
+      - workerBadge
+      - expiresAt
+      properties:
+        token:
+          type: string
+        workerBadge:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      example:
+        token: text
+        workerBadge: W1023
+        expiresAt: '2026-12-24T10:15:30Z'
+    TaskLine:
+      type: object
+      required:
+      - lineId
+      - locationBarcode
+      - skuId
+      - skuBarcode
+      - skuName
+      - expectedQuantity
+      - scannedQuantity
+      properties:
+        lineId:
+          type: integer
+          format: int32
+          minimum: 0
+        locationBarcode:
+          type: string
+        skuId:
+          type: string
+        skuBarcode:
+          type: string
+        skuName:
+          type: string
+        expectedQuantity:
+          type: integer
+          format: int32
+          minimum: 0
+        scannedQuantity:
+          type: integer
+          format: int32
+          minimum: 0
+      example:
+        lineId: 1
+        locationBarcode: A-03-12
+        skuId: SKU-10023
+        skuBarcode: '8801234567890'
+        skuName: 무선 마우스 블랙
+        expectedQuantity: 1
+        scannedQuantity: 1
+    Task:
+      type: object
+      required:
+      - taskId
+      - type
+      - status
+      - lines
+      properties:
+        taskId:
+          type: string
+        type:
+          type: string
+          enum:
+          - RECEIVE
+          - PUTAWAY
+          - PICK
+          - PACK
+          - COUNT
+          - RETURN_INSPECT
+        status:
+          type: string
+          enum:
+          - READY
+          - ASSIGNED
+          - DONE
+          - CLOSED
+        inboundOrderId:
+          type: string
+        outboundOrderId:
+          type: string
+        returnId:
+          type: string
+        leaseExpiresAt:
+          type: string
+          format: date-time
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskLine'
+      example:
+        taskId: tsk_9001
+        type: RECEIVE
+        status: READY
+        inboundOrderId: ibo_301
+        outboundOrderId: obo_501
+        returnId: ret_1
+        leaseExpiresAt: '2026-12-24T10:15:30Z'
+        lines:
+        - lineId: 1
+          locationBarcode: A-03-12
+          skuId: SKU-10023
+          skuBarcode: '8801234567890'
+          skuName: 무선 마우스 블랙
+          expectedQuantity: 1
+          scannedQuantity: 1
+    TaskList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Task'
+      example:
+        items:
+        - taskId: tsk_9001
+          type: RECEIVE
+          status: READY
+          inboundOrderId: ibo_301
+          outboundOrderId: obo_501
+          returnId: ret_1
+          leaseExpiresAt: '2026-12-24T10:15:30Z'
+          lines:
+          - lineId: 1
+            locationBarcode: A-03-12
+            skuId: SKU-10023
+            skuBarcode: '8801234567890'
+            skuName: 무선 마우스 블랙
+            expectedQuantity: 1
+            scannedQuantity: 1
+    ClaimNextRequest:
+      type: object
+      required:
+      - types
+      properties:
+        types:
+          type: array
+          items:
+            type: string
+            enum:
+            - RECEIVE
+            - PUTAWAY
+            - PICK
+            - PACK
+            - COUNT
+            - RETURN_INSPECT
+      example:
+        types:
+        - RECEIVE
+    ClaimNextResult:
+      type: object
+      properties:
+        task:
+          $ref: '#/components/schemas/Task'
+      example:
+        task:
+          taskId: tsk_9001
+          type: RECEIVE
+          status: READY
+          inboundOrderId: ibo_301
+          outboundOrderId: obo_501
+          returnId: ret_1
+          leaseExpiresAt: '2026-12-24T10:15:30Z'
+          lines:
+          - lineId: 1
+            locationBarcode: A-03-12
+            skuId: SKU-10023
+            skuBarcode: '8801234567890'
+            skuName: 무선 마우스 블랙
+            expectedQuantity: 1
+            scannedQuantity: 1
+    ScanRequest:
+      type: object
+      required:
+      - scanId
+      - locationBarcode
+      - skuBarcode
+      - quantity
+      - scannedAt
+      properties:
+        scanId:
+          type: string
+        locationBarcode:
+          type: string
+        skuBarcode:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        scannedAt:
+          type: string
+          format: date-time
+      example:
+        scanId: 0193f7c2-6d1e-7a40-9b52-3c1f0e8a7d11
+        locationBarcode: A-03-12
+        skuBarcode: '8801234567890'
+        quantity: 2
+        scannedAt: '2026-12-24T10:15:30Z'
+    ScanResult:
+      type: object
+      required:
+      - remainingQuantity
+      properties:
+        remainingQuantity:
+          type: integer
+          format: int32
+          minimum: 0
+      example:
+        remainingQuantity: 1
+    BatchScan:
+      type: object
+      required:
+      - taskId
+      - scanId
+      - locationBarcode
+      - skuBarcode
+      - quantity
+      - scannedAt
+      properties:
+        taskId:
+          type: string
+        scanId:
+          type: string
+        locationBarcode:
+          type: string
+        skuBarcode:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        scannedAt:
+          type: string
+          format: date-time
+      example:
+        taskId: tsk_9001
+        scanId: 0193f7c2-6d1e-7a40-9b52-3c1f0e8a7d11
+        locationBarcode: A-03-12
+        skuBarcode: '8801234567890'
+        quantity: 2
+        scannedAt: '2026-12-24T10:15:30Z'
+    ScanBatchRequest:
+      type: object
+      required:
+      - scans
+      properties:
+        scans:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchScan'
+      example:
+        scans:
+        - taskId: tsk_9001
+          scanId: 0193f7c2-6d1e-7a40-9b52-3c1f0e8a7d11
+          locationBarcode: A-03-12
+          skuBarcode: '8801234567890'
+          quantity: 2
+          scannedAt: '2026-12-24T10:15:30Z'
+    ScanBatchItem:
+      type: object
+      required:
+      - scanId
+      - status
+      properties:
+        scanId:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACCEPTED
+          - REJECTED
+          - NEEDS_REVIEW
+        code:
+          type: string
+      example:
+        scanId: 0193f7c2-6d1e-7a40-9b52-3c1f0e8a7d11
+        status: ACCEPTED
+        code: OUT_OF_STOCK
+    ScanBatchResult:
+      type: object
+      required:
+      - results
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScanBatchItem'
+      example:
+        results:
+        - scanId: 0193f7c2-6d1e-7a40-9b52-3c1f0e8a7d11
+          status: ACCEPTED
+          code: OUT_OF_STOCK
+    ShortageRequest:
+      type: object
+      required:
+      - locationBarcode
+      - skuBarcode
+      - missingQuantity
+      properties:
+        locationBarcode:
+          type: string
+        skuBarcode:
+          type: string
+        missingQuantity:
+          type: integer
+          format: int32
+          minimum: 1
+      example:
+        locationBarcode: A-03-12
+        skuBarcode: '8801234567890'
+        missingQuantity: 1
+    InspectionRequest:
+      type: object
+      required:
+      - skuBarcode
+      - grade
+      - quantity
+      properties:
+        skuBarcode:
+          type: string
+        grade:
+          type: string
+          enum:
+          - RESTOCK
+          - DISPOSE
+          - REJECTED
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+      example:
+        skuBarcode: '8801234567890'
+        grade: RESTOCK
+        quantity: 2
+    Line:
+      type: object
+      required:
+      - skuId
+      - quantity
+      properties:
+        skuId:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+      example:
+        skuId: SKU-10023
+        quantity: 2
+    PackageRequest:
+      type: object
+      required:
+      - lines
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/Line'
+      example:
+        lines:
+        - skuId: SKU-10023
+          quantity: 2
+    Package:
+      type: object
+      required:
+      - packageId
+      - trackingNumber
+      - labelZpl
+      properties:
+        packageId:
+          type: string
+        trackingNumber:
+          type: string
+        labelZpl:
+          type: string
+      example:
+        packageId: pkg_501
+        trackingNumber: '6012345678901'
+        labelZpl: ^XA^FO50,50^FD6012345678901^FS^XZ
+    PackageShipment:
+      type: object
+      required:
+      - packageId
+      - shippedAt
+      properties:
+        packageId:
+          type: string
+        shippedAt:
+          type: string
+          format: date-time
+      example:
+        packageId: pkg_501
+        shippedAt: '2026-12-24T10:15:30Z'
+    StockItem:
+      type: object
+      required:
+      - skuId
+      - quantity
+      properties:
+        skuId:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+          minimum: 0
+      example:
+        skuId: SKU-10023
+        quantity: 2
+    LocationStocks:
+      type: object
+      required:
+      - locationBarcode
+      - items
+      properties:
+        locationBarcode:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockItem'
+      example:
+        locationBarcode: A-03-12
+        items:
+        - skuId: SKU-10023
+          quantity: 2
+    Sku:
+      type: object
+      required:
+      - skuId
+      - barcode
+      - name
+      properties:
+        skuId:
+          type: string
+        barcode:
+          type: string
+        name:
+          type: string
+      example:
+        skuId: SKU-10023
+        barcode: '8801234567890'
+        name: 무선 마우스
+    InboundOrderRequest:
+      type: object
+      required:
+      - lines
+      - expectedAt
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/Line'
+        expectedAt:
+          type: string
+          format: date-time
+      example:
+        lines:
+        - skuId: SKU-10023
+          quantity: 2
+        expectedAt: '2026-12-24T10:15:30Z'
+    InboundOrder:
+      type: object
+      required:
+      - inboundOrderId
+      - status
+      properties:
+        inboundOrderId:
+          type: string
+        status:
+          type: string
+          enum:
+          - EXPECTED
+          - RECEIVED
+          - STORED
+      example:
+        inboundOrderId: ibo_301
+        status: EXPECTED
+    OutboundOrder:
+      type: object
+      required:
+      - outboundOrderId
+      - orderId
+      - status
+      - lines
+      properties:
+        outboundOrderId:
+          type: string
+        orderId:
+          type: string
+        status:
+          type: string
+          enum:
+          - RECEIVED
+          - PICKING
+          - PACKING
+          - PACKED
+          - SHIPPED
+          - SHORTAGE
+          - CANCELLED
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/Line'
+      example:
+        outboundOrderId: obo_501
+        orderId: ord_01JFXQ8Z3N
+        status: RECEIVED
+        lines:
+        - skuId: SKU-10023
+          quantity: 2
+    Cancellation:
+      type: object
+      required:
+      - orderId
+      - status
+      properties:
+        orderId:
+          type: string
+        status:
+          type: string
+          enum:
+          - CANCELLED
+      example:
+        orderId: ord_01JFXQ8Z3N
+        status: CANCELLED
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+        code:
+          type: string
+        detail:
+          type: string
+      example:
+        type: about:blank
+        title: 무선 마우스
+        status: 409
+        code: OUT_OF_STOCK
+        detail: 재고가 부족합니다.

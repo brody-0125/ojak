@@ -1,0 +1,112 @@
+/*
+ * 포털의 디자인 토큰. 색, 글꼴, 글자 크기, 모서리, 그림자, 움직임의 값은 이 파일에만 적는다.
+ * 뜻과 고르는 기준은 portal/design.md에 있고, test/theme.test.js가 두 곳의 값이 같은지 확인한다.
+ * --color-card는 bg-card, text-card, border-card, fill-card가 된다. Tailwind의 기본값은 모두 꺼서 여기에 없는 색이나 크기는 쓸 수 없다.
+ */
+@theme static {
+  --*: initial;
+
+  /* 면 */
+  --color-page: #f0f1f7;
+  --color-card: #ffffff;
+  --color-sunken: #f0f1f7;
+  --color-border: #dddee9;
+  --color-control-border: #84859e;
+  /* 글자와 강조 */
+  --color-text: #1e1e2e;
+  --color-muted: #5a5b70;
+  --color-accent: #4450c4;
+  --color-primary: #4450c4;
+  --color-primary-hover: #3641a6;
+  --color-primary-active: #2b3487;
+  --color-on-primary: #ffffff;
+  /* 서비스 맵 */
+  --color-event: #8f4a00;
+  --color-graphql: #a82a78;
+  --color-line: #74758f;
+  /* 결과 */
+  --color-ok: #1a6e3c;
+  --color-bad: #b3261e;
+  --color-warn: #7a5600;
+  --color-shadow: #1e1e2e;
+
+  --font-sans:
+    'Asta Sans Variable', system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Noto Sans CJK KR',
+    sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --default-font-family: var(--font-sans);
+  --default-mono-font-family: var(--font-mono);
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --text-h1: 1.5rem;
+  --text-h1--line-height: 1.3;
+  --text-h2: 1.2rem;
+  --text-brand: 1.15rem;
+  --text-panel-title: 1.1rem;
+  --text-h3: 1rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.6;
+  --text-table: 0.93rem;
+  --text-control: 0.9rem;
+  --text-panel: 0.875rem;
+  --text-small: 0.85rem;
+  --text-code: 0.8125rem;
+  --text-badge: 0.75rem;
+  /* iOS가 입력 칸을 확대하지 않는 가장 작은 크기 */
+  --text-touch: 1rem;
+  /* 맵의 글자. 확대와 축소를 따라가므로 화면의 글자와 따로 정한다. */
+  --text-map-service: 16px;
+  --text-map-message: 13px;
+  --text-map-detail: 12px;
+  --text-map-tag: 11px;
+
+  --spacing: 0.25rem;
+  /* 버튼과 입력 칸의 높이. 손가락으로 누르는 화면에서는 touch를 쓴다. */
+  --spacing-control: 2rem;
+  --spacing-touch: 2.75rem;
+  --container-text: 68rem;
+  --breakpoint-sm: 40rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+
+  --radius-small: 4px;
+  --radius-map: 6px;
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --radius-frame: 20px;
+  --radius-pill: 999px;
+
+  --shadow-float: 0 6px 20px color-mix(in srgb, var(--color-shadow) 15%, transparent);
+
+  --default-transition-duration: 0.15s;
+  --default-transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* 테마는 public/theme.js와 client/theme.ts가 html의 data-theme에 적는다. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-page: #14141d;
+  --color-card: #1c1c28;
+  --color-sunken: #262635;
+  --color-border: #363648;
+  --color-control-border: #75768f;
+  --color-text: #e9e9f2;
+  --color-muted: #a9aabf;
+  --color-accent: #95a1f3;
+  --color-primary: #5661d6;
+  --color-primary-hover: #4a55c6;
+  --color-primary-active: #3d47ab;
+  --color-on-primary: #ffffff;
+  --color-event: #e2984c;
+  --color-graphql: #ee74b4;
+  --color-line: #8384a0;
+  --color-ok: #6fcf8f;
+  --color-bad: #ff8f85;
+  --color-warn: #e8c25a;
+  --color-shadow: #000000;
+}

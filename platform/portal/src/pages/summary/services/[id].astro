@@ -1,0 +1,65 @@
+---
+// 드로어에 보이는 서비스의 요약. 페이지의 틀 없이 이 부분만 답한다.
+import Summary from '@/components/site/Summary.astro';
+import Details from '@/components/ui/Details.astro';
+import Row from '@/components/ui/DetailsRow.astro';
+import { link } from '@/lib/catalog/links';
+import { ofService, serviceById } from '@/lib/catalog/select';
+import { catalog } from '@/lib/catalog/store';
+import { itemDetail, itemName, itemPath } from '@/styles/classes';
+export const partial = true;
+const { t } = Astro.locals;
+const service = serviceById(Astro.params.id);
+if (!service) return new Response(null, { status: 404 });
+const { id, team, domain, language } = service;
+const { apis, published, subscribed } = ofService(id);
+---
+
+<Summary
+  kind={t('search.typeService')}
+  name={id}
+  href={link.service(id)}
+  map={link.map({ focus: id, view: 'messages' })}
+>
+  <Fragment slot="about">{service.description ?? service.title}</Fragment>
+  <Details>
+    {team && (
+      <Row name={t('common.team')}>
+        <a href={link.team(team)}>{team}</a>
+      </Row>
+    )}
+    {domain && <Row name={t('common.domain')}>{catalog.domains[domain].title}</Row>}
+    {language && <Row name={t('services.language')}>{language}</Row>}
+    <Row name={t('services.calls')}>{service.recorded ? service.calls.length : t('services.unknown')}</Row>
+  </Details>
+  {[
+    {
+      name: t('nav.apis'),
+      items: apis.map((a) => ({ name: a.summary, note: `${a.method} ${a.path}`, href: link.api(a.id) })),
+    },
+    {
+      name: t('service.publishedEvents'),
+      items: published.map((e) => ({ name: e.purpose || e.id, note: e.id, href: link.event(e.id) })),
+    },
+    {
+      name: t('service.subscribedEvents'),
+      items: subscribed.map((e) => ({ name: e.purpose || e.id, note: e.id, href: link.event(e.id) })),
+    },
+  ]
+    .filter(({ items }) => items.length)
+    .map(({ name, items }) => (
+      <>
+        <h3 class="mt-0 border-t border-border pt-4">{name}</h3>
+        <ul class="mb-4 grid gap-2.5 text-control">
+          {items.map((one) => (
+            <li>
+              <a class={itemName} href={one.href}>
+                {one.name}
+              </a>
+              <span class:list={[itemDetail, itemPath]}>{one.note}</span>
+            </li>
+          ))}
+        </ul>
+      </>
+    ))}
+</Summary>

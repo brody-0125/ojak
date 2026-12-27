@@ -1,0 +1,154 @@
+// 포털의 데이터, 검색 규칙, catalog.yaml. 레지스트리 없이 저장소의 스펙으로 확인한다.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { workspace } from './support.js';
+import { about, readAbout } from '../lib/about.js';
+import { search } from '../lib/explore.js';
+import { entry, matching } from '../lib/match.js';
+import { portalData } from '../lib/portal.js';
+import { changesBetween } from '../lib/history.js';
+import { operationChanges } from '../lib/proposals.js';
+
+let w, catalog, data;
+before(() => { w = workspace(); catalog = w.catalog(); data = portalData(catalog, { about: about(fileURLToPath(new URL('../catalog.yaml', import.meta.url))) }); });
+after(() => w.remove());
+const first = (query) => { const [r] = search(catalog, { query }).results; return r && `${r.id} ${r.name}`; };
+
+test('붙여 쓰거나 문장으로 적거나 뜻이 같은 낱말로 적어도 찾는다', () => {
+  for (const query of ['주문 취소', '주문취소', '주문을 취소하고 싶어']) assert.equal(first(query), 'order-openapi cancelOrder', query);
+  for (const query of ['배송지 조회', '주소 조회', '배송지를 조회']) assert.equal(first(query), 'member-openapi getAddress', query);
+  assert.ok(search(catalog, { query: '후기' }).results.some((r) => r.name === 'getProductReviews'));
+  assert.equal(search(catalog, { query: '없는낱말이다' }).total, 0);
+});
+
+test('요약이 검색어와 같은 항목이 맨 앞에 온다', () => {
+  const { results } = search(catalog, { query: '재고 예약' });
+  assert.ok(results.length > 1);
+  assert.equal(results[0].summary, '재고 예약');
+});
+
+test('포털의 검색은 ojak search와 같은 항목을 같은 순서로 찾는다', () => {
+  // 브라우저에서도 실행하므로 다른 파일을 가져오지 않아야 한다.
+  assert.doesNotMatch(readFileSync(new URL('../lib/match.js', import.meta.url), 'utf8'), /^\s*import\b|\bimport\(|\brequire\(/m);
+  const { items, synonyms } = data.search;
+  // 서비스와 팀은 포털에서만 찾는다.
+  const all = items.filter((x) => !['Service', 'Team'].includes(x.type)).map((item) => entry(item, () => `${item.fields.flat().join(' ').toLowerCase()} ${item.text}`));
+  for (const query of ['', '주문 취소', '주문취소', '후기', '재고', 'address', 'averagerating', '결제 완료 이벤트', '이벤트', 'order event', '적립금 차감']) {
+    const { found, partial } = matching(all, query, synonyms), cli = search(catalog, { query, limit: 10_000 });
+    assert.deepEqual([found.map((x) => `${x.item.id} ${x.item.name}`), partial], [cli.results.map((r) => `${r.id} ${r.name}`), Boolean(cli.partial)], query);
+  }
+});
+
+test('GraphQL 항목마다 부르는 서비스와 고른 필드를 적는다. 배포 기록에서 온 쿼리도 같다', () => {
+  const page = (d) => d.graphql.find((q) => q.id === 'display.page'), names = (q) => q.users.map((u) => u.service).sort();
+  assert.deepEqual([page(data).type, names(page(data))], ['query', ['app', 'web']]);
+  assert.ok(page(data).users[0].fields.includes('sections[].heading'));
+  assert.deepEqual(names(data.graphql.find((q) => q.id === 'display.publishPage')), ['backoffice']);
+  // 다른 저장소의 서비스는 쿼리 파일의 경로가 아니라 내용을 배포 기록에 남긴다.
+  const read = (p) => ({ ...p, queries: p.queries.map((q) => ({ ...q, files: q.files.map((f) => ({ file: f, text: readFileSync(`${catalog.root}/${f}`, 'utf8') })) })) });
+  assert.deepEqual(page(portalData({ ...catalog, projects: catalog.projects.map(read) })), page(data));
+});
+
+test('catalog.yaml의 정보를 서비스에 붙이고, 등록되지 않은 서비스를 알린다', () => {
+  const order = data.services.find((s) => s.id === 'order');
+  assert.deepEqual([order.domain, typeof order.description, order.links], ['ordering', 'string', []]);
+  assert.deepEqual(data.unknown, []);
+  assert.deepEqual(portalData(catalog, { about: readAbout('services: { ghost: { description: x } }') }).unknown, ['ghost']);
+});
+
+test('catalog.yaml이 없거나 비어 있으면 빈 값을 쓰고, 잘못 적으면 위치를 알린다', () => {
+  const empty = { editUrl: undefined, gitlabUrl: undefined, install: undefined, teams: {}, domains: {}, services: {}, synonyms: [] };
+  assert.deepEqual([readAbout(''), about('/none/catalog.yaml')], [empty, empty]);
+  for (const [content, message] of [
+    ['service: {}', /unknown name: service\. Allowed names/], ['services: { order: { team: a } }', /services\.order has an unknown name: team/], ['services: { order: { domain: a } }', /not under domains: a/], ['services: { order: }', /services\.order must be/],
+    ['services: { order: { links: [{ title: a, url: "javascript:alert(1)" }] } }', /starts with http/], ['editUrl: "javascript:alert(1)"', /editUrl must start with http/], ['domains: { a: { description: b } }', /domains\.a needs a title/],
+    ['synonyms: [[one]]', /two or more single words/], ['synonyms: [[a b, c]]', /two or more single words/], ['services: []', /list of names/],
+    ['services: { order: { contacts: a } }', /services\.order\.contacts must be a list of GitLab user names/], ['services: { order: { contacts: [a b] } }', /services\.order\.contacts must be/], ['teams: { t: { contacts: [a, a] } }', /teams\.t\.contacts has the same person twice/],
+    ['gitlabUrl: gitlab', /gitlabUrl must start with http/], ['people: {}', /unknown name: people/],
+  ]) assert.throws(() => readAbout(content), (e) => e.expected && message.test(e.message), content);
+});
+
+test('담당자는 서비스, 팀, 승인자의 순서로 찾고, GitLab 사용자 이름이나 이메일로 적는다', () => {
+  const approval = { teams: { 주문팀: ['order-dev1', 'deploy-bot'], 결제팀: ['pay1'] }, bots: ['deploy-bot'] };
+  const at = (text) => { const d = portalData(catalog, { about: readAbout(text), approval }); return { of: (id) => d.services.find((s) => s.id === id).contacts, team: d.teamInfo, unknown: d.unknown }; };
+  const plain = at('');
+  assert.deepEqual(plain.of('order'), [{ user: 'order-dev1', url: null }]);
+  assert.deepEqual(plain.team.회원팀, { contacts: [], links: [] });
+  const written = at('gitlabUrl: https://gitlab.example.com/\nteams: { 결제팀: { contacts: [kim, lee@example.com] }, 없는팀: {} }\nservices: { order: { contacts: [park] } }');
+  const user = (name) => ({ user: name, url: `https://gitlab.example.com/${name}` });
+  assert.deepEqual(written.of('order'), [user('park')]);
+  assert.deepEqual(written.of('payment'), [user('kim'), { email: 'lee@example.com' }]);
+  assert.deepEqual(written.team.주문팀.contacts, [user('order-dev1')]);
+  assert.deepEqual(written.unknown, ['없는팀']);
+});
+
+test('앞 버전과 견주어 바뀐 필드와 호환되지 않는 변경을 찾는다', () => {
+  const schema = (properties, required = []) => ({ type: 'JSON', content: JSON.stringify({ type: 'object', properties, required }) }), text = { type: 'string' };
+  const event = changesBetween(schema({ id: text, gone: text, lines: { type: 'array', items: { type: 'object', properties: { sku: text } } } }, ['gone']), schema({ id: { type: 'integer' }, box: { type: 'object', properties: { a: text } }, lines: { type: 'array', items: { type: 'object', properties: { sku: text, count: text } } } }))[''];
+  assert.equal(event.breaking, true);
+  assert.deepEqual(event.details.map((d) => `${d.part} ${d.kind} ${d.path}`), ['body Added box', 'body Added lines[].count', 'body Changed id', 'body Removed gone']);
+  assert.deepEqual(changesBetween(schema({ id: text }), schema({ id: text })), {});
+
+  const op = (operationId, response, extra = {}) => ({ get: { operationId, summary: operationId, responses: { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'object', properties: response } } } } }, ...extra } });
+  const spec = (paths) => ({ type: 'OPENAPI', content: JSON.stringify({ openapi: '3.1.0', info: { title: 't', version: '1' }, paths }) });
+  const changes = changesBetween(spec({ '/a': op('a', { x: text }), '/b': op('b', { x: text }), '/c': op('c', { x: text }), '/d': op('d', {}) }), spec({ '/a': op('a', { x: text, y: text }, { parameters: [{ name: 'page', in: 'query', required: true, schema: { type: 'integer' } }] }), '/b': op('b', { x: text }, { description: '새 설명' }), '/c': op('c', { x: text }), '/e': op('e', {}) }));
+  assert.deepEqual(Object.keys(changes).sort(), ['a', 'b', 'e']);
+  assert.deepEqual(changes.a, { kind: 'Changed', breaking: true, details: [{ part: 'parameter', kind: 'Added', path: 'page' }, { part: 'response', kind: 'Added', path: 'y' }] });
+  assert.deepEqual([changes.b, changes.e], [{ kind: 'Changed', breaking: false, details: [] }, { kind: 'Added', breaking: false, details: [] }]);
+});
+
+test('스펙이 없는 서비스의 팀은 policy.yaml의 approval.services에서 찾는다', () => {
+  const at = (services) => portalData(catalog, { approval: { teams: { 프론트팀: ['front-dev1'] }, services } }), team = (d, id) => d.services.find((s) => s.id === id).team;
+  assert.equal(team(at({}), 'app'), undefined);
+  assert.ok(at({}).gaps.some((g) => g.kind === 'serviceWithoutTeam' && g.id === 'app'));
+  const given = at({ app: '프론트팀' });
+  assert.deepEqual([team(given, 'app'), given.services.find((s) => s.id === 'app').contacts.length, team(given, 'order')], ['프론트팀', 1, team(at({}), 'order')]);
+  assert.ok(!given.gaps.some((g) => g.kind === 'serviceWithoutTeam' && g.id === 'app'));
+});
+
+test('바뀐 필드는 설명과 허용 값처럼 바뀐 항목의 이전 값과 새 값을 함께 알려 준다', () => {
+  const schema = (price, required = []) => ({ type: 'JSON', content: JSON.stringify({ type: 'object', properties: { price }, required }) });
+  const changed = (before, after, required) => changesBetween(schema(before), schema(after, required))[''].details[0].values;
+  assert.deepEqual(changed({ type: 'integer', description: '원' }, { type: 'integer', description: '센트' }), [{ name: 'description', before: '원', after: '센트' }]);
+  assert.deepEqual(changed({ type: 'string', enum: ['A'] }, { type: 'string', enum: ['A', 'B'], default: 'A' }, ['price']), [{ name: 'enum', before: 'A', after: 'A, B' }, { name: 'required', before: 'false', after: 'true' }, { name: 'default', after: 'A' }]);
+  assert.equal(changed({ type: 'string', description: 'a' }, { type: 'string', description: 'b'.repeat(500) })[0].after.length, 203, '긴 값은 줄인다');
+  assert.equal(changed({ oneOf: [{ type: 'string' }, { type: 'integer' }] }, { oneOf: [{ type: 'string' }, { type: 'number' }] }), undefined, '여러 모양은 짝짓지 않는다');
+});
+
+test('제안에서 더하고 고치고 뺀 API를 찾는다. 참조하는 스키마가 바뀌어도 고친 것이다', () => {
+  const spec = (paths, type) => JSON.stringify({ paths, components: { schemas: { Item: { type } } } });
+  const op = (operationId, schema = { type: 'string' }) => ({ get: { operationId, summary: `${operationId} summary`, responses: { 200: { content: { 'application/json': { schema } } } } } });
+  const item = { $ref: '#/components/schemas/Item' };
+  const changes = operationChanges(spec({ '/a': op('same'), '/b': op('uses', item), '/c': op('gone') }, 'string'), spec({ '/a': op('same'), '/b': op('uses', item), '/d': op('fresh') }, 'integer'));
+  assert.deepEqual(changes.map((c) => [c.kind, c.id]), [['Changed', 'uses'], ['Added', 'fresh'], ['Removed', 'gone']]);
+});
+
+test('화면의 ojak add 명령은 고른 필드를 넣고, 셸이 읽는 글자를 막는다', async () => {
+  const source = readFileSync(new URL('../portal/src/lib/command.ts', import.meta.url), 'utf8');
+  const { addApi } = await import(`data:text/javascript,${encodeURIComponent(stripTypeScriptTypes(source))}`);
+  assert.equal(addApi('catalog', 'getProduct'), 'ojak add catalog-api --operations getProduct');
+  assert.equal(addApi('catalog', 'getProduct', ['name']), 'ojak add catalog-api --operations getProduct --fields name');
+  // zsh는 따옴표가 없는 []를 파일 이름 패턴으로 읽는다.
+  assert.equal(addApi('catalog', 'getProduct', ['name', 'skus[].price']), "ojak add catalog-api --operations getProduct --fields 'name,skus[].price'");
+  assert.equal(addApi('a;b', 'c$(d)', ["e';f"]), 'ojak add ab-api --operations cd --fields ef');
+});
+
+test('API마다 고를 수 있는 필드와 서버에서만 부르는지를 적는다', () => {
+  const api = (name) => data.apis.find((a) => a.operation === name), { fields, serverOnly } = api('getProduct');
+  assert.ok(fields.includes('name') && fields.includes('skus[].price'));
+  assert.equal(serverOnly, true);
+  assert.ok(data.apis.some((a) => a.service === 'storefront-bff' && !a.serverOnly));
+});
+
+test('모의 서버 호출 화면은 헤더를 포함해 명세의 파라미터를 예시로 채운다', () => {
+  const params = (name) => data.apis.find((a) => a.operation === name).mock.params;
+  const key = params('cancelOrder').find((p) => p.name === 'Idempotency-Key');
+  assert.deepEqual({ in: key.in, required: key.required, filled: key.value !== '' }, { in: 'header', required: true, filled: true });
+  for (const { id, mock } of data.apis) assert.ok(mock.responses[0].status < 400, id);
+  assert.deepEqual(data.apis.find((a) => a.operation === 'getOrder').mock.responses.map((r) => r.status), [200, 401, 404]);
+  for (const { id, mock } of data.apis)
+    for (const p of mock.params) if (p.required) assert.ok(p.value, `${id}: ${p.name}`);
+});

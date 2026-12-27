@@ -1,0 +1,224 @@
+{
+  "ojak": "1.0.0",
+  "contracts": {
+    "cart-openapi": {
+      "version": "1",
+      "sha256": "0cfe194e31dd5b82f33207b1525ef0987a8e84aa71fa2e52487d5040f273d71e",
+      "operations": [
+        "getCart",
+        "putCartItem",
+        "deleteCartItem"
+      ]
+    },
+    "claim-openapi": {
+      "version": "1",
+      "sha256": "e99aec40d1f269da4382a873710d4e77aa773d9b18316c7f430a689efaa38a01",
+      "operations": [
+        "createClaim",
+        "getClaim"
+      ]
+    },
+    "inventory-openapi": {
+      "version": "1",
+      "sha256": "0844fd8bedf15865b2b3e32345d874adcb5985c38ea0dd74f74427ea6058c77b",
+      "operations": [
+        "getAvailability"
+      ]
+    },
+    "member-openapi": {
+      "version": "1",
+      "sha256": "35071c99ca6ee33584b5fb1cce449ca996186e0408150ad90cc4bbf4092301ea",
+      "operations": [
+        "registerMember",
+        "getMe"
+      ]
+    },
+    "notification-openapi": {
+      "version": "1",
+      "sha256": "779e77cc8c83202411f7a5b78058f9c222f38b086027350a886f55a26f73361d",
+      "operations": [
+        "getPreferences",
+        "putPreferences"
+      ]
+    },
+    "order-openapi": {
+      "sha256": "475db6a67ea5b67bfcb422689a5ddbcb398a49af99c54ff28a192c3fb2cba919",
+      "operations": [
+        "createOrder",
+        "listOrders",
+        "getOrder",
+        "completeOrder"
+      ]
+    },
+    "payment-openapi": {
+      "version": "1",
+      "sha256": "9b0448d0488e668192ffedec61ec8bb25e78938d6ab6050cfa24493bf04ba0d7",
+      "operations": [
+        "confirmPayment",
+        "getPayment"
+      ]
+    },
+    "point-openapi": {
+      "version": "1",
+      "sha256": "e07d5b50a0a7449074012ea59f103c538c024814d62efe6858dce45e8c943cd8",
+      "operations": [
+        "getPointBalance",
+        "listPointTransactions"
+      ]
+    },
+    "promotion-openapi": {
+      "version": "1",
+      "sha256": "428da2bd78e20bef6c5b55a78b635c55f8b3481b457b018cf98bdfb8405ed906",
+      "operations": [
+        "getCoupons",
+        "quote"
+      ]
+    },
+    "review-openapi": {
+      "version": "1",
+      "sha256": "bbb8eaeca1675c99c95a18a5fa2540898fd9c579fab339f00fff8bcab3a1d182",
+      "operations": [
+        "createReview"
+      ]
+    },
+    "search-openapi": {
+      "version": "1",
+      "sha256": "6248aa367e8b64f991220238fbdf476475e4a97e9366cf061ce897272189fd7b",
+      "operations": [
+        "searchProducts",
+        "suggest"
+      ]
+    },
+    "shipping-openapi": {
+      "version": "1",
+      "sha256": "b602dd11bdd1fb30dedac61984ffd20dda2002eaf376d08d985568800313af36",
+      "operations": [
+        "getShipment"
+      ]
+    }
+  },
+  "files": {
+    "src/clients/cart/generated/apis/CartApi.ts": "984c72b4d3de65ffbc87b6e8640ebc188667a01fb88b2994501ebf03b43742bc",
+    "src/clients/cart/generated/apis/index.ts": "fef466475a2829e4fde910d2ca2c836be3a6c4d61b4f769d0b919e986fb1ff69",
+    "src/clients/cart/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/clients/cart/generated/models/Cart.ts": "addb35c90fa1df9af0cdf89bbf2f3a703dcc8348caf1285c94e6f2ecf9fca4c5",
+    "src/clients/cart/generated/models/CartItem.ts": "d6d4123a7dfd810138e7ba4be9a515031b8d85c94d717e8b1b3d984a39278b53",
+    "src/clients/cart/generated/models/Problem.ts": "f5d7c3e2511b98fe3a6fd1da6422ee5471d9b141b45cc652e8d4e637cf99e5b9",
+    "src/clients/cart/generated/models/PutItemRequest.ts": "29141292503212eff04fb27fdf37797470f9141959c4100584ce98003ed4c545",
+    "src/clients/cart/generated/models/index.ts": "d600368358d9a7a7f3a0a1069353896b518feb119700e55be8b5dbe6ccafafe0",
+    "src/clients/cart/generated/policy.ts": "a9259626b475e8f579d501d68512aa149c6c7f7984f3be6515c8305b5e767c32",
+    "src/clients/cart/generated/runtime.ts": "aab2bbbdc7558f61bfa228081419c98d3ffbf7d840af9f3a00bdce3468841252",
+    "src/clients/claim/generated/apis/ClaimApi.ts": "195cc7cc1af9d0d86a210593c4ade96a574b03d3f69bd73acfb171c287999c8d",
+    "src/clients/claim/generated/apis/index.ts": "9e0bd049a8c9f2791bac9607cb782bb705a204995ab556fde45997b21dbd8744",
+    "src/clients/claim/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/clients/claim/generated/models/Claim.ts": "48e7c705254d174d91e0fb0517e67ee4300faa8377b3dbeb6c313fbb26471dde",
+    "src/clients/claim/generated/models/ClaimLine.ts": "a4a7b1934e909ab9abd351a1d302108f5125f0b0b54c770447d9a94312782184",
+    "src/clients/claim/generated/models/CreateClaimRequest.ts": "70baa61883ce4f32dbfe1f4d88f9b88170567a5dfa84c1ceb451363411d16fc3",
+    "src/clients/claim/generated/models/Problem.ts": "9610a1d68c067f700a5551f79ee28480703d19521010d1889d29ad47eb6f59d4",
+    "src/clients/claim/generated/models/index.ts": "aa064849392bf50770f7e1f1d1240971a1253ea3e0a926856e4b607b8efdea67",
+    "src/clients/claim/generated/policy.ts": "db8cf679e406d374fe9ebb62ec8927c43af94e81fde131d9f234ec6866afdb51",
+    "src/clients/claim/generated/runtime.ts": "5c73e6caf6760def79b5db5e54a1d61d4a7a8b69f64c6dd07b3d8f6124feceeb",
+    "src/clients/inventory/generated/apis/InventoryApi.ts": "f2e6f6085e2970e9b2d4a87ff1bf3afe7829313f2378a8c798dfbc1e18139ccf",
+    "src/clients/inventory/generated/apis/index.ts": "f8e06588b1aa4f8fdd79fac92a912b1029f4308e30524d691fcdc120da07e510",
+    "src/clients/inventory/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/clients/inventory/generated/models/Availability.ts": "ffef6d0bbf8da96f7b6facf77b18628d7a3339211e3be4e953933be08bef96de",
+    "src/clients/inventory/generated/models/Item.ts": "7dfd10866ac8d889a27088a2c9f7db051ea97e97eed86140d03d6cc1263b6ce9",
+    "src/clients/inventory/generated/models/Problem.ts": "0b8830604552c622cbef22859d523cb76ae00487a2cc1822903bc4e92bdae3cf",
+    "src/clients/inventory/generated/models/index.ts": "4368d698c45d1054bd7d7b0e4a117c6594c8c76f4a45b3f4c5c7f18b0751fda9",
+    "src/clients/inventory/generated/policy.ts": "3550551e9ecc0769bbbb926f6233a9ce93213f7341ed61b540e44a76adcb60d6",
+    "src/clients/inventory/generated/runtime.ts": "79d3a7db3ee419c2bdfee5c1f20a563961f2d3836a76029d299b9961a35aaad8",
+    "src/clients/member/generated/apis/MemberApi.ts": "bd3582accf5e1398837c2f1e150e05546bc7c0af7acb2f8b8914846e056fd2fa",
+    "src/clients/member/generated/apis/index.ts": "5db07941373c246ac2bebc3b758de7ff8af9275df21ba5d7c83ccb17ec440c89",
+    "src/clients/member/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/clients/member/generated/models/Member.ts": "98e665891ea6e93103c765af741f0473a3e39803cf39e6ee31d084dc40e65bed",
+    "src/clients/member/generated/models/Problem.ts": "9a85a2258a7cd7ae8cdfc8de4f53a771df9cba93cd134d8be6c97e6396406dc8",
+    "src/clients/member/generated/models/RegisterRequest.ts": "19deeba605f559317654131e5e4d1330a1a4b10be732580f9eb006e9a30e29ef",
+    "src/clients/member/generated/models/index.ts": "61b8e84ebf254d4da20676fff18e0736222745ca7ebe29e1b0ff1417aa31f2b9",
+    "src/clients/member/generated/policy.ts": "0512d14d8bcc8b9c7517aa26242da84b333edee5d4ac32058afd0c1d0081f674",
+    "src/clients/member/generated/runtime.ts": "d360168766ab1160e5ef9e70754d7f1f4fb5691a961450d19751cc2e3fa6e4a0",
+    "src/clients/notification/generated/apis/NotificationApi.ts": "fda4638edd618e2de026f5ea32f3affffeb4741495f5720a27d0e4832ef320dd",
+    "src/clients/notification/generated/apis/index.ts": "41c3549272c3196511e8d5ec6209af153d38e7c18598508ceb286a8374306e6b",
+    "src/clients/notification/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/clients/notification/generated/models/Preferences.ts": "8af5fa0960f4d6d1dfcb936977b5c5c625bbd6099c749fd23c96e0a142d51b75",
+    "src/clients/notification/generated/models/Problem.ts": "c05aa84a09c52b68d7f32db3b2639b4e294d0ccae33b155f655cf7470940b514",
+    "src/clients/notification/generated/models/index.ts": "94d528c816fdd25aa73e59f2ad22cef389d6efd529853c0ae13f76897dcfc461",
+    "src/clients/notification/generated/policy.ts": "2bd632687cebb2661e8c90c34a723d9d143d86afa1c398f36650357d36b31151",
+    "src/clients/notification/generated/runtime.ts": "ce6f5b39f0df67d5ac1e44ca9fac1d0dbe2718072bf06fce722e6eb72881dea0",
+    "src/clients/order/generated/apis/OrderApi.ts": "4feab9f6228d2849ed878ff668be7e901a58cd2f3bad39217a9e7cc74ac081f5",
+    "src/clients/order/generated/apis/index.ts": "879894520784dce0491136c90e60c1a0bda7f008db0bb49a088d940b083f4129",
+    "src/clients/order/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/clients/order/generated/models/Amounts.ts": "4fcf0aa353f2cb56b77fee809e6192eef3eb3612b583e0e9094f9a743df763c7",
+    "src/clients/order/generated/models/CreateOrderRequest.ts": "c3cfa2595118b83a223ac544bb5b056f8548d9ed03ef62895337973caa6fd224",
+    "src/clients/order/generated/models/Item.ts": "c9d479921b70fa507e423308b5aa14e9a91b94fafcfb7fccd4cca1f5b6caf4a5",
+    "src/clients/order/generated/models/Order.ts": "c427192ff590902bb80d55c5ba2bda364d5e9bf8157814ce0d7c1ba13cdbe805",
+    "src/clients/order/generated/models/OrderLine.ts": "1c54657475b39cc560dd850d2d6041e906268eeef6fd639ee2baa591b4ecbd75",
+    "src/clients/order/generated/models/OrderList.ts": "f6a8da089999e191a2b242bc4170987cc97c62a84e185dc6d8ac8e3ececb5d5a",
+    "src/clients/order/generated/models/Problem.ts": "b11b75e87de3f16067cd0566e442a5b27983168bbb983a4be8c8e8652f432351",
+    "src/clients/order/generated/models/Refunded.ts": "5a30e4f2037db7919fec2da500c40744fc8902814548ea9169e30eb5b8abc267",
+    "src/clients/order/generated/models/index.ts": "46b188640a283c0e2ac79a784f2ba64ac2db28f305246b60efc3c6e5d4ababab",
+    "src/clients/order/generated/policy.ts": "0d8ec9785d2e65ebc6f6920a1373fce3391744a90112f7ad7200d77b9e6841af",
+    "src/clients/order/generated/runtime.ts": "eb7ff0e98e8d42178019120cdfb4de31dc7f20409a1c731af62e30ee2584154f",
+    "src/clients/payment/generated/apis/PaymentApi.ts": "1f0583b6eda2095d6a3658b826363772394f7e798a89ab999d8691e84ff99515",
+    "src/clients/payment/generated/apis/index.ts": "002e21d59ca2fa569b5d1c624418b3225a567ce9fad8ff99a73351fd767512e0",
+    "src/clients/payment/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/clients/payment/generated/models/ConfirmPaymentRequest.ts": "5ff0293cb508765c45c393d5615a32484e6e02aaab6dfbf2309e8993f4571319",
+    "src/clients/payment/generated/models/Payment.ts": "bfbd64d87c3cfa9d71f7756e5eb3ce7fa0b905df7f8bd26fc75ce7d4d4dcc8ab",
+    "src/clients/payment/generated/models/Problem.ts": "f4f6ad9ae959075f6cc06c58805cc9ebaf33429bd7afb0349c813381e75edb86",
+    "src/clients/payment/generated/models/index.ts": "fbb2011d1c3d80b95663b62f426574824af7644fcbdf1468c9b5cb54577e3683",
+    "src/clients/payment/generated/policy.ts": "daefae9b2187b4cba69dc909ffc5caa76c5e2fbe94158b89b91a50ee702c4f29",
+    "src/clients/payment/generated/runtime.ts": "32e36554848f47ed914f092e66b878dc80c8b0af48659f06cba2088544130d9a",
+    "src/clients/point/generated/apis/PointApi.ts": "23fc369fd9c03086eaa17cb3a3c4fec3b429981525c7fd3b6171973a9a6d5783",
+    "src/clients/point/generated/apis/index.ts": "90303d4ec718f8a7a91d87348ce7bc5806fd8ac97db994a28f994c707a400f0a",
+    "src/clients/point/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/clients/point/generated/models/Balance.ts": "9bb16fee584b2f7751fe6d48dd383d13c5ad80ebd0d24774431a52fcc9f17a6c",
+    "src/clients/point/generated/models/Problem.ts": "918512a6776b5d75b588cd9b0d266226bbf0f609b97c5ad51b504b0c8820e44c",
+    "src/clients/point/generated/models/Transaction.ts": "e212d0cfb525e9efce9cbea1cd442860d6371eb16602945d7d50a8612d6821af",
+    "src/clients/point/generated/models/Transactions.ts": "34aafadd9a7de309e3423d7df0d0c962ef3771652e969780707e558b2d980cf2",
+    "src/clients/point/generated/models/index.ts": "4940d4e34db387ef198e64f3ab6036898f51825929aeb219bbd71bee401f145a",
+    "src/clients/point/generated/policy.ts": "e059c3b53bcfddce536f483b0fb540cd7b04ecd5337a77fc9218524bb3b81d31",
+    "src/clients/point/generated/runtime.ts": "b84a34e2ea579df968aa14e55f785325afb6409f4a76b78ec8c1f1ff2e97c383",
+    "src/clients/promotion/generated/apis/PromotionApi.ts": "da0db2bbe79f1527f87868162ecb84303adc87838e1b0067362d6af462337beb",
+    "src/clients/promotion/generated/apis/index.ts": "d008a221bd7af4db44947f72ce0404c9cfa8f499b6e8e03368e8fd36826a976d",
+    "src/clients/promotion/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/clients/promotion/generated/models/Coupon.ts": "8af9500d8684511858a0b108b3db158bc5df5593df4ff73fe815f7747a3e5016",
+    "src/clients/promotion/generated/models/CouponResult.ts": "e91f2b76982194b70998e90dba9b6e7fdfd199e7c38faf88d6144bcd84b41f72",
+    "src/clients/promotion/generated/models/Coupons.ts": "0ea352af680a0be3cfb9f4fcb5af902ee94b01fe58f342c2e00aa6b135bf2e5f",
+    "src/clients/promotion/generated/models/LineDiscount.ts": "229eb4d7d73f3ca4f0ff820ef47f5bf159eec1e4c193d73ae151aec8afc955d4",
+    "src/clients/promotion/generated/models/Problem.ts": "68153edbc94f7a461038baabb0d29d6ca1dcca473b55fb66ef0d52f92a5b4b18",
+    "src/clients/promotion/generated/models/Quote.ts": "f4ca72bd352024f42b4ada8ae130ab804be401d37de3319e23161009f4df1232",
+    "src/clients/promotion/generated/models/QuoteLine.ts": "dc014b5e539bd8339f6545e14d459d8e5c739a0358c660e53d3ab0777d1f6a49",
+    "src/clients/promotion/generated/models/QuoteRequest.ts": "f782845a456dde13315cb600cc00266f7e2f16c8ae1a150d9a656213ce173c26",
+    "src/clients/promotion/generated/models/Target.ts": "88873462555560327eb54c65936a0e6110f05690f6492741988d260e190677f2",
+    "src/clients/promotion/generated/models/index.ts": "e5eaba91b2726e178db76242784d554f9d31e3780508f051c88e0626b853cf6f",
+    "src/clients/promotion/generated/policy.ts": "03626f02bfcb3e60b84ce0e8da0ff8edafdd81872d8d29751cbcc3ca870d7bab",
+    "src/clients/promotion/generated/runtime.ts": "07c60354edd6791f822b1b992ec5eab04da43bbd47bf1de44c02232d7ce27442",
+    "src/clients/review/generated/apis/ReviewApi.ts": "7cde71401ee9a3d4160b306a58b2ed137694f520c521e3138e1da39c607395f0",
+    "src/clients/review/generated/apis/index.ts": "ad28a63213b98a4e77634b44623050c75dc8f0b843ee2d012bddd643b6a74f01",
+    "src/clients/review/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/clients/review/generated/models/CreateReviewRequest.ts": "d8a93eaa69360acf0c5e4998cd7093ffffb3a2fb87abf1ef96d89b65898db172",
+    "src/clients/review/generated/models/Problem.ts": "f49fdb969de7b4b1c79d95f7b373bc1077227f991a428fbb4d237ccd7b94f0b9",
+    "src/clients/review/generated/models/Review.ts": "71e02b96168a8e0f10d9023a361b9d402b31f47936007eb7a052dfaf76f0a7a2",
+    "src/clients/review/generated/models/index.ts": "1ffe9f887242671eb0076da006d70ba6fd0946a50425f1d33f15b13b8eeff741",
+    "src/clients/review/generated/policy.ts": "6b74f9db9a37c6d8ef3762e3bde8fc12cf32c86383e7f294e6943630a3d07dde",
+    "src/clients/review/generated/runtime.ts": "1e2d7baf6bdfd2de44f47d794e6de6049b8325caef782f02c3381ce9ae54121f",
+    "src/clients/search/generated/apis/SearchApi.ts": "e909558fd7d5c3c251274924ce97316ef3dd30c9b706d7b874c25ba16abfe4c2",
+    "src/clients/search/generated/apis/index.ts": "b33e1dcc15ae58b438a04c4c18b349bd8333d1d41b11f93a42067b2595e34f13",
+    "src/clients/search/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/clients/search/generated/models/Hit.ts": "32b11a39a81e58f42fc836394d5e06502e709ec946809794a178aa3682013e07",
+    "src/clients/search/generated/models/Problem.ts": "ba8ee35d582c71f65571cd51a56476b3df64b7726c3ced636f06fe0d88794fdb",
+    "src/clients/search/generated/models/SearchResult.ts": "a04e4c7c8c39f1c540a8ac388b59bd05e86111c955986319af65130083f56220",
+    "src/clients/search/generated/models/Suggestions.ts": "9eb1e8f2a1ba95d41369a0bb64ae61cbbf18a9cc5a7e2f70afd53fd17832d8ad",
+    "src/clients/search/generated/models/index.ts": "90d9650f596af54bd8522ecf1f8a0313e8a8d3945449dd69f0e36ba1a00ad974",
+    "src/clients/search/generated/policy.ts": "5326622875decf30de03944ba31dd4b1458ae689a83172a9e48497ef9a436576",
+    "src/clients/search/generated/runtime.ts": "003fd6cfa59ee7c374d5d58a02943b7f0066f6a341f7713165d38c0c9d7225b8",
+    "src/clients/shipping/generated/apis/ShippingApi.ts": "7e301d477f54012e59989832be94a3ed88c308c75d45c8bbe1f372638acee56f",
+    "src/clients/shipping/generated/apis/index.ts": "1947e3c5316759f0eef010d6066a947adf8e647f5d0c6d6ce6a40559e34923c5",
+    "src/clients/shipping/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/clients/shipping/generated/models/Problem.ts": "7e4298858ca3b00ac1e909de7eb41172f6571941c223104f2966988564aec2cc",
+    "src/clients/shipping/generated/models/Shipment.ts": "d9abf9bca2af83f50412c6a4f2848b71d78d9868d80eef48f407e3d5acbe4aef",
+    "src/clients/shipping/generated/models/ShipmentEvent.ts": "c702542e69d1b48efa1a36f2cbed614369f5995f377f7cf6b1af0033d2f0bcc2",
+    "src/clients/shipping/generated/models/index.ts": "9043ba5b4ead78ec36a883caf97116e5deee44334f8f8300bae148220f895a6b",
+    "src/clients/shipping/generated/policy.ts": "b06ecd60e2ed4b96b56b41e9d5f25c9cc9ef83505575cc3024c7885114d15b30",
+    "src/clients/shipping/generated/runtime.ts": "085046889721ea455c62dca4a3be2c89f925a89bd973e19469e8d035b4848528"
+  }
+}

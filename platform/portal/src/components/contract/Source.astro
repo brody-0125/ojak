@@ -1,0 +1,9 @@
+---
+interface Props {
+  text: string;
+  /** 넘치는 글을 키보드로 넘길 때 읽어 줄 이름 */
+  label: string;
+}
+---
+
+<pre class="max-h-160" data-scroll={Astro.props.label}><code>{Astro.props.text}</code></pre>

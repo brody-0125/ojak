@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package commerce.wms.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "commerce/shipping/internal/api/adapter/generated/wmsv1;wmsv1";
+option java_multiple_files = true;
+option java_package = "commerce.wms.v1";
+
+// commerce.wms.outbound-status-changed.v1 · 피킹 시작, 포장 완료
+message OutboundStatusChanged {
+  string order_id = 2;
+  Status status = 3;
+
+  enum Status {
+    STATUS_UNSPECIFIED = 0;
+    STATUS_PICKING = 1;
+    STATUS_PACKED = 2;
+  }
+}

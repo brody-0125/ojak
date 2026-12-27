@@ -1,0 +1,12 @@
+service: shipping
+language: go
+output: internal/generated
+# A file owned by this project that sets the addresses
+owned: internal/infrastructure/client/clients.go
+uses:
+  order:
+    apis:
+      getShippingAddress: [recipient, phone, postalCode, line1, line2]
+events:
+  commerce.claim.return-approved.v1: [claimId, orderId]
+  commerce.wms.outbound-shipped.v1: ["packages[].tracking_number"]

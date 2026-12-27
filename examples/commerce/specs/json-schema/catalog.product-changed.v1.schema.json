@@ -1,0 +1,59 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:commerce:catalog.product-changed:v1",
+  "title": "CatalogProductChanged",
+  "type": "object",
+  "required": [
+    "productId",
+    "name",
+    "categoryId",
+    "imageUrl",
+    "skus",
+    "changedAt"
+  ],
+  "properties": {
+    "productId": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "categoryId": {
+      "type": "string"
+    },
+    "imageUrl": {
+      "type": "string"
+    },
+    "skus": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "skuId",
+          "barcode",
+          "name",
+          "price"
+        ],
+        "properties": {
+          "skuId": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      }
+    },
+    "changedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

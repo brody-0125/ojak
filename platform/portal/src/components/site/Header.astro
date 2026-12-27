@@ -1,0 +1,40 @@
+---
+// 화면 위의 막대(GNB). 어느 화면에서나 같은 것만 둔다: 전체 검색, 언어와 테마, 계정. 화면을 오가는 메뉴는 왼쪽의 Sidebar.astro에 있다.
+import Icon from '@/components/ui/Icon.astro';
+import { catalog } from '@/lib/catalog/store';
+import { iconButton } from '@/styles/classes';
+import Account from './Account.astro';
+import QuickSearch from './QuickSearch.astro';
+import Settings from './Settings.astro';
+
+const { t } = Astro.locals;
+---
+
+<header class="flex flex-wrap items-center gap-2 px-6 py-2 max-lg:px-4 lg:pl-3">
+  <button
+    class:list={[iconButton, 'lg:hidden noscript:hidden']}
+    type="button"
+    aria-expanded="false"
+    aria-controls="site-menu"
+    aria-label={t('nav.menu')}
+    title={t('nav.menu')}
+    data-site-menu
+  >
+    <Icon name="menu" />
+  </button>
+  <a
+    href="/"
+    class="flex min-h-control items-center gap-2 px-2.5 text-brand font-semibold text-text no-underline before:size-5.5 before:bg-[url(/favicon.svg)] before:bg-cover hover:text-accent max-lg:px-1 lg:w-46"
+  >
+    Ojak
+  </a>
+  <QuickSearch />
+  <div class="ml-auto flex items-center gap-1">
+    <Settings />
+    <Account realmUrl={catalog.addresses.realmUrl} />
+  </div>
+</header>
+<script>
+  import '@/client/search/box';
+  import '@/client/site-menu';
+</script>

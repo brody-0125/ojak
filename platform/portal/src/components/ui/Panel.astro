@@ -1,0 +1,22 @@
+---
+// 제목과 설명이 있는 카드. 안의 칸(PanelPart)은 선으로 나눈다.
+interface Props {
+  id: string;
+  title: string;
+  intro: string;
+}
+const { id, title, intro } = Astro.props;
+---
+
+<section
+  class="my-6 overflow-hidden rounded-panel border border-border bg-card text-panel leading-normal"
+  aria-labelledby={id}
+>
+  <header class="px-4 py-3">
+    <h2 class="m-0 text-h3" id={id}>
+      {title}
+    </h2>
+    <p class="m-0 text-muted">{intro}</p>
+  </header>
+  <slot />
+</section>

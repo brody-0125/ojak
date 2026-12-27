@@ -1,0 +1,31 @@
+---
+// 긴 페이지의 차례. 제목으로 바로 간다. 넓은 화면에서는 오른쪽에 남아 지금 읽는 자리를 표시한다(client/contents.ts).
+export type Part = { id: string; name: string } | false | null | undefined;
+interface Props {
+  of: Part[];
+}
+const { t } = Astro.locals;
+const items = Astro.props.of.filter((x) => Boolean(x)) as { id: string; name: string }[];
+---
+
+<nav
+  class="mb-4 text-small xl:sticky xl:top-6 xl:col-start-2 xl:row-start-1 xl:mb-0 xl:self-start"
+  aria-label={t('nav.contents')}
+  data-contents
+>
+  <ul class="flex flex-wrap gap-x-4 xl:block xl:border-l-2 xl:border-border">
+    {items.map(({ id, name }) => (
+      <li>
+        <a
+          class="flex min-h-7 items-center text-muted no-underline hover:text-text hover:underline aria-[current=location]:text-text pointer-coarse:min-h-touch xl:-ml-0.5 xl:min-h-control xl:border-l-2 xl:border-transparent xl:pl-3.5 xl:aria-[current=location]:border-accent xl:aria-[current=location]:font-medium"
+          href={`#${id}`}
+        >
+          {name}
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>
+<script>
+  import '@/client/contents';
+</script>

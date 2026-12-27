@@ -1,0 +1,20 @@
+---
+// 서비스의 링크를 한 줄에 늘어놓는다.
+import { link } from '@/lib/catalog/links';
+interface Props {
+  of: string[];
+}
+const names = [...new Set(Astro.props.of)];
+---
+
+{names.length ? (
+  <ul class="flex flex-wrap gap-x-3 gap-y-1">
+    {names.map((name) => (
+      <li>
+        <a href={link.service(name)}>{name}</a>
+      </li>
+    ))}
+  </ul>
+) : (
+  Astro.locals.t('common.none')
+)}

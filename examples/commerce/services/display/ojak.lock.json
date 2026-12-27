@@ -1,0 +1,134 @@
+{
+  "ojak": "1.0.0",
+  "delivery": {
+    "attempts": 5
+  },
+  "contracts": {
+    "catalog-openapi": {
+      "version": "1",
+      "sha256": "0921a771076712ec9f7ee94044c02ac0796b588764dc8d4a6e5305b0b1031e3d",
+      "operations": [
+        "getProduct"
+      ],
+      "fields": {
+        "getProduct": [
+          "productId",
+          "name",
+          "description",
+          "imageUrl",
+          "skus[].skuId",
+          "skus[].price"
+        ]
+      }
+    },
+    "commerce.catalog.product-changed.v1": {
+      "version": "1",
+      "sha256": "901451177ae4d76a5ff36950392d069ad73c452285d2e4f75574a7f857635337",
+      "fields": [
+        "productId"
+      ]
+    },
+    "inventory-openapi": {
+      "version": "1",
+      "sha256": "0844fd8bedf15865b2b3e32345d874adcb5985c38ea0dd74f74427ea6058c77b",
+      "operations": [
+        "getAvailability"
+      ],
+      "fields": {
+        "getAvailability": [
+          "items[].skuId",
+          "items[].available"
+        ]
+      }
+    },
+    "promotion-openapi": {
+      "version": "1",
+      "sha256": "428da2bd78e20bef6c5b55a78b635c55f8b3481b457b018cf98bdfb8405ed906",
+      "operations": [
+        "quote"
+      ],
+      "fields": {
+        "quote": [
+          "discount"
+        ]
+      }
+    },
+    "review-openapi": {
+      "version": "1",
+      "sha256": "bbb8eaeca1675c99c95a18a5fa2540898fd9c579fab339f00fff8bcab3a1d182",
+      "operations": [
+        "getProductReviews"
+      ],
+      "fields": {
+        "getProductReviews": [
+          "averageRating",
+          "reviewCount"
+        ]
+      }
+    },
+    "search-openapi": {
+      "version": "1",
+      "sha256": "6248aa367e8b64f991220238fbdf476475e4a97e9366cf061ce897272189fd7b",
+      "operations": [
+        "searchProducts"
+      ],
+      "fields": {
+        "searchProducts": [
+          "items[].productId"
+        ]
+      }
+    }
+  },
+  "files": {
+    "src/events/generated/index.ts": "b29aa1daf4a942318d8e9065bb34ca524084387d81351a9cf15104513c82e1ae",
+    "src/events/generated/models/CatalogProductChanged.ts": "61eb363e7e1a90ed2d9181b748afe5672784f958cc877e06b2229b02c3c44a37",
+    "src/events/generated/models/index.ts": "4957c55738b912c634c5fa6e2cb26cc0dd61d1baaaa8bffea71e5342e95e6641",
+    "src/events/generated/runtime.ts": "6d19cb625eb62d287151c66f4becd4d2fd201a6ec938e0552a227e830db89565",
+    "src/events/generated/topics.ts": "fd36ee765e227cd7c8d66caa38a0fbee9abc01004c05fd5a7c20a3143b545e51",
+    "src/infrastructure/client/catalog/generated/apis/CatalogApi.ts": "a518502a3ab86194e03fc9b83eb25c159ef48dcb4f2c74a9185d8a1b7558f2e3",
+    "src/infrastructure/client/catalog/generated/apis/index.ts": "0c65e58d0966268ecb85351c94afdb4e444f4af9c57c940ecc3467dad7b276b8",
+    "src/infrastructure/client/catalog/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/infrastructure/client/catalog/generated/models/GetProductResult.ts": "fcfc5953510d940a9040e121991e1c63d20994b11aea16c9b2a06de0cc45b00e",
+    "src/infrastructure/client/catalog/generated/models/GetProductSku.ts": "9857dcf0308ed613311f879eea17252eeade665466b94d6a72dcde4f28b29259",
+    "src/infrastructure/client/catalog/generated/models/Problem.ts": "d3e20f1c987aeafd0f2eaeecc38cdcf8ce2a21bff9948891e1bc66238a9078f5",
+    "src/infrastructure/client/catalog/generated/models/index.ts": "ac3d683f5a5a69ee87760ee8a9580e48d2aff539b49c1c682025ba7717e4f1ac",
+    "src/infrastructure/client/catalog/generated/policy.ts": "dd2e8c35c378c329ac04eb6e99a8cc2deb28d0726155876579e466156da1e8fa",
+    "src/infrastructure/client/catalog/generated/runtime.ts": "f416f024b149b28460ef5c9dd049534f9537aea681a4f080a41a1213c0ac6eea",
+    "src/infrastructure/client/inventory/generated/apis/InventoryApi.ts": "1b66fd5c7d0b4445c2ee1d62a9e697c43312f84a9a11b09af85bea64ac725db5",
+    "src/infrastructure/client/inventory/generated/apis/index.ts": "f8e06588b1aa4f8fdd79fac92a912b1029f4308e30524d691fcdc120da07e510",
+    "src/infrastructure/client/inventory/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/infrastructure/client/inventory/generated/models/GetAvailabilityItem.ts": "0b8e62be3cc95adc1a88e5d920a23e27f90005bd0336af869e4811a1be9637f5",
+    "src/infrastructure/client/inventory/generated/models/GetAvailabilityResult.ts": "d0447abc562199c4f12309a8b60527b8679773a071bce7d932f0e691a4e77874",
+    "src/infrastructure/client/inventory/generated/models/Problem.ts": "0b8830604552c622cbef22859d523cb76ae00487a2cc1822903bc4e92bdae3cf",
+    "src/infrastructure/client/inventory/generated/models/index.ts": "d384894ed57d0595e28b7647a0593fea31939b3e0e843b0b9c38b0f4b15ca721",
+    "src/infrastructure/client/inventory/generated/policy.ts": "3550551e9ecc0769bbbb926f6233a9ce93213f7341ed61b540e44a76adcb60d6",
+    "src/infrastructure/client/inventory/generated/runtime.ts": "79d3a7db3ee419c2bdfee5c1f20a563961f2d3836a76029d299b9961a35aaad8",
+    "src/infrastructure/client/promotion/generated/apis/PromotionApi.ts": "6d763d31c34e481474370193c3abe3854d4b550d4e5894419d8d62c60af16682",
+    "src/infrastructure/client/promotion/generated/apis/index.ts": "d008a221bd7af4db44947f72ce0404c9cfa8f499b6e8e03368e8fd36826a976d",
+    "src/infrastructure/client/promotion/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/infrastructure/client/promotion/generated/models/Problem.ts": "68153edbc94f7a461038baabb0d29d6ca1dcca473b55fb66ef0d52f92a5b4b18",
+    "src/infrastructure/client/promotion/generated/models/QuoteLine.ts": "dc014b5e539bd8339f6545e14d459d8e5c739a0358c660e53d3ab0777d1f6a49",
+    "src/infrastructure/client/promotion/generated/models/QuoteRequest.ts": "f782845a456dde13315cb600cc00266f7e2f16c8ae1a150d9a656213ce173c26",
+    "src/infrastructure/client/promotion/generated/models/QuoteResult.ts": "d0823844dbac562f3d71f7ea210237253075c8dd071f7a833e0b8c11e4012b42",
+    "src/infrastructure/client/promotion/generated/models/index.ts": "255475796f937bc0671eb684783629d1cf1129548f80a44bdaaa0d3827ce3e82",
+    "src/infrastructure/client/promotion/generated/policy.ts": "7ca614bd9b7557e5b793226fee24deb974373ca7e22a87b6d5125528cad7d27f",
+    "src/infrastructure/client/promotion/generated/runtime.ts": "07c60354edd6791f822b1b992ec5eab04da43bbd47bf1de44c02232d7ce27442",
+    "src/infrastructure/client/review/generated/apis/ReviewApi.ts": "ba4e5706840ccaa2b02bb0a94f407ecd3f9df0b6437b927d8531317d560d7f15",
+    "src/infrastructure/client/review/generated/apis/index.ts": "ad28a63213b98a4e77634b44623050c75dc8f0b843ee2d012bddd643b6a74f01",
+    "src/infrastructure/client/review/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/infrastructure/client/review/generated/models/GetProductReviewsResult.ts": "fef8404e511cf66f67127ce05d8f1ae05323a7678659bc54847642b3da59f2ae",
+    "src/infrastructure/client/review/generated/models/Problem.ts": "f49fdb969de7b4b1c79d95f7b373bc1077227f991a428fbb4d237ccd7b94f0b9",
+    "src/infrastructure/client/review/generated/models/index.ts": "b2a0c21890768b90a68a17381357a0dc7e753fa401b9b62532d065c3753b44e2",
+    "src/infrastructure/client/review/generated/policy.ts": "20399e6c8facb44fa88f940a232da15283779d1d5f21458bb2980280fccaeeae",
+    "src/infrastructure/client/review/generated/runtime.ts": "1e2d7baf6bdfd2de44f47d794e6de6049b8325caef782f02c3381ce9ae54121f",
+    "src/infrastructure/client/search/generated/apis/SearchApi.ts": "a73fbd6862f071ec4924ec16e81d7dfb309d6218166eee76d8cd58b95ca46fd5",
+    "src/infrastructure/client/search/generated/apis/index.ts": "b33e1dcc15ae58b438a04c4c18b349bd8333d1d41b11f93a42067b2595e34f13",
+    "src/infrastructure/client/search/generated/index.ts": "200d6ead6a7772b7dfa92dbb4a3419c5c159fb317c9ef7721d909035b8b08ea9",
+    "src/infrastructure/client/search/generated/models/Problem.ts": "ba8ee35d582c71f65571cd51a56476b3df64b7726c3ced636f06fe0d88794fdb",
+    "src/infrastructure/client/search/generated/models/SearchProductsHit.ts": "1eff57d042ac1613269c97a9ce2978b7defbfdf2c2fbf63ca59092e795f3d98a",
+    "src/infrastructure/client/search/generated/models/SearchProductsResult.ts": "157d947cb1b8b5be2ae0c657f98aa91a2e5d1090a518a7891aae1f09f31ab12d",
+    "src/infrastructure/client/search/generated/models/index.ts": "79b61f0b3d7832c647d459e32eb9a4e29c92d9ac9c1a4e13bd331496e31da19c",
+    "src/infrastructure/client/search/generated/policy.ts": "7e3d5bbd8c0292a25a5e9086715494d65f3c472842c68ef3fe67dca649fe5c6b",
+    "src/infrastructure/client/search/generated/runtime.ts": "003fd6cfa59ee7c374d5d58a02943b7f0066f6a341f7713165d38c0c9d7225b8"
+  }
+}

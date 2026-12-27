@@ -1,0 +1,49 @@
+---
+import ListFilter from '@/components/filter/ListFilter.astro';
+import Drawer from '@/components/site/Drawer.astro';
+import ItemName from '@/components/ui/ItemName.astro';
+import Table from '@/components/ui/Table.astro';
+import Page from '@/layouts/Page.astro';
+import { link } from '@/lib/catalog/links';
+import { catalog } from '@/lib/catalog/store';
+import { filterFields, filterItem } from '@/lib/views/filters';
+import { itemDetail, itemLink, itemPath, narrowOnly, number, wideOnly } from '@/styles/classes';
+const { t } = Astro.locals;
+const head = [
+  t('common.event'),
+  { name: t('event.publishedBy'), width: `w-40 ${wideOnly}` },
+  {
+    name: t('event.subscribers'),
+    width: 'w-32 whitespace-nowrap @max-[44rem]:w-20 @max-[44rem]:whitespace-normal',
+    number: true,
+  },
+];
+---
+
+<Page title={t('nav.events')} count={catalog.events.length} wide>
+  <ListFilter label={t('list.events')} fields={filterFields(t, ['team', 'domain', 'personal'])} />
+  <Table label={t('nav.events')} head={head}>
+    {catalog.events.map((e) => (
+      <tr data-item={filterItem('Event', e.id)}>
+        <ItemName href={link.event(e.id)} summary={link.summary(link.event(e.id))} name={e.purpose || e.id}>
+          <span class={itemPath}>{e.id}</span>
+          <a
+            class:list={['mt-1.5 inline-block text-small', itemLink, narrowOnly]}
+            href={link.service(e.owner)}
+            slot="narrow"
+          >
+            {e.owner}
+          </a>
+        </ItemName>
+        <td class:list={['py-2.5', wideOnly]}>
+          <a class={itemLink} href={link.service(e.owner)}>
+            {e.owner}
+          </a>
+          <span class={itemDetail}>{e.team}</span>
+        </td>
+        <td class:list={['py-2.5', number]}>{e.subscribers.length}</td>
+      </tr>
+    ))}
+  </Table>
+  <Drawer slot="side" />
+</Page>

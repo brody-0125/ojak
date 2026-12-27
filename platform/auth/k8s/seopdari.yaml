@@ -1,0 +1,50 @@
+# The mock server and contract test server (platform/seopdari). Build the image first:
+#   docker build -t commerce/seopdari:dev platform/seopdari
+# Replicas stay at 1 because every server publishes the mock events on its own.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: seopdari }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: seopdari } }
+  template:
+    metadata: { labels: { app: seopdari } }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: seopdari
+          image: commerce/seopdari
+          ports: [{ name: http, containerPort: 8586 }]
+          env:
+            - { name: DATABASE_URL, valueFrom: { secretKeyRef: { name: seopdari, key: database-url } } }
+            - { name: JWT_ISSUER, value: "http://localhost:8180/realms/platform" }
+            - { name: JWT_JWKS, value: "http://keycloak:8180/realms/platform/protocol/openid-connect/certs" }
+            - { name: ORIGINS, value: "http://localhost:3100" }
+            # Events are published only when a broker is set. Give the account only the mock topics (see tools/run-mock.sh).
+            - { name: KAFKA_BROKERS, value: "" }
+            - { name: KAFKA_USERNAME, value: "seopdari" }
+            - { name: KAFKA_PASSWORD, valueFrom: { secretKeyRef: { name: seopdari, key: kafka-password, optional: true } } }
+          readinessProbe: { httpGet: { path: /-/ready, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /-/live, port: http } }
+          securityContext: { runAsUser: 1000, runAsNonRoot: true, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] }, seccompProfile: { type: RuntimeDefault } }
+          resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
+          # gRPC writes the uploaded proto files to a temporary directory.
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: { sizeLimit: 64Mi } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: seopdari }
+spec:
+  selector: { app: seopdari }
+  ports: [{ name: http, port: 8586, targetPort: http }]
+---
+# The gRPC mock port (9090) takes requests without a login. Only the HTTP port is left open.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: seopdari }
+spec:
+  podSelector: { matchLabels: { app: seopdari } }
+  policyTypes: [Ingress]
+  ingress: [{ ports: [{ port: http }] }]

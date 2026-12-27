@@ -1,0 +1,16 @@
+overlay: 1.0.0
+info: { title: shipping 확장 필드, version: 1.0.0 }
+extends: ./shipping.yaml
+actions:
+  - target: $.paths['/shipments'].post
+    update: {x-allowed-callers: [wms]}
+  - target: $.components.schemas.ShipmentRequest.properties.recipient
+    update: {x-privacy: direct}
+  - target: $.components.schemas.ShipmentRequest.properties.phone
+    update: {x-privacy: direct}
+  - target: $.components.schemas.ShipmentRequest.properties.postalCode
+    update: {x-privacy: direct}
+  - target: $.components.schemas.ShipmentRequest.properties.line1
+    update: {x-privacy: direct}
+  - target: $.components.schemas.ShipmentRequest.properties.line2
+    update: {x-privacy: direct}

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Check only commits that change specs, integration declarations, GraphQL queries or generated code. Deployment impact needs the registry, so CI checks it on the MR.
+git diff --cached --name-only | grep -qE '(^|/)(specs/|ojak\.(yaml|lock\.json)$|generated/)|\.(graphqls?|gql)$' || exit 0
+command -v ojak >/dev/null || { echo 'ojak is not installed, so the integration check is skipped. CI checks it again.'; exit 0; }
+# OJAK_HOOK lets the commit through with a notice when you are not logged in. CI checks it again.
+OJAK_HOOK=1 ojak check

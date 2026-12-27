@@ -1,0 +1,7 @@
+service: promotion
+language: go
+output: internal/generated
+events:
+  commerce.member.registered.v1: [memberId, registeredAt]
+  commerce.order.confirmed.v1: [holds.couponHoldId]
+  commerce.order.cancelled.v2: [fullyCancelled, holds.couponHoldId]

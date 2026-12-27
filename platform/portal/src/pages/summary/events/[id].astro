@@ -1,0 +1,44 @@
+---
+// 드로어에 보이는 이벤트의 요약. 페이지의 틀 없이 이 부분만 답한다.
+import Codes from '@/components/ui/Codes.astro';
+import Summary from '@/components/site/Summary.astro';
+import Details from '@/components/ui/Details.astro';
+import Row from '@/components/ui/DetailsRow.astro';
+import ServiceLinks from '@/components/ui/ServiceLinks.astro';
+import { link } from '@/lib/catalog/links';
+import { eventById } from '@/lib/catalog/select';
+import { itemPath } from '@/styles/classes';
+export const partial = true;
+const { t } = Astro.locals;
+const event = eventById(Astro.params.id);
+if (!event) return new Response(null, { status: 404 });
+---
+
+<Summary
+  kind={t('search.typeEvent')}
+  name={event.purpose || event.id}
+  href={link.event(event.id)}
+  map={link.map({ focus: event.id })}
+>
+  <span class={itemPath} slot="about">
+    {event.id}
+  </span>
+  <Details>
+    <Row name={t('event.publishedBy')}>
+      <a href={link.service(event.owner)}>{event.owner}</a>
+    </Row>
+    {event.team && (
+      <Row name={t('common.team')}>
+        <a href={link.team(event.team)}>{event.team}</a>
+      </Row>
+    )}
+    <Row name={t('event.key')}>
+      <code>{event.key}</code>
+    </Row>
+    <Row name={t('event.retention')}>{t('common.dayCount', { count: event.days })}</Row>
+    <Row name={t('event.personalData')}>{event.personal.length ? <Codes of={event.personal} /> : t('common.none')}</Row>
+    <Row name={t('common.usedBy')}>
+      <ServiceLinks of={event.subscribers.map((u) => u.service)} />
+    </Row>
+  </Details>
+</Summary>

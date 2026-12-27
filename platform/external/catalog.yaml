@@ -1,0 +1,4 @@
+# A service replaced by a mock server
+service: catalog
+events:
+  commerce.review.published.v1: all

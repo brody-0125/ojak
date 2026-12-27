@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:commerce:claim.refund-requested:v1",
+  "title": "ClaimRefundRequested",
+  "type": "object",
+  "required": [
+    "claimId",
+    "orderId",
+    "refundAmount",
+    "pointRestoreAmount",
+    "requestedAt"
+  ],
+  "properties": {
+    "claimId": {
+      "type": "string"
+    },
+    "orderId": {
+      "type": "string"
+    },
+    "refundAmount": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "pointRestoreAmount": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "requestedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

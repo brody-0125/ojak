@@ -1,0 +1,10 @@
+overlay: 1.0.0
+info: { title: point 확장 필드, version: 1.0.0 }
+extends: ./point.yaml
+actions:
+  - target: $.paths['/point-holds'].post
+    update: {x-allowed-callers: [order]}
+  - target: $.paths['/point-holds/{holdId}'].delete
+    update: {x-allowed-callers: [order]}
+  - target: $.components.schemas.PointHoldRequest.properties.memberId
+    update: {x-privacy: indirect}

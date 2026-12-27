@@ -1,0 +1,12 @@
+---
+// 이름표가 붙은 체크박스. 이름표에 코드나 설명을 섞을 때는 slot에 적는다. 그 밖의 속성은 input에 그대로 붙는다.
+import type { HTMLAttributes } from 'astro/types';
+import { checkbox, checkLine } from '@/styles/classes';
+type Props = Omit<HTMLAttributes<'input'>, 'type' | 'class'> & { label?: string };
+const { label, ...rest } = Astro.props;
+---
+
+<label class={checkLine}>
+  <input class={checkbox} type="checkbox" {...rest} />
+  <slot>{label}</slot>
+</label>

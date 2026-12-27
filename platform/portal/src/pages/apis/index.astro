@@ -1,0 +1,57 @@
+---
+import Access from '@/components/contract/Access.astro';
+import ListFilter from '@/components/filter/ListFilter.astro';
+import Drawer from '@/components/site/Drawer.astro';
+import ApiPath from '@/components/ui/ApiPath.astro';
+import ItemName from '@/components/ui/ItemName.astro';
+import Table from '@/components/ui/Table.astro';
+import Page from '@/layouts/Page.astro';
+import { link } from '@/lib/catalog/links';
+import { catalog } from '@/lib/catalog/store';
+import { filterFields, filterItem } from '@/lib/views/filters';
+import { itemDetail, itemLink, narrowOnly, number, wideOnly } from '@/styles/classes';
+const { t } = Astro.locals;
+const head = [
+  t('api.kind'),
+  { name: t('common.service'), width: `w-32 ${wideOnly}` },
+  { name: t('api.access'), width: `w-56 ${wideOnly}` },
+  {
+    name: t('api.usedBy'),
+    width: 'w-28 whitespace-nowrap @max-[44rem]:w-20 @max-[44rem]:whitespace-normal',
+    number: true,
+  },
+];
+---
+
+<Page title={t('nav.apis')} count={catalog.apis.length} wide>
+  <ListFilter label={t('list.apis')} fields={filterFields(t, ['team', 'domain', 'access', 'personal'])} />
+  <Table label={t('nav.apis')} head={head}>
+    {catalog.apis.map((a) => (
+      <tr data-item={filterItem('API', a.id)}>
+        <ItemName href={link.api(a.id)} summary={link.summary(link.api(a.id))} name={a.summary}>
+          <ApiPath method={a.method} path={a.path} />
+          <div
+            class:list={['mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-small', narrowOnly]}
+            slot="narrow"
+          >
+            <a class={itemLink} href={link.service(a.service)}>
+              {a.service}
+            </a>
+            <Access api={a} />
+          </div>
+        </ItemName>
+        <td class:list={['py-2.5', wideOnly]}>
+          <a class={itemLink} href={link.service(a.service)}>
+            {a.service}
+          </a>
+          <span class={itemDetail}>{a.team}</span>
+        </td>
+        <td class:list={['py-2.5', wideOnly]}>
+          <Access api={a} />
+        </td>
+        <td class:list={['py-2.5', number]}>{a.users.length}</td>
+      </tr>
+    ))}
+  </Table>
+  <Drawer slot="side" />
+</Page>

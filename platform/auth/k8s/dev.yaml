@@ -1,0 +1,91 @@
+# Keycloak and database for testing. Data disappears with the Pod. A real environment uses what it already has.
+apiVersion: v1
+kind: Secret
+metadata: { name: registry-db }
+stringData: { username: app, password: temp }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: registry-db }
+spec:
+  selector: { matchLabels: { app: registry-db } }
+  template:
+    metadata: { labels: { app: registry-db } }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: main
+          image: postgres:17-alpine
+          securityContext: { runAsUser: 70, runAsNonRoot: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] }, seccompProfile: { type: RuntimeDefault } }
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_DB, value: app }
+            - { name: POSTGRES_USER, valueFrom: { secretKeyRef: { name: registry-db, key: username } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: registry-db, key: password } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: registry-db }
+spec: { selector: { app: registry-db }, ports: [{ port: 5432 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: keycloak }
+spec:
+  selector: { matchLabels: { app: keycloak } }
+  template:
+    metadata: { labels: { app: keycloak } }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: main
+          image: keycloak/keycloak:26.8.4
+          securityContext: { runAsNonRoot: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] }, seccompProfile: { type: RuntimeDefault } }
+          ports: [{ containerPort: 8180 }]
+          args: [start-dev, --import-realm, --http-port=8180]
+          env:
+            - { name: KC_BOOTSTRAP_ADMIN_USERNAME, value: admin }
+            - { name: KC_BOOTSTRAP_ADMIN_PASSWORD, value: temp }
+            - { name: KC_HOSTNAME, value: "http://localhost:8180" }
+            - { name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC, value: "true" }
+          volumeMounts: [{ name: realm, mountPath: /opt/keycloak/data/import }]
+      volumes: [{ name: realm, configMap: { name: keycloak-realm } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: keycloak }
+spec: { selector: { app: keycloak }, ports: [{ port: 8180 }] }
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: kkamagwi }
+stringData: { client-secret: portal-login-temp-secret, session-key: temp-session-key-for-this-example-only, registry-secret: kkamagwi-temp-secret }
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: seopdari }
+stringData: { database-url: "postgres://app:temp@seopdari-db:5432/app" }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: seopdari-db }
+spec:
+  selector: { matchLabels: { app: seopdari-db } }
+  template:
+    metadata: { labels: { app: seopdari-db } }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: main
+          image: postgres:17-alpine
+          securityContext: { runAsUser: 70, runAsNonRoot: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] }, seccompProfile: { type: RuntimeDefault } }
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_DB, value: app }
+            - { name: POSTGRES_USER, value: app }
+            - { name: POSTGRES_PASSWORD, value: temp }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: seopdari-db }
+spec: { selector: { app: seopdari-db }, ports: [{ port: 5432 }] }

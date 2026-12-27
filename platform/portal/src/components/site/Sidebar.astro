@@ -1,0 +1,108 @@
+---
+// 화면 왼쪽의 메뉴(LNB). 카탈로그의 화면을 오간다. 포털 전체에 걸친 검색, 설정, 계정은 위쪽의 Header.astro에 있다.
+// 좁은 화면에서는 메뉴 버튼 뒤로 접는다(client/site-menu.ts). 위쪽 검색창은 이 링크들에서도 메뉴의 이름을 찾는다.
+import Icon from '@/components/ui/Icon.astro';
+import type { ComponentProps } from 'astro/types';
+import { menuItem } from '@/styles/classes';
+const { t } = Astro.locals;
+const here = Astro.url.pathname;
+type Link = { name: string; href: string; icon: ComponentProps<typeof Icon>['name'] };
+/** 화면이 여럿인 항목은 parts에 2차 메뉴를 적는다. 1차 메뉴의 주소는 첫 화면의 주소다. */
+type Item = Link & { parts?: Link[] };
+const GROUPS = [
+  { items: [{ name: t('nav.home'), href: '/', icon: 'home' }] },
+  {
+    title: t('nav.catalog'),
+    items: [
+      {
+        name: t('nav.services'),
+        href: '/services/',
+        icon: 'service',
+        parts: [
+          { name: t('nav.serviceList'), href: '/services/', icon: 'service' },
+          { name: t('nav.map'), href: '/map/', icon: 'map' },
+        ],
+      },
+      {
+        name: t('nav.contracts'),
+        href: '/apis/',
+        icon: 'contract',
+        parts: [
+          { name: t('nav.apis'), href: '/apis/', icon: 'api' },
+          { name: t('nav.events'), href: '/events/', icon: 'event' },
+        ],
+      },
+      { name: t('nav.teams'), href: '/teams/', icon: 'team' },
+    ],
+  },
+  { title: t('nav.manage'), items: [{ name: t('nav.health'), href: '/health/', icon: 'health' }] },
+] satisfies { title?: string; items: Item[] }[];
+const isHere = (href: string) => (href === '/' ? here === href : here.startsWith(href));
+const current = (href: string) => (isHere(href) ? 'page' : undefined);
+const within = (parts: Link[]) => (parts.some(({ href }) => isHere(href)) ? 'true' : undefined);
+const line =
+  'group/item flex min-h-control items-center gap-2.5 rounded-control px-2.5 text-control text-text no-underline -outline-offset-2 hover:bg-text/6 aria-[current=page]:bg-accent/12 aria-[current]:font-medium aria-[current]:text-accent pointer-coarse:min-h-touch';
+---
+
+<nav
+  id="site-menu"
+  aria-label={t('nav.main')}
+  class="group/menu w-52 shrink-0 lg:in-data-[menu=small]:w-15 self-stretch max-lg:w-full max-lg:not-data-open:hidden noscript:block!"
+>
+  <div class="sticky top-0 grid max-h-screen gap-4 overflow-y-auto px-3 pt-2 pb-3 max-lg:static max-lg:max-h-none">
+    {GROUPS.map((group, i) => (
+      <div>
+        {'title' in group && (
+          <p class="m-0 px-2.5 pb-1 text-badge font-medium text-muted lg:in-data-[menu=small]:sr-only" id={`menu-${i}`}>
+            {group.title}
+          </p>
+        )}
+        <ul class="grid gap-0.5" aria-labelledby={'title' in group ? `menu-${i}` : undefined}>
+          {(group.items as Item[]).map(({ name, href, icon, parts }) => (
+            <li>
+              {/* 메뉴를 접으면 1차 메뉴를 숨기고 2차 메뉴의 아이콘을 보여 준다. */}
+              <a
+                href={href}
+                title={name}
+                aria-current={parts ? within(parts) : current(href)}
+                class:list={[line, parts && 'lg:in-data-[menu=small]:hidden']}
+                data-parent={parts && ''}
+              >
+                <Icon name={icon} class="text-muted group-aria-[current]/item:text-accent" />
+                <span class="lg:in-data-[menu=small]:sr-only">{name}</span>
+              </a>
+              {parts && (
+                <ul
+                  class="mt-0.5 ml-4.5 grid gap-0.5 border-l border-border pl-2.5 lg:in-data-[menu=small]:m-0 lg:in-data-[menu=small]:border-0 lg:in-data-[menu=small]:p-0"
+                  aria-label={name}
+                >
+                  {parts.map((part) => (
+                    <li>
+                      <a href={part.href} title={part.name} aria-current={current(part.href)} class={line}>
+                        <Icon
+                          name={part.icon}
+                          class="hidden text-muted group-aria-[current]/item:text-accent lg:in-data-[menu=small]:block"
+                        />
+                        <span class="lg:in-data-[menu=small]:sr-only">{part.name}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+    <button
+      class:list={[menuItem, 'gap-2.5! px-2.5! text-control text-muted max-lg:hidden noscript:hidden']}
+      type="button"
+      aria-label={t('nav.collapse')}
+      title={t('nav.collapse')}
+      data-menu-size
+    >
+      <Icon name="fold" class="lg:in-data-[menu=small]:rotate-180" />
+      <span class="lg:in-data-[menu=small]:sr-only">{t('nav.collapse')}</span>
+    </button>
+  </div>
+</nav>

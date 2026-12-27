@@ -1,0 +1,28 @@
+---
+// 얼마나 자세히 그릴지
+import { catalog } from '@/lib/catalog/store';
+import { select } from '@/styles/classes';
+interface Props {
+  /** 이름표의 클래스 */
+  word: string;
+}
+const { t } = Astro.locals;
+const hasDomains = catalog.services.some((s) => s.domain);
+---
+
+<label class="flex items-center gap-1.5 max-sm:min-w-0 max-sm:flex-[1_1_8rem]">
+  <span class={Astro.props.word}>{t('map.show')}</span>
+  <select class:list={[select, 'max-sm:w-full max-sm:flex-1']} name="view">
+    <optgroup label={t('map.overview')}>
+      {hasDomains && <option value="domains">{t('map.viewDomains')}</option>}
+      <option value="teams">{t('map.viewTeams')}</option>
+    </optgroup>
+    <optgroup label={t('map.detail')}>
+      <option value="services" selected>
+        {t('map.viewServices')}
+      </option>
+      <option value="events">{t('map.viewEvents')}</option>
+      <option value="messages">{t('map.viewMessages')}</option>
+    </optgroup>
+  </select>
+</label>

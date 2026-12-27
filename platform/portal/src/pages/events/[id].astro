@@ -1,0 +1,105 @@
+---
+import AddCommand from '@/components/contract/AddCommand.astro';
+import Changes from '@/components/contract/Changes.astro';
+import Fields from '@/components/contract/Fields.astro';
+import Source from '@/components/contract/Source.astro';
+import Users from '@/components/contract/Users.astro';
+import Badge from '@/components/ui/Badge.astro';
+import Codes from '@/components/ui/Codes.astro';
+import Icon from '@/components/ui/Icon.astro';
+import Links from '@/components/ui/Links.astro';
+import Table from '@/components/ui/Table.astro';
+import Text from '@/components/ui/Text.astro';
+import Page from '@/layouts/Page.astro';
+import { link } from '@/lib/catalog/links';
+import { eventById } from '@/lib/catalog/select';
+import { button } from '@/styles/classes';
+const { t } = Astro.locals;
+const event = eventById(Astro.params.id);
+if (!event) return new Response(null, { status: 404 });
+const { id, owner, team, compression } = event;
+const LEVEL: Record<string, string> = {
+  none: t('event.privacyNone'),
+  indirect: t('event.privacyIndirect'),
+  direct: t('event.privacyDirect'),
+};
+---
+
+<Page
+  title={id}
+  trail={[{ name: t('nav.events'), href: '/events/' }]}
+  outline={[
+    { id: 'receive', name: t('event.howToReceive') },
+    { id: 'users', name: t('common.usedBy') },
+    { id: 'schema', name: t('event.schema') },
+    { id: 'changes', name: t('changes.title') },
+  ]}
+>
+  <a class={button} href={link.map({ focus: id })} slot="actions">
+    <Icon name="map" />
+    {t('common.showOnMap')}
+  </a>
+  <Fragment slot="lead">
+    <p class="m-0 text-muted">{event.purpose}</p>
+    <Links>
+      <li>
+        <Text of="event.publishedByService" values={{ service: owner }} href={link.service(owner)} />
+      </li>
+      {team && (
+        <li>
+          {t('common.team')}: <a href={link.team(team)}>{team}</a>
+        </li>
+      )}
+      <li>
+        <Badge tone={event.privacy === 'direct' ? 'warn' : 'plain'}>{LEVEL[event.privacy] ?? event.privacy}</Badge>
+      </li>
+      {event.version && <li>{t('event.version', { version: event.version })}</li>}
+    </Links>
+  </Fragment>
+  <h2 id="receive">{t('event.howToReceive')}</h2>
+  <p>{t('api.runInProject')}</p>
+  <AddCommand event={id} fields={event.fields} needsPurpose={event.privacy !== 'none'} />
+  <p>
+    <Text of="event.afterSubscribing" values={{ event: id }} />
+  </p>
+  <p>
+    <Text of="event.teamNeeded" />
+  </p>
+  <Table label={t('event.howToReceive')}>
+    <tr>
+      <th scope="row">{t('event.key')}</th>
+      <td>
+        <code>{event.key}</code>
+      </td>
+    </tr>
+    <tr>
+      <th scope="row">{t('event.body')}</th>
+      <td>{t(event.format === 'PROTOBUF' ? 'event.protobuf' : 'event.json', { compression })}</td>
+    </tr>
+    <tr>
+      <th scope="row">{t('event.retention')}</th>
+      <td>{t('common.dayCount', { count: event.days })}</td>
+    </tr>
+    <tr>
+      <th scope="row">{t('event.partitions')}</th>
+      <td>{event.partitions}</td>
+    </tr>
+    <tr>
+      <th scope="row">{t('event.personalData')}</th>
+      <td>{event.personal.length ? <Codes of={event.personal} /> : t('common.none')}</td>
+    </tr>
+  </Table>
+
+  <h2 id="users">{t('common.usedBy')}</h2>
+  <Users users={event.subscribers} purpose />
+
+  <h2 id="schema">{t('event.schema')}</h2>
+  <Fields schema={event.schema} />
+  <details>
+    <summary>{t('common.source')}</summary>
+    <Source text={event.source} label={t('common.source')} />
+  </details>
+
+  <h2 id="changes">{t('changes.title')}</h2>
+  <Changes changes={event.changes} />
+</Page>

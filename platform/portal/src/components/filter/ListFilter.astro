@@ -1,0 +1,41 @@
+---
+// 긴 목록에서 줄을 거르는 칸과 필터. 표에 있는 글과 줄마다 적은 data-item을 본다. 동작은 client/list-filter.ts에 있다.
+import Empty from '@/components/ui/Empty.astro';
+import Icon from '@/components/ui/Icon.astro';
+import type { FilterField } from '@/lib/views/filters';
+import { button, input } from '@/styles/classes';
+import Applied from './Applied.astro';
+import FilterMenu from './FilterMenu.astro';
+interface Props {
+  label: string;
+  fields: FilterField[];
+}
+const { label, fields } = Astro.props;
+const { t } = Astro.locals;
+---
+
+<form class="relative my-3 flex flex-wrap items-center gap-2 text-control" data-list-filter>
+  <div class="relative w-64 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
+    <Icon name="search" class="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted" />
+    <input
+      class:list={[input, 'w-full pl-8']}
+      type="search"
+      name="q"
+      autocomplete="off"
+      aria-label={label}
+      placeholder={label}
+    />
+  </div>
+  <FilterMenu fields={fields} />
+  <Applied />
+  <p class="m-0 text-small text-muted empty:hidden max-sm:basis-full sm:ml-auto" aria-hidden="true" data-shown></p>
+  <span class="sr-only" role="status"></span>
+</form>
+<Empty data-none hidden>
+  <button class={button} type="button" slot="action">
+    {t('list.clear')}
+  </button>
+</Empty>
+<script>
+  import '@/client/list-filter';
+</script>

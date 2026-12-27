@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:commerce:order.cancelled:v1",
+  "title": "OrderCancelled",
+  "type": "object",
+  "required": [
+    "orderId",
+    "memberId",
+    "reason",
+    "cancelledAt",
+    "holds"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string"
+    },
+    "memberId": {
+      "type": "string",
+      "x-privacy": "indirect"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "PAYMENT_EXPIRED",
+        "CUSTOMER",
+        "SHORTAGE"
+      ]
+    },
+    "cancelledAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "holds": {
+      "type": "object",
+      "required": [
+        "reservationId"
+      ],
+      "properties": {
+        "reservationId": {
+          "type": "string"
+        },
+        "couponHoldId": {
+          "type": "string"
+        },
+        "pointHoldId": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

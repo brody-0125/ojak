@@ -1,0 +1,15 @@
+# Configuration of Kkachi, the authentication proxy, in the Pod of the shared MCP server. Agents come in with Keycloak tokens, like people and CI.
+listen: ":9080"
+upstream: http://127.0.0.1:8770
+health: /healthz
+# The server records who called which tool and limits how many drafts each user checks at the same time.
+userHeader: X-Ojak-User
+origins: [http://localhost:3100]
+jwt:
+  issuer: http://localhost:8180/realms/platform
+  jwks: http://keycloak:8180/realms/platform/protocol/openid-connect/certs
+  clients: [ojak-cli, ojak-ci-read]
+rules:
+  # The server has read tools only. It calls the registry with the read-only account ojak-mcp.
+  # That account sees every contract, so only people who can read the registry directly get in.
+  - { path: /mcp, access: jwt, roles: [sr-readonly, sr-developer, sr-admin] }

@@ -1,0 +1,202 @@
+openapi: 3.0.3
+info:
+  title: 리뷰 API
+  version: 1.0.0
+  contact:
+    name: 상품팀
+servers:
+- url: http://localhost:8096/api/v1
+security:
+- serviceKey: []
+paths:
+  /reviews:
+    post:
+      operationId: createReview
+      summary: 리뷰 작성
+      tags:
+      - review
+      parameters:
+      - name: X-Member-Id
+        in: header
+        required: true
+        schema:
+          type: string
+        description: 호출 서비스가 인증을 마친 회원
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReviewRequest'
+      responses:
+        '201':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /products/{productId}/reviews:
+    get:
+      operationId: getProductReviews
+      summary: 상품별 리뷰
+      tags:
+      - review
+      parameters:
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewPage'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    serviceKey:
+      type: apiKey
+      in: header
+      name: X-Service-Key
+      description: 서비스별 자격 증명
+  schemas:
+    CreateReviewRequest:
+      type: object
+      required:
+      - orderId
+      - productId
+      - rating
+      - body
+      properties:
+        orderId:
+          type: string
+        productId:
+          type: string
+        rating:
+          type: integer
+          format: int32
+          minimum: 1
+        body:
+          type: string
+      example:
+        orderId: ord_01JFXQ8Z3N
+        productId: PRD-1002
+        rating: 5
+        body: 좋아요
+    Review:
+      type: object
+      required:
+      - reviewId
+      - productId
+      - rating
+      - body
+      - createdAt
+      properties:
+        reviewId:
+          type: string
+        productId:
+          type: string
+        rating:
+          type: integer
+          format: int32
+          minimum: 1
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      example:
+        reviewId: rvw_1
+        productId: PRD-1002
+        rating: 5
+        body: 좋아요
+        createdAt: '2026-12-24T10:15:30Z'
+    ReviewPage:
+      type: object
+      required:
+      - reviewCount
+      - items
+      properties:
+        averageRating:
+          type: number
+        reviewCount:
+          type: integer
+          format: int32
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Review'
+      example:
+        averageRating: 4.6
+        reviewCount: 128
+        items:
+        - reviewId: rvw_1
+          productId: PRD-1002
+          rating: 5
+          body: 좋아요
+          createdAt: '2026-12-24T10:15:30Z'
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+        code:
+          type: string
+        detail:
+          type: string
+      example:
+        type: about:blank
+        title: 무선 마우스
+        status: 409
+        code: OUT_OF_STOCK
+        detail: 재고가 부족합니다.

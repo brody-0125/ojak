@@ -1,0 +1,16 @@
+asyncapi: 3.0.0
+info: { title: 미디어 이벤트, version: 1.0.0, contact: { name: 상품팀 } }
+channels:
+  fileChanged:
+    address: commerce.media.file-changed.v1
+    description: 파일이 바뀐 것을 알린다
+    messages: { Changed: { $ref: '#/components/messages/Changed' } }
+operations:
+  publishFileChanged: { action: send, channel: { $ref: '#/channels/fileChanged' } }
+components:
+  messages:
+    Changed:
+      name: commerce.media.file-changed.v1
+      contentType: application/json
+      bindings: { kafka: { key: { type: string, description: fileId } } }
+      payload: { $ref: ../json-schema/media.file-changed.v1.schema.json }

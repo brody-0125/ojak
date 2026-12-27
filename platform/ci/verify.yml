@@ -1,0 +1,84 @@
+spec:
+  inputs:
+    image: { description: "Image with ojak. Pin the version with a tag" }
+    environment: { default: prod, description: "Environment to compare the impact with" }
+---
+# Each job uses an account with only the permission it needs. Register the secrets as CI variables in GitLab and mask them all.
+#   OJAK_READ_SECRET     ojak-ci-read. Read only. Passed to every MR.
+#   OJAK_PROPOSE_SECRET  ojak-ci-propose. Registers to the proposal group only. Passed to every MR.
+#   OJAK_PUBLISH_SECRET  ojak-ci. Publishes contracts and records deployments. Protected variable, passed to protected branches and tags only.
+.ojak:read:
+  variables: { OJAK_CLIENT_ID: ojak-ci-read, OJAK_CLIENT_SECRET: $OJAK_READ_SECRET }
+# The same command as the pre-commit hook on a developer's computer. Contracts of other repositories are read from the registry.
+ojak:check:
+  extends: .ojak:read
+  stage: test
+  image: $[[ inputs.image ]]
+  rules: [{ if: $CI_PIPELINE_SOURCE == "merge_request_event" }]
+  script:
+    - ojak check
+# Find which deployed services would break. It only reads the registry.
+ojak:impact:
+  extends: .ojak:read
+  stage: test
+  image: $[[ inputs.image ]]
+  rules: [{ if: $CI_PIPELINE_SOURCE == "merge_request_event" }]
+  script:
+    - ojak impact --env $[[ inputs.environment ]] > ojak-impact.md || CODE=$?
+    - cat ojak-impact.md
+    # The repository of a consuming service gives this JSON to its agent.
+    - ojak impact --env $[[ inputs.environment ]] --json > ojak-impact.json || true
+    - exit ${CODE:-0}
+  artifacts:
+    when: always
+    expose_as: contract impact
+    paths: [ojak-impact.md, ojak-impact.json]
+# For MRs of proposal/<name> branches, publish the changed specs as a proposal.
+ojak:propose:
+  stage: build
+  image: $[[ inputs.image ]]
+  rules: [{ if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^proposal\//' }]
+  resource_group: ojak-publish
+  variables: { OJAK_CLIENT_ID: ojak-ci-propose, OJAK_CLIENT_SECRET: $OJAK_PROPOSE_SECRET }
+  script:
+    - ojak propose "${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME#proposal/}"
+    - ojak mock --proposal "${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME#proposal/}"
+# GitLab runs no pipeline when an MR is closed. Before you close a proposal MR without merging, run this job so that the proposal leaves the list.
+ojak:withdraw:
+  stage: build
+  image: $[[ inputs.image ]]
+  rules: [{ if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^proposal\//', when: manual, allow_failure: true }]
+  resource_group: ojak-publish
+  variables: { OJAK_CLIENT_ID: ojak-ci-propose, OJAK_CLIENT_SECRET: $OJAK_PROPOSE_SECRET }
+  script:
+    - ojak propose "${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME#proposal/}" --withdraw
+# Check that the providers and consumers approved the proposal MR. It is in the last stage so that it does not block registering the proposal.
+# The approver runs this job again. It needs OJAK_GITLAB_TOKEN (read_api).
+ojak:approval:
+  extends: .ojak:read
+  stage: .post
+  image: $[[ inputs.image ]]
+  rules: [{ if: $CI_PIPELINE_SOURCE == "merge_request_event" }]
+  script:
+    - ojak approval
+# Remove a version that no longer runs from the deployment records: an old version of a terminal or an app, or a service that was shut down.
+# Run it from the pipeline of the default branch and give SERVICE, ENVIRONMENT and REVISION as variables. ojak users shows the recorded revisions.
+ojak:retire:
+  stage: build
+  image: $[[ inputs.image ]]
+  rules: [{ if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH, when: manual, allow_failure: true }]
+  resource_group: ojak-publish
+  variables: { OJAK_CLIENT_ID: ojak-ci, OJAK_CLIENT_SECRET: $OJAK_PUBLISH_SECRET }
+  script:
+    - ojak retire "$SERVICE" --env "$ENVIRONMENT" --revision "$REVISION"
+# When two MRs that passed separately are merged one after the other, nobody has checked the combined result. So check again before publishing.
+ojak:publish:
+  stage: build
+  image: $[[ inputs.image ]]
+  rules: [{ if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH }]
+  resource_group: ojak-publish
+  variables: { OJAK_CLIENT_ID: ojak-ci, OJAK_CLIENT_SECRET: $OJAK_PUBLISH_SECRET }
+  script:
+    - ojak check
+    - ojak publish
+    - ojak mock

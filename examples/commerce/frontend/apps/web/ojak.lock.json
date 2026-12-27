@@ -1,0 +1,39 @@
+{
+  "ojak": "1.0.0",
+  "contracts": {
+    "display-graphql": {
+      "version": "1",
+      "sha256": "25f57ad7e814404e81d9e53eb37d678e25b536919fd07f30d7cba2657b48c762"
+    },
+    "storefront-bff-openapi": {
+      "version": "1",
+      "sha256": "5713c35fee5420e15e7035c46943ca01a2756e70591b993c508075025d9c5f38",
+      "operations": [
+        "checkout",
+        "confirmCheckout",
+        "getMyPage",
+        "getTracking"
+      ]
+    }
+  },
+  "files": {
+    "src/api/storefront-bff/generated/index.ts": "6e25027f484299d94d462b8cec451401acbc4cfe5792d5b02606c19c6e51ecb1",
+    "src/api/storefront-bff/generated/model/checkout.ts": "45a116e03d56c4f0c4f5d0936a6b0d40b2037f40bee7608e83f50eba40b99e8f",
+    "src/api/storefront-bff/generated/model/checkoutHeaders.ts": "caad6d7d6a4c9e6da574366ce16d49b8b6ea065202b9d9e0d440e9957a03d425",
+    "src/api/storefront-bff/generated/model/checkoutRequest.ts": "7620770c91cd79ed71ed3b7931cf87391ab667bde0e92bf8b755eb4244386cb4",
+    "src/api/storefront-bff/generated/model/checkoutRequestPaymentMethod.ts": "af2951b582199e7163ebd4b1768f83728c246464e92c4356c7a15ac29fa9b8d2",
+    "src/api/storefront-bff/generated/model/confirmCheckoutHeaders.ts": "2ef2bed409401b060a643354294ece4b803dca9818f2aaa4d133deb9f2946d42",
+    "src/api/storefront-bff/generated/model/confirmRequest.ts": "a0a5376db2962475b9abeed28d25ad8cddc73126262b12aa2c1464bbd633af06",
+    "src/api/storefront-bff/generated/model/confirmResult.ts": "f9cf5b01aea35cbbb0c60a02675b3a146b20ab8e638392f19a93c5d32f13139f",
+    "src/api/storefront-bff/generated/model/confirmResultPaymentStatus.ts": "f29c08eb0cc7c6423fbdc777d151d277716537920ac2fc86a0ec4dee21dcd75b",
+    "src/api/storefront-bff/generated/model/index.ts": "8f6def7df3927f8068123dfe9cf773928079b39be337046f02d1e7f7ffda1469",
+    "src/api/storefront-bff/generated/model/item.ts": "7239cc1a8d33376a328a47760721c2b2d40687a046ca54c9b7cc2d6a7a979a73",
+    "src/api/storefront-bff/generated/model/myPage.ts": "067571b0d04f27c8dcde0eb7b4bf13d0ee6d81d05e403091fbb68f65f3fd5af9",
+    "src/api/storefront-bff/generated/model/orderSummary.ts": "9ab968ad528efecf68e529a74cf7a2c5fd6055096de1b4e6aeedaf95be9dbc9e",
+    "src/api/storefront-bff/generated/model/orderSummaryStatus.ts": "e3096e924756ec0605108bc8b8727f8030b3e977c13a11c69a5604bfb499efd4",
+    "src/api/storefront-bff/generated/model/problem.ts": "373fef376a8e8d882a002b88834da681328419648dcfe78be05b31b0702f28e4",
+    "src/api/storefront-bff/generated/model/shipment.ts": "5d8ca64f27177dc66d8bee8790bd427bb0166b7e66062588a66b46b2a9d92f20",
+    "src/api/storefront-bff/generated/model/tracking.ts": "d555c00489247b6535982cebc4060d21353d56d581b905493e7a93e1f14eeb7e",
+    "src/api/storefront-bff/generated/model/trackingOrderStatus.ts": "1b538ced56688d6c8f4d888e6fdf09c03c1d1773a36d154e5f5510b10bb0c049"
+  }
+}

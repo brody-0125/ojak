@@ -1,0 +1,21 @@
+---
+// 목록의 표에서 줄의 이름이 되는 칸. 이름 아래에 경로나 설명을 적는다.
+import { itemDetail, itemName } from '@/styles/classes';
+interface Props {
+  href: string;
+  /** 드로어에 보일 요약의 주소 */
+  summary?: string;
+  name: string;
+}
+const { href, name, summary } = Astro.props;
+---
+
+<th scope="row" class="py-2.5">
+  <a class={itemName} href={href} data-summary={summary}>
+    {name}
+  </a>
+  <span class={itemDetail}>
+    <slot />
+  </span>
+  <slot name="narrow" />
+</th>

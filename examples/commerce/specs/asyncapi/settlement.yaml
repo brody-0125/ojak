@@ -1,0 +1,19 @@
+asyncapi: 3.0.0
+info:
+  title: settlement 이벤트
+  version: 1.0.0
+  contact:
+    name: 정산팀
+servers:
+  local:
+    host: localhost:9092
+    protocol: kafka
+channels:
+  orderCompleted:
+    address: commerce.order.completed.v1
+operations:
+  onOrderCompleted:
+    action: receive
+    channel:
+      $ref: '#/channels/orderCompleted'
+    description: 구매 확정한 상품을 셀러 정산에 넣기

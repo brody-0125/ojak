@@ -1,0 +1,11 @@
+---
+// 상태를 알리는 라벨
+import { badge } from '@/styles/classes';
+interface Props {
+  tone?: keyof typeof badge;
+}
+---
+
+<span class={badge[Astro.props.tone ?? 'plain']}>
+  <slot />
+</span>

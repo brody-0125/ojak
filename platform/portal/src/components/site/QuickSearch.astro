@@ -1,0 +1,39 @@
+---
+// 위쪽 검색창. 카탈로그의 모든 항목과 메뉴를 찾는다. 검색 페이지에서는 이 칸이 그 페이지의 검색어다. 동작은 client/search/box.ts에 있다.
+import Icon from '@/components/ui/Icon.astro';
+import { input } from '@/styles/classes';
+const { t } = Astro.locals;
+---
+
+<form
+  class="relative w-96 max-lg:w-auto max-lg:min-w-40 max-lg:flex-1 max-sm:order-1 max-sm:basis-full"
+  action="/search/"
+  role="search"
+  data-quick
+>
+  <Icon name="search" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+  <input
+    class:list={[input, 'w-full pr-16 pl-9 text-control']}
+    type="search"
+    name="q"
+    autocomplete="off"
+    aria-label={t('nav.searchAll')}
+    aria-keyshortcuts="Control+K Meta+K"
+    aria-describedby="quick-search-help"
+    placeholder={t('nav.searchAll')}
+  />
+  <kbd
+    class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-badge text-muted pointer-coarse:hidden"
+    aria-hidden="true"
+  >
+    Ctrl K
+  </kbd>
+  <span class="sr-only" id="quick-search-help">
+    {t('nav.searchHelp')}
+  </span>
+  <ul
+    hidden
+    class="absolute left-0 z-4 mt-1 max-h-[70vh] w-full overflow-y-auto rounded-panel border border-border bg-card p-1.5 shadow-float sm:min-w-120"
+  ></ul>
+  <span class="sr-only" role="status"></span>
+</form>

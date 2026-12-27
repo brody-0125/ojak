@@ -1,0 +1,85 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:commerce:order.completed:v1",
+  "title": "OrderCompleted",
+  "type": "object",
+  "required": [
+    "orderId",
+    "memberId",
+    "paid",
+    "lines",
+    "completedAt"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string"
+    },
+    "memberId": {
+      "type": "string",
+      "x-privacy": "indirect"
+    },
+    "paid": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "lines": {
+      "type": "array",
+      "description": "구매 확정한 상품. 취소하거나 반품한 수량은 뺀다.",
+      "items": {
+        "type": "object",
+        "required": [
+          "orderLineId",
+          "skuId",
+          "productId",
+          "quantity",
+          "unitPrice",
+          "discount",
+          "sellerDiscount"
+        ],
+        "properties": {
+          "orderLineId": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "skuId": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string"
+          },
+          "sellerId": {
+            "type": "string",
+            "description": "상품을 판 입점 셀러. 직매입 상품이면 없다."
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "unitPrice": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "discount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "구매 확정한 수량에 적용한 쿠폰 할인"
+          },
+          "sellerDiscount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "discount 가운데 셀러가 부담하는 금액"
+          }
+        }
+      }
+    },
+    "completedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+asyncapi: 3.0.0
+info:
+  title: catalog 이벤트
+  version: 1.0.0
+  contact:
+    name: 상품팀
+servers:
+  local:
+    host: localhost:9092
+    protocol: kafka
+channels:
+  catalogProductChanged:
+    address: commerce.catalog.product-changed.v1
+    description: 상품과 SKU의 등록과 수정을 알린다
+    messages:
+      CatalogProductChanged:
+        $ref: '#/components/messages/CatalogProductChanged'
+  reviewPublished:
+    address: commerce.review.published.v1
+operations:
+  publishCatalogProductChanged:
+    action: send
+    channel:
+      $ref: '#/channels/catalogProductChanged'
+  onReviewPublished:
+    action: receive
+    channel:
+      $ref: '#/channels/reviewPublished'
+components:
+  messages:
+    CatalogProductChanged:
+      name: commerce.catalog.product-changed.v1
+      contentType: application/json
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: productId
+          bindingVersion: 0.5.0
+      payload:
+        $ref: ../json-schema/catalog.product-changed.v1.schema.json

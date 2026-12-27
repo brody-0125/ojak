@@ -1,0 +1,38 @@
+asyncapi: 3.0.0
+info:
+  title: cart 이벤트
+  version: 1.0.0
+  contact:
+    name: 주문팀
+servers:
+  local:
+    host: localhost:9092
+    protocol: kafka
+channels:
+  memberWithdrawn:
+    address: commerce.member.withdrawn.v1
+  catalogProductChanged:
+    address: commerce.catalog.product-changed.v1
+  inventoryAvailabilityChanged:
+    address: commerce.inventory.availability-changed.v1
+  orderConfirmed:
+    address: commerce.order.confirmed.v1
+operations:
+  onMemberWithdrawn:
+    action: receive
+    channel:
+      $ref: '#/channels/memberWithdrawn'
+    description: 장바구니 삭제
+  onCatalogProductChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/catalogProductChanged'
+  onInventoryAvailabilityChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/inventoryAvailabilityChanged'
+  onOrderConfirmed:
+    action: receive
+    channel:
+      $ref: '#/channels/orderConfirmed'
+    description: 주문한 상품을 장바구니에서 제거

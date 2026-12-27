@@ -1,0 +1,16 @@
+---
+// 보여 줄 것이 없을 때의 안내. 이유는 slot에, 다음에 할 일은 action에 적는다.
+import type { HTMLAttributes } from 'astro/types';
+import Icon from './Icon.astro';
+type Props = Omit<HTMLAttributes<'div'>, 'class'>;
+---
+
+<div class="grid justify-items-center gap-3 px-4 py-14 text-center" {...Astro.props}>
+  <span class="grid size-11 place-items-center rounded-pill bg-text/6 text-muted">
+    <Icon name="search" class="size-5" />
+  </span>
+  <p class="m-0 max-w-120 font-medium">
+    <slot />
+  </p>
+  <slot name="action" />
+</div>

@@ -1,0 +1,105 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:commerce:order.cancelled:v2",
+  "title": "OrderCancelled",
+  "type": "object",
+  "required": [
+    "orderId",
+    "memberId",
+    "reason",
+    "cancelledAt",
+    "fullyCancelled",
+    "lines",
+    "refund",
+    "holds"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string"
+    },
+    "memberId": {
+      "type": "string",
+      "x-privacy": "indirect"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "PAYMENT_EXPIRED",
+        "CUSTOMER",
+        "SHORTAGE"
+      ]
+    },
+    "cancelledAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "fullyCancelled": {
+      "type": "boolean",
+      "description": "남은 상품이 없으면 true. false면 나머지 상품은 계속 출고한다."
+    },
+    "lines": {
+      "type": "array",
+      "description": "이번에 취소된 상품과 수량",
+      "items": {
+        "type": "object",
+        "required": [
+          "orderLineId",
+          "skuId",
+          "quantity"
+        ],
+        "properties": {
+          "orderLineId": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "skuId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "refund": {
+      "type": "object",
+      "description": "이번 취소로 돌려줄 금액. 결제 전에 취소했으면 payment는 0이다.",
+      "required": [
+        "payment",
+        "point"
+      ],
+      "properties": {
+        "payment": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+        },
+        "point": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+        }
+      }
+    },
+    "holds": {
+      "type": "object",
+      "required": [
+        "reservationId"
+      ],
+      "properties": {
+        "reservationId": {
+          "type": "string"
+        },
+        "couponHoldId": {
+          "type": "string"
+        },
+        "pointHoldId": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

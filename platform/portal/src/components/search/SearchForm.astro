@@ -1,0 +1,18 @@
+---
+// 검색 페이지의 필터와 결과의 수. 검색어는 위쪽 검색창에 적는다. 동작은 client/search/page.ts에 있다.
+import Applied from '@/components/filter/Applied.astro';
+import FilterMenu from '@/components/filter/FilterMenu.astro';
+import { filterFields } from '@/lib/views/filters';
+import { hint } from '@/styles/classes';
+const { t } = Astro.locals;
+const fields = filterFields(t, ['type', 'team', 'domain', 'access', 'personal']);
+---
+
+<p class={hint}>{t('search.wordsHint')}</p>
+<form class="relative my-3 flex flex-wrap items-center gap-2 text-control" data-search>
+  <input type="hidden" name="q" />
+  <FilterMenu fields={fields} />
+  <Applied />
+  <p class="m-0 text-small text-muted sm:ml-auto" data-count aria-hidden="true"></p>
+  <span class="sr-only" role="status"></span>
+</form>

@@ -1,0 +1,24 @@
+diff --git a/specs/asyncapi/shipping.yaml b/specs/asyncapi/shipping.yaml
+index d1b015d..d37b083 100644
+--- a/specs/asyncapi/shipping.yaml
++++ b/specs/asyncapi/shipping.yaml
+@@ -23,6 +23,11 @@ channels:
+     messages:
+       ShippingDelivered:
+         $ref: '#/components/messages/ShippingDelivered'
++    bindings:
++      kafka:
++        topicConfiguration:
++          compression.type: snappy
++        bindingVersion: 0.5.0
+   wmsOutboundShipped:
+     address: commerce.wms.outbound-shipped.v1
+ operations:
+@@ -63,6 +68,7 @@ components:
+           key:
+             type: string
+             description: orderId
++          schemaIdLocation: payload
+           bindingVersion: 0.5.0
+       payload:
+         $ref: ../json-schema/shipping.delivered.v1.schema.json

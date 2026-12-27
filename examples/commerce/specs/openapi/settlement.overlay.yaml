@@ -1,0 +1,12 @@
+overlay: 1.0.0
+info: { title: settlement 확장 필드, version: 1.0.0 }
+extends: ./settlement.yaml
+actions:
+  - target: $.paths['/sellers/{sellerId}/terms/{effectiveFrom}'].put
+    update: {x-allowed-callers: [backoffice]}
+  - target: $.paths['/settlement-runs'].post
+    update: {x-allowed-callers: [backoffice], x-client-policy: {idempotent: true, attemptMs: 5000, timeoutMs: 10000}}
+  - target: $.paths['/statements'].get
+    update: {x-allowed-callers: [backoffice]}
+  - target: $.paths['/statements/{statementId}'].get
+    update: {x-allowed-callers: [backoffice]}

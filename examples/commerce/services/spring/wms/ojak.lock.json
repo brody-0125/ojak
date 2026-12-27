@@ -1,0 +1,119 @@
+{
+  "ojak": "1.0.0",
+  "delivery": {
+    "attempts": 5
+  },
+  "contracts": {
+    "commerce.catalog.product-changed.v1": {
+      "version": "1",
+      "sha256": "901451177ae4d76a5ff36950392d069ad73c452285d2e4f75574a7f857635337",
+      "fields": [
+        "skus[].skuId",
+        "skus[].barcode",
+        "skus[].name"
+      ]
+    },
+    "commerce.claim.return-approved.v1": {
+      "version": "1",
+      "sha256": "89e436c0411b38e04750d91c58e27c9994323bfb25be23eece6adc774799c126",
+      "fields": [
+        "claimId",
+        "orderId",
+        "lines[].skuId",
+        "lines[].quantity"
+      ]
+    },
+    "commerce.order.confirmed.v1": {
+      "version": "1",
+      "sha256": "266b2d177d49549be3dcdb9cc79de87c7b664013adbe95b39286b2dd55bfc3d3",
+      "fields": [
+        "orderId",
+        "lines[].skuId",
+        "lines[].quantity"
+      ]
+    },
+    "commerce.wms.outbound-shipped.v1": {
+      "version": "1",
+      "sha256": "43b5966f963b7e74957593fe6e5ff604dc1c620ff525523f6a4355775404247e"
+    },
+    "commerce.wms.outbound-shortage.v1": {
+      "version": "1",
+      "sha256": "3b11518559e947fa2205441d5520d3c9f1c27782fe4d5d009234f6f5b8570627"
+    },
+    "commerce.wms.outbound-status-changed.v1": {
+      "version": "1",
+      "sha256": "b32428c90a997bada40fac89db4b3ad47db409bb03221a1d3f8523266b398783"
+    },
+    "commerce.wms.return-inspected.v1": {
+      "version": "1",
+      "sha256": "14457a9e46869df579f59f22eaa292bd46e2075358c42d8cd38d22ca07074e53"
+    },
+    "commerce.wms.stock-adjusted.v1": {
+      "version": "1",
+      "sha256": "3b44050dcf87fdd578fd99a1d28d11e3b8fc67dd9167e106cdd470a156e7e198"
+    },
+    "order-openapi": {
+      "sha256": "475db6a67ea5b67bfcb422689a5ddbcb398a49af99c54ff28a192c3fb2cba919",
+      "operations": [
+        "getShippingAddress"
+      ],
+      "fields": {
+        "getShippingAddress": [
+          "recipient",
+          "phone",
+          "postalCode",
+          "line1",
+          "line2"
+        ]
+      }
+    },
+    "shipping-openapi": {
+      "version": "1",
+      "sha256": "b602dd11bdd1fb30dedac61984ffd20dda2002eaf376d08d985568800313af36",
+      "operations": [
+        "createShipment"
+      ],
+      "fields": {
+        "createShipment": [
+          "trackingNumber",
+          "labelZpl"
+        ]
+      }
+    }
+  },
+  "files": {
+    "events/src/main/kotlin/commerce/wms/events/generated/CatalogProductChanged.kt": "98d40384398a20ba6e6e4497a59650f7047b9853f7ac63b59cc0ade3b2a8d700",
+    "events/src/main/kotlin/commerce/wms/events/generated/CatalogProductChangedSkusInner.kt": "f9fedf5bca5c36c7456f645104340141c98a0c36a88cec49d303aedc2ddd0563",
+    "events/src/main/kotlin/commerce/wms/events/generated/ClaimReturnApproved.kt": "2ecbe60de3d4d3506c6e8fc8c195d5ddb78f444415d6c0a46d68fc3c994a43be",
+    "events/src/main/kotlin/commerce/wms/events/generated/ClaimReturnApprovedLinesInner.kt": "e245a9b88c0c15140a4e5096229de1e6c4e8f24604aff0ecac37f3d980e7b102",
+    "events/src/main/kotlin/commerce/wms/events/generated/OrderConfirmed.kt": "50aee2f5bc4d47d13598291ad6d170542fb749efdba852df5331569561b9a8a9",
+    "events/src/main/kotlin/commerce/wms/events/generated/Topics.kt": "69106e5b02b9143b53c7939a25662e7a251f5e49201a8799d45d679a7de0b69b",
+    "events/src/main/proto/commerce/wms/v1/outbound_shipped.proto": "1a48e3e0ed3dac3dfbb16413b738e9261eee99245c4b894d56507f64f5eaff52",
+    "events/src/main/proto/commerce/wms/v1/outbound_shortage.proto": "6d9085e567e3f365a5a384f44841ac9749c7c508f31a71582f6abb9479acf4bd",
+    "events/src/main/proto/commerce/wms/v1/outbound_status_changed.proto": "196297fe301080008d9fbfb42d8ea174a28276468d08a10e5a643133dba35f12",
+    "events/src/main/proto/commerce/wms/v1/return_inspected.proto": "61434aa2249d673e3cff4623d0da1501a267edb1c2f86510d6356a72446c5e87",
+    "events/src/main/proto/commerce/wms/v1/stock_adjusted.proto": "337ae82e85a694e888d4178ff971b197fb66b86ab90c9c86b19173535ba81ba6",
+    "events/src/main/resources/ojak-events.properties": "25e1194d54417a765734e79b6f0adf397cbc3e67f36d230584a521bc51203dd5",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/order/generated/CallPolicies.kt": "f310a66cc42105b54d840d9ed990667874016960e83e737fb3cb03adfdc892fc",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/order/generated/apis/OrderApi.kt": "1a05034dccc67b93b2742db633d2b08ebdb7ebb50a2c4a5a9b0ed6e30f2ec9ed",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/order/generated/infrastructure/ApiAbstractions.kt": "e98db5a6405c213f77e508aa257c616da51f8a9edca4e244ede26eb1b2de218c",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/order/generated/infrastructure/ApiClient.kt": "172d2c445bc14a2c92162ad86fb1639d5d4560e06d506c302c2a13c66710535e",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/order/generated/infrastructure/PartConfig.kt": "bf736f677b954bace264c5fa900da08f8dbebfebf4c49713a9a2f8e33c51ff1b",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/order/generated/infrastructure/RequestConfig.kt": "8fd2768ceca11e7052d3564b9c81e1429ee6c36cbbad80cd9f4f37d591da6c8b",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/order/generated/infrastructure/RequestMethod.kt": "30319b8530a7aa58e630fa42e78fcb8088507b211891b859cc71f61c6c4ae94e",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/order/generated/infrastructure/Serializer.kt": "dfad36cce37a3542d7434b453fb24613667965a2b54f4c281eec917aa6f38783",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/order/generated/models/GetShippingAddressResult.kt": "53fbd2a575f0f308d63647ba74ec0082d9752de6e684e17cd32a122da3944ca2",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/order/generated/models/Problem.kt": "47cc40a628036c0b5a92f140b9be451e5d4275d67e7e04edf4a00d8422b34887",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/shipping/generated/CallPolicies.kt": "99e4eeee444d2c6ed04dfe2691af58323e4fe5bae1a5efb88a8afacc805a0e4d",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/shipping/generated/apis/ShippingApi.kt": "efba20847f60de3abb601a194b62007046d747770b8a5c0bc2ccdb1ad2bc4441",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/shipping/generated/infrastructure/ApiAbstractions.kt": "d22a2a49855b6b2f35a1aec239dd05047e6aec8185f0b705a07acc8047ab9315",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/shipping/generated/infrastructure/ApiClient.kt": "d310a96a8137de662f2c326ad9b32693b55fb1b5af3f7855da13a73771eec46c",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/shipping/generated/infrastructure/PartConfig.kt": "4c2fd1378260f1531321535642d79451ee4f410447ad0f39df779f2a7aabed14",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/shipping/generated/infrastructure/RequestConfig.kt": "8e824bff43ff178e56ddbd2241d4cdad9d16a7d725bbd142358b0b86fc62458a",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/shipping/generated/infrastructure/RequestMethod.kt": "e3b71e476f1db33db7cc2e9bae0cd86801e8b3094a7d9baed6083a029434a73f",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/shipping/generated/infrastructure/Serializer.kt": "369fbee7f43279c339d44bb11347b28225d18c8e81ec7dd494fe5dad8c23d202",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/shipping/generated/models/CreateShipmentResult.kt": "42d025e473b78a1149584dd373f750d240d8c06e145ce03e152e8271921d5b04",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/shipping/generated/models/Problem.kt": "2d61f0156170ab53691ae65521ac82b5859b6db06bda110890ec4c0fffa313dc",
+    "infrastructure/src/main/kotlin/commerce/wms/infrastructure/client/shipping/generated/models/ShipmentRequest.kt": "2a2123d80189f5581ef54e826d2a668062ca4b846804d28c9515e9e8e9b07c45"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:commerce:shipping.delivered:v1",
+  "title": "ShippingDelivered",
+  "type": "object",
+  "required": [
+    "orderId",
+    "trackingNumber",
+    "deliveredAt"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string"
+    },
+    "trackingNumber": {
+      "type": "string"
+    },
+    "deliveredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

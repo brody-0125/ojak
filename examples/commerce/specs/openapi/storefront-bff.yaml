@@ -1,0 +1,2313 @@
+openapi: 3.0.3
+info:
+  title: 스토어프론트 BFF
+  version: 1.0.0
+  contact:
+    name: 프론트팀
+servers:
+- url: http://localhost:8000/storefront/api/v1
+  description: 공통 인증 게이트웨이. 고객 화면은 이 주소를 호출한다.
+- url: http://localhost:8080/api/v1
+  description: 서비스의 주소. 게이트웨이만 호출할 수 있다.
+security:
+- customerToken: []
+paths:
+  /checkout:
+    post:
+      operationId: checkout
+      summary: 주문과 결제 시작
+      tags:
+      - storefront-bff
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+      responses:
+        '201':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Checkout'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 업무 규칙 위반
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /checkout/{orderId}/confirm:
+    post:
+      operationId: confirmCheckout
+      summary: 결제 승인
+      tags:
+      - storefront-bff
+      parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequest'
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmResult'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 업무 규칙 위반
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /my-page:
+    get:
+      operationId: getMyPage
+      summary: 내 주문, 적립금, 쿠폰 모아 보기
+      tags:
+      - storefront-bff
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyPage'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /orders/{orderId}/tracking:
+    get:
+      operationId: getTracking
+      summary: 주문과 배송 추적
+      tags:
+      - storefront-bff
+      parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tracking'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /members:
+    post:
+      operationId: registerMember
+      summary: 회원 가입
+      tags:
+      - storefront-bff
+      security: []
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "400":
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /members/me:
+    get:
+      operationId: getMe
+      summary: 내 정보
+      tags:
+      - storefront-bff
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /search:
+    get:
+      operationId: searchProducts
+      summary: 상품 검색
+      tags:
+      - storefront-bff
+      security: []
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResult"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /suggestions:
+    get:
+      operationId: suggest
+      summary: 자동완성
+      tags:
+      - storefront-bff
+      security: []
+      parameters:
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Suggestions"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /cart:
+    get:
+      operationId: getCart
+      summary: 장바구니 조회
+      tags:
+      - storefront-bff
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cart"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /cart/items/{skuId}:
+    put:
+      operationId: putCartItem
+      summary: 담기, 수량 변경
+      tags:
+      - storefront-bff
+      parameters:
+      - name: skuId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutItemRequest"
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cart"
+        "400":
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      operationId: deleteCartItem
+      summary: 상품 빼기
+      tags:
+      - storefront-bff
+      parameters:
+      - name: skuId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: 성공
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /coupons:
+    get:
+      operationId: getCoupons
+      summary: 내 쿠폰
+      tags:
+      - storefront-bff
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Coupons"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /quotes:
+    post:
+      operationId: quote
+      summary: 할인 금액 계산
+      tags:
+      - storefront-bff
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteRequest"
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quote"
+        "400":
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: 업무 규칙 위반
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /reviews:
+    post:
+      operationId: createReview
+      summary: 리뷰 작성
+      tags:
+      - storefront-bff
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReviewRequest"
+      responses:
+        "201":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+        "400":
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /orders:
+    post:
+      operationId: createOrder
+      summary: 주문 생성
+      tags:
+      - storefront-bff
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderRequest"
+      responses:
+        "201":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: 업무 규칙 위반
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    get:
+      operationId: listOrders
+      summary: 내 주문 목록
+      tags:
+      - storefront-bff
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderList"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /orders/{orderId}:
+    get:
+      operationId: getOrder
+      summary: 주문 상세
+      tags:
+      - storefront-bff
+      parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /orders/{orderId}/complete:
+    post:
+      operationId: completeOrder
+      summary: 구매 확정
+      tags:
+      - storefront-bff
+      parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /payments/{paymentId}/confirm:
+    post:
+      operationId: confirmPayment
+      summary: 결제 승인
+      tags:
+      - storefront-bff
+      parameters:
+      - in: path
+        name: paymentId
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmPaymentRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+          description: 성공
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PaymentProblem"
+          description: 요청 형식 오류
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PaymentProblem"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PaymentProblem"
+          description: 대상 없음
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PaymentProblem"
+          description: 현재 상태와 충돌
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PaymentProblem"
+          description: 업무 규칙 위반
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PaymentProblem"
+  /payments/{paymentId}:
+    get:
+      operationId: getPayment
+      summary: 결제 조회
+      tags:
+      - storefront-bff
+      parameters:
+      - in: path
+        name: paymentId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+          description: 성공
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PaymentProblem"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PaymentProblem"
+          description: 대상 없음
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PaymentProblem"
+  /points/balance:
+    get:
+      operationId: getPointBalance
+      summary: 적립금 잔액
+      tags:
+      - storefront-bff
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Balance"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /points/transactions:
+    get:
+      operationId: listPointTransactions
+      summary: 적립금 내역
+      tags:
+      - storefront-bff
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transactions"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /claims:
+    post:
+      operationId: createClaim
+      summary: 취소, 반품 신청
+      tags:
+      - storefront-bff
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateClaimRequest"
+      responses:
+        "201":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Claim"
+        "400":
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /claims/{claimId}:
+    get:
+      operationId: getClaim
+      summary: 신청 상태
+      tags:
+      - storefront-bff
+      parameters:
+      - name: claimId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Claim"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /preferences:
+    get:
+      operationId: getPreferences
+      summary: 수신 설정 조회
+      tags:
+      - storefront-bff
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Preferences"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    put:
+      operationId: putPreferences
+      summary: 수신 설정 변경
+      tags:
+      - storefront-bff
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Preferences"
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Preferences"
+        "400":
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /availability:
+    get:
+      operationId: getAvailability
+      summary: 판매 가능 수량
+      tags:
+      - storefront-bff
+      security: []
+      parameters:
+      - name: skuIds
+        in: query
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+        style: form
+        explode: false
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Availability"
+        "400":
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/InventoryProblem"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/InventoryProblem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/InventoryProblem"
+  /shipments/{trackingNumber}:
+    get:
+      operationId: getShipment
+      summary: 배송 추적
+      tags:
+      - storefront-bff
+      parameters:
+      - name: trackingNumber
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShippingShipment"
+        "401":
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: 뒤의 서비스를 호출하지 못함
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  securitySchemes:
+    customerToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 인증 서버의 commerce realm이 발급한 고객의 액세스 토큰
+  schemas:
+    Item:
+      type: object
+      required:
+      - skuId
+      - quantity
+      properties:
+        skuId:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+      example:
+        skuId: SKU-10023
+        quantity: 2
+    CheckoutRequest:
+      type: object
+      required:
+      - items
+      - addressId
+      - pointAmount
+      - paymentMethod
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+        addressId:
+          type: string
+        couponId:
+          type: string
+          deprecated: true
+          description: 쿠폰 한 장만 쓸 때의 이전 필드. couponIds를 쓴다.
+        couponIds:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+          description: 함께 쓸 1차와 2차 쿠폰. 순서는 상관없다.
+        pointAmount:
+          type: integer
+          format: int64
+        paymentMethod:
+          type: string
+          enum:
+          - CARD
+          - EASY_PAY
+          - POINT_ONLY
+      example:
+        items:
+        - skuId: SKU-10023
+          quantity: 2
+        addressId: adr_1
+        couponId: cpn_welcome
+        pointAmount: 800
+        paymentMethod: CARD
+    Checkout:
+      type: object
+      required:
+      - orderId
+      - paymentId
+      - amount
+      - expiresAt
+      properties:
+        orderId:
+          type: string
+        paymentId:
+          type: string
+        amount:
+          type: integer
+          format: int64
+        expiresAt:
+          type: string
+          format: date-time
+      example:
+        orderId: ord_01JFXQ8Z3N
+        paymentId: pay_01JFXQ9A1B
+        amount: 28000
+        expiresAt: '2026-12-24T10:15:30Z'
+    ConfirmRequest:
+      type: object
+      required:
+      - paymentId
+      - pgToken
+      properties:
+        paymentId:
+          type: string
+        pgToken:
+          type: string
+      example:
+        paymentId: pay_01JFXQ9A1B
+        pgToken: pg_ok_1
+    ConfirmResult:
+      type: object
+      required:
+      - orderId
+      - paymentStatus
+      properties:
+        orderId:
+          type: string
+        paymentStatus:
+          type: string
+          description: CONFIRMING이면 화면은 결제를 확인하는 중이라고 안내하고 주문 상태를 다시 조회한다
+          enum:
+          - CAPTURED
+          - CONFIRMING
+          - FAILED
+      example:
+        orderId: ord_01JFXQ8Z3N
+        paymentStatus: CAPTURED
+    OrderSummary:
+      type: object
+      required:
+      - orderId
+      - status
+      - paid
+      - createdAt
+      properties:
+        orderId:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING_PAYMENT
+          - PAID
+          - PREPARING
+          - SHIPPED
+          - DELIVERED
+          - COMPLETED
+          - CANCELLED
+          - RETURNED
+        paid:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+      example:
+        orderId: ord_01JFXQ8Z3N
+        status: PENDING_PAYMENT
+        paid: 28000
+        createdAt: '2026-12-24T10:15:30Z'
+    MyPage:
+      type: object
+      required:
+      - pointBalance
+      - couponCount
+      - orders
+      properties:
+        pointBalance:
+          type: integer
+          format: int64
+        couponCount:
+          type: integer
+          format: int32
+          minimum: 0
+        orders:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderSummary'
+      example:
+        pointBalance: 1
+        couponCount: 1
+        orders:
+        - orderId: ord_01JFXQ8Z3N
+          status: PENDING_PAYMENT
+          paid: 28000
+          createdAt: '2026-12-24T10:15:30Z'
+    Shipment:
+      type: object
+      required:
+      - trackingNumber
+      - status
+      properties:
+        trackingNumber:
+          type: string
+        status:
+          type: string
+      example:
+        trackingNumber: '6012345678901'
+        status: text
+    Tracking:
+      type: object
+      required:
+      - orderId
+      - orderStatus
+      properties:
+        orderId:
+          type: string
+        orderStatus:
+          type: string
+          enum:
+          - PENDING_PAYMENT
+          - PAID
+          - PREPARING
+          - SHIPPED
+          - DELIVERED
+          - COMPLETED
+          - CANCELLED
+          - RETURNED
+        shipment:
+          $ref: '#/components/schemas/Shipment'
+      example:
+        orderId: ord_01JFXQ8Z3N
+        orderStatus: PENDING_PAYMENT
+        shipment:
+          trackingNumber: '6012345678901'
+          status: text
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+        code:
+          type: string
+        detail:
+          type: string
+      example:
+        type: about:blank
+        title: 무선 마우스
+        status: 409
+        code: OUT_OF_STOCK
+        detail: 재고가 부족합니다.
+    RegisterRequest:
+      type: object
+      required:
+      - email
+      - password
+      - name
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+        name:
+          type: string
+      example:
+        email: buyer@example.com
+        password: text
+        name: 무선 마우스
+    Member:
+      type: object
+      required:
+      - memberId
+      - email
+      - name
+      - grade
+      properties:
+        memberId:
+          type: string
+        email:
+          type: string
+        name:
+          type: string
+        grade:
+          type: string
+          enum:
+          - BASIC
+          - SILVER
+          - GOLD
+      example:
+        memberId: mem_01JABC4T7K
+        email: buyer@example.com
+        name: 무선 마우스
+        grade: BASIC
+    Hit:
+      type: object
+      required:
+      - productId
+      - name
+      - imageUrl
+      - price
+      - soldOut
+      properties:
+        productId:
+          type: string
+        name:
+          type: string
+        imageUrl:
+          type: string
+        price:
+          type: integer
+          format: int64
+        averageRating:
+          type: number
+        soldOut:
+          type: boolean
+      example:
+        productId: PRD-1002
+        name: 무선 마우스
+        imageUrl: https://img.example.com/1.jpg
+        price: 15900
+        averageRating: 4.6
+        soldOut: false
+    SearchResult:
+      type: object
+      required:
+      - items
+      - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Hit"
+        total:
+          type: integer
+          format: int64
+      example:
+        items:
+        - productId: PRD-1002
+          name: 무선 마우스
+          imageUrl: https://img.example.com/1.jpg
+          price: 15900
+          averageRating: 4.6
+          soldOut: false
+        total: 1
+    Suggestions:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: string
+      example:
+        items:
+        - text
+    CartItem:
+      type: object
+      required:
+      - skuId
+      - quantity
+      - price
+      - soldOut
+      properties:
+        skuId:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        price:
+          type: integer
+          format: int64
+        soldOut:
+          type: boolean
+      example:
+        skuId: SKU-10023
+        quantity: 2
+        price: 15900
+        soldOut: false
+    Cart:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CartItem"
+      example:
+        items:
+        - skuId: SKU-10023
+          quantity: 2
+          price: 15900
+          soldOut: false
+    PutItemRequest:
+      type: object
+      required:
+      - quantity
+      properties:
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+      example:
+        quantity: 2
+    Target:
+      type: object
+      description: 쿠폰을 적용할 상품. ALL이 아니면 id에 상품, 셀러, 그룹의 번호를 적는다.
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          enum:
+          - ALL
+          - PRODUCT
+          - SELLER
+          - PRODUCT_GROUP
+          - SELLER_GROUP
+        id:
+          type: string
+      example:
+        type: SELLER
+        id: SEL-100
+    Coupon:
+      type: object
+      required:
+      - couponId
+      - name
+      - discount
+      - expiresAt
+      properties:
+        couponId:
+          type: string
+        name:
+          type: string
+        discount:
+          type: integer
+          format: int64
+          description: 할인 금액. 정률 쿠폰이면 최대 할인 금액이다.
+        discountRate:
+          type: integer
+          format: int32
+          description: 정률 쿠폰의 할인율(%). 정액 쿠폰에는 없다.
+        expiresAt:
+          type: string
+          format: date-time
+        tier:
+          type: string
+          enum:
+          - FIRST
+          - SECOND
+        combinable:
+          type: boolean
+        minAmount:
+          type: integer
+          format: int64
+        target:
+          $ref: "#/components/schemas/Target"
+      example:
+        couponId: cpn_welcome
+        name: 가입 축하 쿠폰
+        discount: 3000
+        expiresAt: 2026-12-24T10:15:30Z
+        tier: SECOND
+        combinable: true
+        minAmount: 0
+        target:
+          type: ALL
+    Coupons:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Coupon"
+      example:
+        items:
+        - couponId: cpn_welcome
+          name: 가입 축하 쿠폰
+          discount: 3000
+          expiresAt: 2026-12-24T10:15:30Z
+    QuoteLine:
+      type: object
+      required:
+      - skuId
+      - quantity
+      - unitPrice
+      properties:
+        skuId:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        unitPrice:
+          type: integer
+          format: int64
+        productId:
+          type: string
+          description: 상품을 지정한 쿠폰을 적용할지 정하는 값
+        sellerId:
+          type: string
+          description: 셀러를 지정한 쿠폰을 적용할지 정하는 값. 직매입 상품이면 뺀다.
+      example:
+        skuId: SKU-10023
+        quantity: 2
+        unitPrice: 15900
+    QuoteRequest:
+      type: object
+      required:
+      - lines
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuoteLine"
+        couponId:
+          type: string
+          deprecated: true
+          description: 쿠폰 한 장만 쓸 때의 이전 필드. couponIds를 쓴다.
+        couponIds:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+      example:
+        lines:
+        - skuId: SKU-10023
+          quantity: 2
+          unitPrice: 15900
+        couponId: cpn_welcome
+    LineDiscount:
+      type: object
+      required:
+      - skuId
+      - discount
+      properties:
+        skuId:
+          type: string
+        discount:
+          type: integer
+          format: int64
+      example:
+        skuId: SKU-10023
+        discount: 3000
+    CouponResult:
+      type: object
+      required:
+      - couponId
+      - result
+      - discount
+      properties:
+        couponId:
+          type: string
+        result:
+          type: string
+          enum:
+          - APPLIED
+          - NOT_APPLICABLE
+          - UNAVAILABLE
+          description: NOT_APPLICABLE은 적용할 상품이 없거나 최소 금액에 못 미친 쿠폰, UNAVAILABLE은 이미 썼거나 기한이 지난 쿠폰이다.
+        discount:
+          type: integer
+          format: int64
+      example:
+        couponId: cpn_welcome
+        result: APPLIED
+        discount: 3000
+    Quote:
+      type: object
+      required:
+      - items
+      - discount
+      - shippingFee
+      properties:
+        items:
+          type: integer
+          format: int64
+        discount:
+          type: integer
+          format: int64
+        shippingFee:
+          type: integer
+          format: int64
+        lines:
+          type: array
+          description: 상품마다 나눈 할인. 요청의 lines와 순서가 같다.
+          items:
+            $ref: "#/components/schemas/LineDiscount"
+        coupons:
+          type: array
+          items:
+            $ref: "#/components/schemas/CouponResult"
+      example:
+        items: 31800
+        discount: 3000
+        shippingFee: 0
+        lines:
+        - skuId: SKU-10023
+          discount: 3000
+        coupons:
+        - couponId: cpn_welcome
+          result: APPLIED
+          discount: 3000
+    CreateReviewRequest:
+      type: object
+      required:
+      - orderId
+      - productId
+      - rating
+      - body
+      properties:
+        orderId:
+          type: string
+        productId:
+          type: string
+        rating:
+          type: integer
+          format: int32
+          minimum: 1
+        body:
+          type: string
+      example:
+        orderId: ord_01JFXQ8Z3N
+        productId: PRD-1002
+        rating: 5
+        body: 좋아요
+    Review:
+      type: object
+      required:
+      - reviewId
+      - productId
+      - rating
+      - body
+      - createdAt
+      properties:
+        reviewId:
+          type: string
+        productId:
+          type: string
+        rating:
+          type: integer
+          format: int32
+          minimum: 1
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      example:
+        reviewId: rvw_1
+        productId: PRD-1002
+        rating: 5
+        body: 좋아요
+        createdAt: 2026-12-24T10:15:30Z
+    CreateOrderRequest:
+      type: object
+      required:
+      - items
+      - addressId
+      - pointAmount
+      - paymentMethod
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        addressId:
+          type: string
+        couponId:
+          type: string
+          deprecated: true
+          description: 쿠폰 한 장만 쓸 때의 이전 필드. couponIds를 쓴다.
+        couponIds:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+          description: 함께 쓸 1차와 2차 쿠폰. 순서는 상관없다.
+        pointAmount:
+          type: integer
+          format: int64
+        paymentMethod:
+          type: string
+          enum:
+          - CARD
+          - EASY_PAY
+          - POINT_ONLY
+      example:
+        items:
+        - skuId: SKU-10023
+          quantity: 2
+        addressId: adr_1
+        couponId: cpn_welcome
+        pointAmount: 800
+        paymentMethod: CARD
+    OrderLine:
+      type: object
+      required:
+      - orderLineId
+      - skuId
+      - name
+      - quantity
+      - unitPrice
+      - discount
+      properties:
+        orderLineId:
+          type: integer
+          format: int32
+          minimum: 0
+        skuId:
+          type: string
+        name:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        unitPrice:
+          type: integer
+          format: int64
+        cancelledQuantity:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 주문한 수량 가운데 취소된 수량
+        returnedQuantity:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 주문한 수량 가운데 반품된 수량
+        discount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 주문한 수량 전체에 나눠 적용한 쿠폰 할인. 일부를 취소하거나 반품하면 수량의 비율만큼 빼고 환불한다.
+        sellerId:
+          type: string
+          description: 상품을 판 입점 셀러. 직매입 상품이면 없다.
+      example:
+        orderLineId: 1
+        skuId: SKU-10023
+        name: 무선 마우스
+        quantity: 2
+        unitPrice: 15900
+        cancelledQuantity: 0
+        returnedQuantity: 0
+        discount: 3000
+    Amounts:
+      type: object
+      required:
+      - items
+      - discount
+      - pointUsed
+      - shippingFee
+      - paid
+      properties:
+        items:
+          type: integer
+          format: int64
+        discount:
+          type: integer
+          format: int64
+        pointUsed:
+          type: integer
+          format: int64
+        shippingFee:
+          type: integer
+          format: int64
+        paid:
+          type: integer
+          format: int64
+      example:
+        items: 31800
+        discount: 3000
+        pointUsed: 800
+        shippingFee: 0
+        paid: 28000
+    Refunded:
+      type: object
+      description: 취소로 돌려주기로 한 금액의 합계. 반품으로 환불한 금액은 넣지 않는다.
+      required:
+      - payment
+      - point
+      properties:
+        payment:
+          type: integer
+          format: int64
+        point:
+          type: integer
+          format: int64
+      example:
+        payment: 0
+        point: 0
+    Order:
+      type: object
+      required:
+      - orderId
+      - memberId
+      - status
+      - lines
+      - amounts
+      - paymentId
+      - expiresAt
+      - createdAt
+      properties:
+        orderId:
+          type: string
+        memberId:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING_PAYMENT
+          - PAID
+          - PREPARING
+          - SHIPPED
+          - DELIVERED
+          - COMPLETED
+          - CANCELLED
+          - RETURNED
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLine"
+        amounts:
+          $ref: "#/components/schemas/Amounts"
+        paymentId:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        trackingNumber:
+          type: string
+        deliveryStatus:
+          type: string
+        refunded:
+          $ref: "#/components/schemas/Refunded"
+      example:
+        orderId: ord_01JFXQ8Z3N
+        memberId: mem_01JABC4T7K
+        status: PENDING_PAYMENT
+        lines:
+        - orderLineId: 1
+          skuId: SKU-10023
+          name: 무선 마우스
+          quantity: 2
+          unitPrice: 15900
+          cancelledQuantity: 0
+          discount: 3000
+        amounts:
+          items: 31800
+          discount: 3000
+          pointUsed: 800
+          shippingFee: 0
+          paid: 28000
+        paymentId: pay_01JFXQ9A1B
+        expiresAt: 2026-12-24T10:15:30Z
+        createdAt: 2026-12-24T10:15:30Z
+        trackingNumber: "6012345678901"
+        deliveryStatus: text
+        refunded:
+          payment: 0
+          point: 0
+    OrderList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+      example:
+        items:
+        - orderId: ord_01JFXQ8Z3N
+          memberId: mem_01JABC4T7K
+          status: PENDING_PAYMENT
+          lines:
+          - orderLineId: 1
+            skuId: SKU-10023
+            name: 무선 마우스
+            quantity: 2
+            unitPrice: 15900
+            discount: 3000
+          amounts:
+            items: 31800
+            discount: 3000
+            pointUsed: 800
+            shippingFee: 0
+            paid: 28000
+          paymentId: pay_01JFXQ9A1B
+          expiresAt: 2026-12-24T10:15:30Z
+          createdAt: 2026-12-24T10:15:30Z
+          trackingNumber: "6012345678901"
+          deliveryStatus: text
+    ConfirmPaymentRequest:
+      type: object
+      example:
+        pgToken: pg_ok_1
+      properties:
+        pgToken:
+          type: string
+          minLength: 1
+      required:
+      - pgToken
+    Payment:
+      type: object
+      example:
+        paymentId: pay_01JFXQ9A1B
+        orderId: ord_01JFXQ8Z3N
+        amount: 28000
+        refundedAmount: 1
+        method: CARD
+        status: READY
+        capturedAt: 2026-12-24T10:15:30Z
+      properties:
+        amount:
+          type: integer
+          format: int64
+        capturedAt:
+          type: string
+          format: date-time
+        method:
+          type: string
+          enum:
+          - CARD
+          - EASY_PAY
+          - POINT_ONLY
+        orderId:
+          type: string
+        paymentId:
+          type: string
+        refundedAmount:
+          type: integer
+          format: int64
+        status:
+          type: string
+          description: CONFIRMING은 PG에 승인을 요청했지만 결과를 아직 확인하지 못한 상태다
+          enum:
+          - READY
+          - CONFIRMING
+          - CAPTURED
+          - CANCELLED
+          - REFUNDED
+          - PARTIALLY_REFUNDED
+      required:
+      - amount
+      - method
+      - orderId
+      - paymentId
+      - refundedAmount
+      - status
+    PaymentProblem:
+      type: object
+      example:
+        type: about:blank
+        title: PAYMENT_CLOSED
+        status: 409
+        code: PAYMENT_CLOSED
+        detail: 이미 끝난 결제입니다.
+      properties:
+        code:
+          type: string
+        detail:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+        title:
+          type: string
+        type:
+          type: string
+      required:
+      - code
+      - detail
+      - status
+      - title
+      - type
+    Balance:
+      type: object
+      required:
+      - balance
+      properties:
+        balance:
+          type: integer
+          format: int64
+      example:
+        balance: 5000
+    Transaction:
+      type: object
+      required:
+      - amount
+      - reason
+      - createdAt
+      properties:
+        amount:
+          type: integer
+          format: int64
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      example:
+        amount: 28000
+        reason: text
+        createdAt: 2026-12-24T10:15:30Z
+    Transactions:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Transaction"
+      example:
+        items:
+        - amount: 28000
+          reason: text
+          createdAt: 2026-12-24T10:15:30Z
+    ClaimLine:
+      type: object
+      required:
+      - orderLineId
+      - quantity
+      properties:
+        orderLineId:
+          type: integer
+          format: int32
+          minimum: 0
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+      example:
+        orderLineId: 1
+        quantity: 2
+    CreateClaimRequest:
+      type: object
+      required:
+      - orderId
+      - type
+      - reason
+      properties:
+        orderId:
+          type: string
+        type:
+          type: string
+          enum:
+          - CANCEL
+          - RETURN
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClaimLine"
+        reason:
+          type: string
+      example:
+        orderId: ord_01JFXQ8Z3N
+        type: CANCEL
+        lines:
+        - orderLineId: 1
+          quantity: 2
+        reason: text
+    Claim:
+      type: object
+      required:
+      - claimId
+      - orderId
+      - type
+      - status
+      properties:
+        claimId:
+          type: string
+        orderId:
+          type: string
+        type:
+          type: string
+          enum:
+          - CANCEL
+          - RETURN
+        status:
+          type: string
+          enum:
+          - REQUESTED
+          - APPROVED
+          - INSPECTED
+          - REFUNDING
+          - COMPLETED
+          - REJECTED
+        refundAmount:
+          type: integer
+          format: int64
+      example:
+        claimId: clm_01JG0A7
+        orderId: ord_01JFXQ8Z3N
+        type: CANCEL
+        status: REQUESTED
+        refundAmount: 1
+    Preferences:
+      type: object
+      required:
+      - push
+      - sms
+      - email
+      properties:
+        push:
+          type: boolean
+        sms:
+          type: boolean
+        email:
+          type: boolean
+      example:
+        push: false
+        sms: false
+        email: false
+    InventoryItem:
+      type: object
+      required:
+      - skuId
+      - available
+      properties:
+        skuId:
+          type: string
+        available:
+          type: integer
+          format: int32
+          minimum: 0
+      example:
+        available: 1
+        skuId: SKU-10023
+    Availability:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InventoryItem"
+      example:
+        items:
+        - available: 1
+          skuId: SKU-10023
+    InventoryProblem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+        code:
+          type: string
+        detail:
+          type: string
+      example:
+        code: OUT_OF_STOCK
+        detail: 재고가 부족합니다.
+        status: 409
+        title: OUT_OF_STOCK
+        type: about:blank
+    ShipmentEvent:
+      type: object
+      required:
+      - status
+      - occurredAt
+      properties:
+        status:
+          type: string
+          enum:
+          - LABEL_CREATED
+          - IN_TRANSIT
+          - OUT_FOR_DELIVERY
+          - DELIVERED
+        occurredAt:
+          type: string
+          format: date-time
+      example:
+        status: LABEL_CREATED
+        occurredAt: 2026-12-24T10:15:30Z
+    ShippingShipment:
+      type: object
+      required:
+      - trackingNumber
+      - orderId
+      - status
+      - history
+      properties:
+        trackingNumber:
+          type: string
+        orderId:
+          type: string
+        status:
+          type: string
+          enum:
+          - LABEL_CREATED
+          - IN_TRANSIT
+          - OUT_FOR_DELIVERY
+          - DELIVERED
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShipmentEvent"
+      example:
+        trackingNumber: "6012345678901"
+        orderId: ord_01JFXQ8Z3N
+        status: LABEL_CREATED
+        history:
+        - status: LABEL_CREATED
+          occurredAt: 2026-12-24T10:15:30Z

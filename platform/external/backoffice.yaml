@@ -1,0 +1,24 @@
+# A consumer whose code is not in this repository
+service: backoffice
+uses:
+  catalog:
+    apis:
+      createProduct: all
+      updateProduct: all
+  wms:
+    apis:
+      createInboundOrder: all
+      getOutboundOrder: all
+  promotion:
+    apis:
+      putTargetGroup: all
+      putCampaign: all
+      issueCoupon: all
+  settlement:
+    apis:
+      putSellerTerms: all
+      runSettlement: all
+      listStatements: all
+      getStatement: all
+  display:
+    graphql: services/display/queries/{SavePageDraft,PublishPage}.graphql

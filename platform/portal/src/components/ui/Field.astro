@@ -1,0 +1,28 @@
+---
+// 카드 안의 입력 칸 하나. 이름표와 도움말은 여기서 그리고, 입력 칸은 slot에 둔다.
+// 입력 칸에는 id와 같은 id를, 도움말이 있으면 aria-describedby에 `${id}-hint`를 적는다.
+import { fieldLabel, hint as hintClass } from '@/styles/classes';
+interface Props {
+  id: string;
+  label: string;
+  hint?: string;
+  required?: boolean;
+}
+const { id, label, hint, required } = Astro.props;
+const { t } = Astro.locals;
+---
+
+<div class="grid gap-x-4 gap-y-1 sm:grid-cols-[10rem_minmax(0,1fr)]">
+  <label class="self-start wrap-anywhere sm:pt-2" for={id}>
+    <span class={fieldLabel}>{label}</span>
+    {required && <span class="text-small text-muted"> {t('api.required')}</span>}
+  </label>
+  <div class="grid gap-1">
+    <slot />
+    {hint && (
+      <p class={hintClass} id={`${id}-hint`}>
+        {hint}
+      </p>
+    )}
+  </div>
+</div>

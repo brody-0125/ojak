@@ -1,0 +1,64 @@
+---
+import Proposals from '@/components/panels/Proposals.astro';
+import RecentChanges from '@/components/panels/RecentChanges.astro';
+import Command from '@/components/ui/Command.astro';
+import Icon from '@/components/ui/Icon.astro';
+import Text from '@/components/ui/Text.astro';
+import Page from '@/layouts/Page.astro';
+import { catalog } from '@/lib/catalog/store';
+import { linkCard, wholeCard } from '@/styles/classes';
+const { t } = Astro.locals;
+const { services, apis, events, teams, install } = catalog;
+const rows = [
+  { href: '/services/', icon: 'service', name: t('nav.services'), count: services.length, about: t('home.services') },
+  { href: '/map/', icon: 'map', name: t('home.mapTitle'), about: t('home.map') },
+  { href: '/apis/', icon: 'api', name: t('nav.apis'), count: apis.length, about: t('home.apis') },
+  { href: '/events/', icon: 'event', name: t('nav.events'), count: events.length, about: t('home.events') },
+  { href: '/teams/', icon: 'team', name: t('nav.teams'), count: teams.length, about: t('home.teams') },
+  { href: '/health/', icon: 'health', name: t('home.healthTitle'), about: t('home.health') },
+] as const;
+---
+
+<Page title="Ojak">
+  <p>{t('home.intro')}</p>
+  <ul class="grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-3" aria-label={t('home.contents')}>
+    {rows.map(({ href, name, icon, about, ...rest }) => (
+      <li class={linkCard}>
+        <div class="flex items-center gap-2.5">
+          <Icon name={icon} class="text-accent" />
+          <a class={wholeCard} href={href}>
+            {name}
+          </a>
+          <span class="ml-auto text-muted tabular-nums">{'count' in rest && rest.count}</span>
+        </div>
+        <p class="mt-1.5 mb-0 text-small text-muted">{about}</p>
+      </li>
+    ))}
+  </ul>
+
+  <RecentChanges />
+
+  <h2>{t('start.title')}</h2>
+  <ol class="grid gap-4 [counter-reset:step] *:relative *:pl-10 *:before:absolute *:before:left-0 *:before:grid *:before:size-6.5 *:before:place-items-center *:before:rounded-pill *:before:bg-text/6 *:before:text-small *:before:font-medium *:before:content-[counter(step)] *:before:[counter-increment:step]">
+    <li>
+      {t(install ? 'start.install' : 'start.installAsk')}
+      {install && <Command text={install} />}
+    </li>
+    <li>
+      {t('start.login')}
+      <Command text="ojak login" />
+    </li>
+    <li>
+      {t('start.init')}
+      <Command text="ojak init" />
+    </li>
+    <li>
+      <Text of="start.add" href="/apis/" />
+    </li>
+    <li>
+      <Text of="start.status" />
+    </li>
+  </ol>
+  <p>{t('start.agents')}</p>
+  <Proposals />
+</Page>

@@ -1,0 +1,29 @@
+spec:
+  inputs:
+    node_image: { default: "node:22-alpine", description: "Image with Node.js and npm" }
+    java_image: { default: "gradle:8-jdk21", description: "Image with Gradle and JDK 21" }
+---
+# For the platform repository. Publish the common packages of generated code (platform/runtime) to the package registry of this GitLab project.
+# Push the tag platform/runtime/go/v<version> to publish a version. Go and Cargo read the tag itself, so they need no job; npm and Maven packages come from the jobs below.
+# The version is under runtime in policy.yaml. A job fails if the tag has another version or if the version is already published.
+ojak:runtime-npm:
+  stage: deploy
+  image: $[[ inputs.node_image ]]
+  rules: &rules
+    - if: $CI_COMMIT_TAG =~ /^platform\/runtime\/go\/v\d+\.\d+\.\d+$/
+  script:
+    - cd platform
+    - npm ci --ignore-scripts --no-audit --no-fund
+    - PACKAGE=$(node runtime/pack.mjs packed "${CI_COMMIT_TAG##*/v}")
+    - npm config set --location=project "//${CI_API_V4_URL#*://}/projects/$CI_PROJECT_ID/packages/npm/:_authToken" "$CI_JOB_TOKEN"
+    - npm publish "$PACKAGE" --registry "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/npm/"
+
+ojak:runtime-maven:
+  stage: deploy
+  image: $[[ inputs.java_image ]]
+  rules: *rules
+  variables:
+    MAVEN_PUBLISH_URL: $CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/maven
+  script:
+    - cd platform/runtime/java
+    - gradle publish -PreleaseVersion="${CI_COMMIT_TAG##*/v}"

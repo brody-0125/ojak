@@ -1,0 +1,33 @@
+name: Repository labels
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/labels.yml']
+
+permissions:
+  issues: write
+
+jobs:
+  labels:
+    if: github.repository == 'brody-0125/ojak' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Create or update project labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          label() {
+            gh label create "$1" --color "$2" --description "$3" --repo "$GITHUB_REPOSITORY" --force
+          }
+          label 'area: contracts' 205C98 'Contract parsing, compatibility and deployment decisions'
+          label 'area: cli' 2962A1 'CLI commands, configuration and packaging'
+          label 'area: mcp' 126B65 'MCP tools and transports'
+          label 'area: seopdari' 13786A 'Mock APIs, events and contract testing'
+          label 'area: kkachi' 006B75 'Authentication proxy and identity integration'
+          label 'area: portal' 7147A8 'Kkamagwi portal, accessibility and localization'
+          label 'area: runtimes' 4937A0 'Code generation and shared language runtimes'
+          label 'area: ci' 4B5563 'Workflows, builds and integration tests'
+          label 'area: examples' 23683E 'Commerce services, local setup and scenarios'
+          label 'breaking change' B5312F 'Requires migration of an existing consumer, contract or configuration'

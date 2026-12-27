@@ -1,0 +1,42 @@
+diff --git a/specs/asyncapi/member.yaml b/specs/asyncapi/member.yaml
+index d2eda58..6bbcc46 100644
+--- a/specs/asyncapi/member.yaml
++++ b/specs/asyncapi/member.yaml
+@@ -15,6 +15,11 @@ channels:
+     messages:
+       MemberRegistered:
+         $ref: '#/components/messages/MemberRegistered'
++    bindings:
++      kafka:
++        topicConfiguration:
++          retention.ms: 2592000000
++        bindingVersion: 0.5.0
+   memberWithdrawn:
+     address: commerce.member.withdrawn.v1
+     description: 회원 탈퇴를 알려 각 서비스가 개인정보를 지우게 한다
+diff --git a/specs/asyncapi/point.yaml b/specs/asyncapi/point.yaml
+index 2e2d490..345a6cc 100644
+--- a/specs/asyncapi/point.yaml
++++ b/specs/asyncapi/point.yaml
+@@ -26,7 +26,6 @@ operations:
+     action: receive
+     channel:
+       $ref: '#/channels/memberRegistered'
+-    description: 적립금 계좌 개설
+   onMemberWithdrawn:
+     action: receive
+     channel:
+diff --git a/specs/json-schema/review.published.v1.schema.json b/specs/json-schema/review.published.v1.schema.json
+index 0624f29..0b83c0a 100644
+--- a/specs/json-schema/review.published.v1.schema.json
++++ b/specs/json-schema/review.published.v1.schema.json
+@@ -34,6 +34,9 @@
+     "publishedAt": {
+       "type": "string",
+       "format": "date-time"
++    },
++    "reviewerEmail": {
++      "type": "string"
+     }
+   }
+ }

@@ -1,0 +1,8 @@
+{
+  "name": "commerce-e2e",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": { "seed": "node seed.js", "test": "node --test-reporter=spec --test-timeout=100000 scenarios.test.js" },
+  "dependencies": { "ajv": "^8.17.0", "ajv-formats": "^3.0.0", "kafkajs": "^2.2.4", "protobufjs": "^7.5.0", "yaml": "^2.8.0" }
+}

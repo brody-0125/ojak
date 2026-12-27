@@ -1,0 +1,20 @@
+{
+  "ojak": "1.0.0",
+  "contracts": {
+    "storefront-bff-openapi": {
+      "version": "1",
+      "sha256": "5713c35fee5420e15e7035c46943ca01a2756e70591b993c508075025d9c5f38",
+      "operations": [
+        "getTracking"
+      ]
+    }
+  },
+  "files": {
+    "src/api/storefront-bff/generated/index.ts": "1d420dfa4112ca183713cabf765624ab8cba4cb7eb4d9abd388afe387a46190f",
+    "src/api/storefront-bff/generated/model/index.ts": "52e55a583168b6beaa665b4697b36658ff7a960e622e8547ce74aea8e727192f",
+    "src/api/storefront-bff/generated/model/problem.ts": "373fef376a8e8d882a002b88834da681328419648dcfe78be05b31b0702f28e4",
+    "src/api/storefront-bff/generated/model/shipment.ts": "5d8ca64f27177dc66d8bee8790bd427bb0166b7e66062588a66b46b2a9d92f20",
+    "src/api/storefront-bff/generated/model/tracking.ts": "d555c00489247b6535982cebc4060d21353d56d581b905493e7a93e1f14eeb7e",
+    "src/api/storefront-bff/generated/model/trackingOrderStatus.ts": "1b538ced56688d6c8f4d888e6fdf09c03c1d1773a36d154e5f5510b10bb0c049"
+  }
+}

@@ -1,0 +1,89 @@
+asyncapi: 3.0.0
+info:
+  title: claim 이벤트
+  version: 1.0.0
+  contact:
+    name: 주문팀
+servers:
+  local:
+    host: localhost:9092
+    protocol: kafka
+channels:
+  paymentRefunded:
+    address: commerce.payment.refunded.v1
+  claimReturnApproved:
+    address: commerce.claim.return-approved.v1
+    description: 반품 승인을 알려 회수와 검수를 시작하게 한다
+    messages:
+      ClaimReturnApproved:
+        $ref: '#/components/messages/ClaimReturnApproved'
+  claimRefundRequested:
+    address: commerce.claim.refund-requested.v1
+    description: 환불할 금액과 돌려줄 적립금을 알린다
+    messages:
+      ClaimRefundRequested:
+        $ref: '#/components/messages/ClaimRefundRequested'
+  claimCompleted:
+    address: commerce.claim.completed.v1
+    description: 반품이나 교환이 끝난 것을 알린다
+    messages:
+      ClaimCompleted:
+        $ref: '#/components/messages/ClaimCompleted'
+  wmsReturnInspected:
+    address: commerce.wms.return-inspected.v1
+operations:
+  onPaymentRefunded:
+    action: receive
+    channel:
+      $ref: '#/channels/paymentRefunded'
+  publishClaimReturnApproved:
+    action: send
+    channel:
+      $ref: '#/channels/claimReturnApproved'
+  publishClaimRefundRequested:
+    action: send
+    channel:
+      $ref: '#/channels/claimRefundRequested'
+  publishClaimCompleted:
+    action: send
+    channel:
+      $ref: '#/channels/claimCompleted'
+  onWmsReturnInspected:
+    action: receive
+    channel:
+      $ref: '#/channels/wmsReturnInspected'
+components:
+  messages:
+    ClaimReturnApproved:
+      name: commerce.claim.return-approved.v1
+      contentType: application/json
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: orderId
+          bindingVersion: 0.5.0
+      payload:
+        $ref: ../json-schema/claim.return-approved.v1.schema.json
+    ClaimRefundRequested:
+      name: commerce.claim.refund-requested.v1
+      contentType: application/json
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: orderId
+          bindingVersion: 0.5.0
+      payload:
+        $ref: ../json-schema/claim.refund-requested.v1.schema.json
+    ClaimCompleted:
+      name: commerce.claim.completed.v1
+      contentType: application/json
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: orderId
+          bindingVersion: 0.5.0
+      payload:
+        $ref: ../json-schema/claim.completed.v1.schema.json

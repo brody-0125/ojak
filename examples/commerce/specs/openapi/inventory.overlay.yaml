@@ -1,0 +1,8 @@
+overlay: 1.0.0
+info: { title: inventory 확장 필드, version: 1.0.0 }
+extends: ./inventory.yaml
+actions:
+  - target: $.paths['/reservations'].post
+    update: {x-allowed-callers: [order]}
+  - target: $.paths['/reservations/{reservationId}'].delete
+    update: {x-allowed-callers: [order]}

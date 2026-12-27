@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:commerce:member.withdrawn:v1",
+  "title": "MemberWithdrawn",
+  "type": "object",
+  "required": [
+    "memberId",
+    "withdrawnAt"
+  ],
+  "properties": {
+    "memberId": {
+      "type": "string",
+      "x-privacy": "indirect"
+    },
+    "withdrawnAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

@@ -1,0 +1,294 @@
+{
+  "realm": "platform",
+  "displayName": "Ojak",
+  "enabled": true,
+  "sslRequired": "external",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "en",
+    "ko"
+  ],
+  "defaultLocale": "ko",
+  "roles": {
+    "realm": [
+      {
+        "name": "sr-admin",
+        "description": "Apicurio 관리"
+      },
+      {
+        "name": "sr-developer",
+        "description": "Apicurio 등록"
+      },
+      {
+        "name": "sr-readonly",
+        "description": "Apicurio 읽기"
+      }
+    ],
+    "client": {
+      "seopdari": [
+        {
+          "name": "user",
+          "description": "모의 서버 조회와 계약 시험"
+        },
+        {
+          "name": "manager",
+          "description": "모의 스펙 올리기"
+        }
+      ]
+    }
+  },
+  "groups": [
+    {
+      "name": "platform-admins",
+      "realmRoles": [
+        "sr-admin"
+      ],
+      "clientRoles": {
+        "seopdari": [
+          "user",
+          "manager"
+        ]
+      }
+    },
+    {
+      "name": "contract-owners",
+      "realmRoles": [
+        "sr-readonly"
+      ],
+      "clientRoles": {
+        "seopdari": [
+          "user",
+          "manager"
+        ]
+      }
+    },
+    {
+      "name": "developers",
+      "realmRoles": [
+        "sr-readonly"
+      ],
+      "clientRoles": {
+        "seopdari": [
+          "user"
+        ]
+      }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "platform-portal",
+      "name": "Ojak portal",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:3100/signed-in.html", "http://localhost:3100/silent-check-sso.html"],
+      "webOrigins": [
+        "http://localhost:3100"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3100/signed-in.html"
+      }
+    },
+    {
+      "clientId": "portal-login",
+      "name": "Ojak portal",
+      "secret": "portal-login-temp-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:3100/-/signed-in"],
+      "description": "포털의 페이지를 여는 로그인. 포털 앞의 까치(인증 프록시)가 쓴다",
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3100/"
+      }
+    },
+    {
+      "clientId": "seopdari",
+      "bearerOnly": true
+    },
+    {
+      "clientId": "registry-api",
+      "secret": "registry-api-temp-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false
+    },
+    {
+      "clientId": "ojak-ci-read",
+      "secret": "ojak-ci-read-temp-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "description": "MR의 검사. 계약과 배포 기록을 읽기만 한다"
+    },
+    {
+      "clientId": "ojak-ci-propose",
+      "secret": "ojak-ci-propose-temp-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "description": "제안 MR에서 제안과 그 모의 스펙만 등록한다. 다른 그룹에 쓰는 요청은 까치(인증 프록시)가 막는다"
+    },
+    {
+      "clientId": "ojak-ci",
+      "secret": "ojak-ci-temp-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "description": "계약 등록, 토픽 적용, 배포 기록. 비밀 값은 기본 브랜치에만 전달되는 보호 변수에 둔다"
+    },
+    {
+      "clientId": "ojak-mcp",
+      "secret": "ojak-mcp-temp-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "description": "공용 MCP 서버가 계약을 읽을 때 쓴다"
+    },
+    {
+      "clientId": "kkamagwi",
+      "secret": "kkamagwi-temp-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "description": "포털 서버 까마귀가 계약과 배포 기록을 읽을 때 쓴다"
+    },
+    {
+      "clientId": "ojak-cli",
+      "name": "ojak 명령",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "redirectUris": ["http://127.0.0.1/callback"],
+      "directAccessGrantsEnabled": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "oauth2.device.authorization.grant.enabled": "true"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@example.com",
+      "emailVerified": true,
+      "firstName": "admin",
+      "lastName": "예시",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "temp",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "platform-admins"
+      ]
+    },
+    {
+      "username": "owner",
+      "enabled": true,
+      "email": "owner@example.com",
+      "emailVerified": true,
+      "firstName": "owner",
+      "lastName": "예시",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "temp",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "contract-owners"
+      ]
+    },
+    {
+      "username": "dev",
+      "enabled": true,
+      "email": "dev@example.com",
+      "emailVerified": true,
+      "firstName": "dev",
+      "lastName": "예시",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "temp",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "developers"
+      ]
+    },
+    {
+      "username": "guest",
+      "enabled": true,
+      "email": "guest@example.com",
+      "emailVerified": true,
+      "firstName": "guest",
+      "lastName": "예시",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "temp",
+          "temporary": false
+        }
+      ],
+      "groups": []
+    },
+    {
+      "username": "service-account-ojak-ci-read",
+      "enabled": true,
+      "serviceAccountClientId": "ojak-ci-read",
+      "realmRoles": [
+        "sr-readonly"
+      ],
+      "clientRoles": {}
+    },
+    {
+      "username": "service-account-ojak-ci-propose",
+      "enabled": true,
+      "serviceAccountClientId": "ojak-ci-propose",
+      "realmRoles": [
+        "sr-developer"
+      ],
+      "clientRoles": {
+        "seopdari": [
+          "user",
+          "manager"
+        ]
+      }
+    },
+    {
+      "username": "service-account-ojak-ci",
+      "enabled": true,
+      "serviceAccountClientId": "ojak-ci",
+      "realmRoles": [
+        "sr-developer"
+      ],
+      "clientRoles": {
+        "seopdari": [
+          "user",
+          "manager"
+        ]
+      }
+    },
+    {
+      "username": "service-account-ojak-mcp",
+      "enabled": true,
+      "serviceAccountClientId": "ojak-mcp",
+      "realmRoles": [
+        "sr-readonly"
+      ],
+      "clientRoles": {}
+    },
+    {
+      "username": "service-account-kkamagwi",
+      "enabled": true,
+      "serviceAccountClientId": "kkamagwi",
+      "realmRoles": [
+        "sr-readonly"
+      ],
+      "clientRoles": {}
+    }
+  ],
+  "bruteForceProtected": true,
+  "ssoSessionIdleTimeout": 36000,
+  "ssoSessionMaxLifespan": 36000
+}

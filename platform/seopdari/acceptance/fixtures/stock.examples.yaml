@@ -1,0 +1,32 @@
+apiVersion: seopdari/v1alpha1
+kind: APIExamples
+metadata:
+  name: commerce.stock.v1.StockService
+  version: v1
+operations:
+  GetStock:
+    available:
+      request:
+        parameters: {sku: SKU-1, warehouse: W1}
+        body: {sku: SKU-1, warehouse: W1}
+      response:
+        body: {sku_id: SKU-1, quantity: 7, state: STATE_AVAILABLE, tags: [fast]}
+    soldout:
+      request:
+        parameters: {sku: SKU-2, warehouse: W1}
+        body: {sku: SKU-2, warehouse: W1}
+      response:
+        body: {sku_id: SKU-2, quantity: 0, state: STATE_SOLD_OUT}
+  Reserve:
+    one:
+      request:
+        parameters: {sku_id: SKU-1, quantity: 1}
+        body: {sku_id: SKU-1, quantity: 1}
+      response:
+        body: {sku_id: SKU-1, quantity: 6, state: STATE_AVAILABLE}
+    two:
+      request:
+        parameters: {sku_id: SKU-1, quantity: 2}
+        body: {sku_id: SKU-1, quantity: 2}
+      response:
+        body: {sku_id: SKU-1, quantity: 5, state: STATE_AVAILABLE}

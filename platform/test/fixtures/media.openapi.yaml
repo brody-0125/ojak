@@ -1,0 +1,75 @@
+# 예시 서비스의 스펙에 없는 표기를 모은 스펙: 경로의 공통 인자, 자기 참조, allOf, oneOf, 리다이렉트, default 응답, 생성 코드와 겹치는 타입 이름
+openapi: 3.1.0
+info: { title: 미디어 API, version: 1.0.0, contact: { name: 상품팀 } }
+servers: [{ url: http://localhost:9999/api/v1 }]
+security: [{ serviceKey: [] }]
+paths:
+  /folders/{folderId}:
+    parameters:
+      - { name: folderId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getFolder
+      summary: 폴더 트리
+      description: 폴더와 하위 폴더를 조회한다.
+      tags: [media]
+      parameters:
+        - { name: status, in: query, schema: { type: array, items: { type: string, enum: [ACTIVE, HIDDEN] } } }
+        - { name: filter, in: query, style: deepObject, explode: true, schema: { type: object, properties: { owner: { type: string }, minSize: { type: integer } } } }
+      responses:
+        '200': { description: 성공, content: { application/json: { schema: { $ref: '#/components/schemas/Folder' } } } }
+        default: { $ref: '#/components/responses/Failed' }
+  /files/{fileId}/content:
+    get:
+      operationId: downloadFile
+      summary: 파일 내려받기
+      description: 파일의 원본을 내려받는다.
+      tags: [media]
+      parameters: [{ name: fileId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: 성공, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        '302': { description: 저장소 주소로 이동, headers: { Location: { schema: { type: string } } } }
+        default: { $ref: '#/components/responses/Failed' }
+  /files/{fileId}/link:
+    get:
+      operationId: openFile
+      summary: 파일 주소로 이동
+      description: 파일의 임시 주소로 보낸다.
+      tags: [media]
+      parameters: [{ name: fileId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '302': { description: 임시 주소로 이동 }
+        default: { $ref: '#/components/responses/Failed' }
+  /files:
+    post:
+      operationId: createFile
+      summary: 파일 등록
+      description: 파일의 정보를 등록한다.
+      tags: [media]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NewFile' } } } }
+      responses:
+        '201': { description: 성공, content: { application/json: { schema: { $ref: '#/components/schemas/File' } } } }
+        '202': { description: 처리 중 }
+        default: { $ref: '#/components/responses/Failed' }
+  /files/{fileId}/detail:
+    get:
+      operationId: getDetail
+      summary: 파일의 상세 정보
+      description: 종류마다 다른 상세 정보를 조회한다.
+      tags: [media]
+      parameters: [{ name: fileId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: 성공, content: { application/json: { schema: { $ref: '#/components/schemas/Detail' } } } }
+        default: { $ref: '#/components/responses/Failed' }
+components:
+  securitySchemes: { serviceKey: { type: apiKey, in: header, name: X-Service-Key } }
+  responses:
+    Failed: { description: 실패, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  schemas:
+    Problem: { type: object, required: [status, title], properties: { status: { type: integer, format: int32 }, title: { type: string }, detail: { type: string } } }
+    Folder: { type: object, required: [id, name, children], properties: { id: { type: string }, name: { type: string }, children: { type: array, items: { $ref: '#/components/schemas/Folder' } }, cover: { $ref: '#/components/schemas/File' }, labels: { type: object, additionalProperties: { type: string } } } }
+    Base: { type: object, required: [id, createdAt], properties: { id: { type: string }, createdAt: { type: string, format: date-time } } }
+    File: { allOf: [{ $ref: '#/components/schemas/Base' }, { type: object, required: [size], properties: { size: { type: integer, format: int64 }, note: { type: [string, 'null'] } } }] }
+    Detail: { oneOf: [{ $ref: '#/components/schemas/Image' }, { $ref: '#/components/schemas/Video' }], discriminator: { propertyName: kind, mapping: { image: '#/components/schemas/Image', video: '#/components/schemas/Video' } } }
+    Image: { type: object, required: [kind, width], properties: { kind: { type: string, enum: [image] }, width: { type: integer, format: int32 } } }
+    Video: { type: object, required: [kind, seconds], properties: { kind: { type: string, enum: [video] }, seconds: { type: number, format: double } } }
+    NewFile: { type: object, required: [folderId], properties: { folderId: { type: string }, tags: { type: array, uniqueItems: true, items: { type: string } }, meta: { type: object, additionalProperties: true } } }

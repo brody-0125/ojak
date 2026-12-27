@@ -1,0 +1,210 @@
+{
+  "realm": "commerce",
+  "enabled": true,
+  "displayName": "커머스 고객과 단말",
+  "sslRequired": "external",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "ko"
+  ],
+  "defaultLocale": "ko",
+  "bruteForceProtected": true,
+  "registrationAllowed": false,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "accessTokenLifespan": 1800,
+  "ssoSessionMaxLifespan": 43200,
+  "ssoSessionIdleTimeout": 43200,
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"validations\": {\"length\": {\"min\": 3, \"max\": 255}}, \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}}, {\"name\": \"email\", \"validations\": {\"email\": {}}, \"required\": {\"roles\": [\"user\"]}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}}, {\"name\": \"memberId\", \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}}]}"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "storefront-web",
+      "name": "쇼핑몰",
+      "description": "고객 로그인. 비밀번호는 로그인 화면에만 입력하고 쇼핑몰 서버로 보내지 않는다",
+      "publicClient": true,
+      "fullScopeAllowed": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/signed-in"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "storefront API",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "storefront",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "회원 ID",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "memberId",
+            "claim.name": "member_id",
+            "jsonType.label": "String",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "contract-test",
+      "secret": "contract-test-temp-secret",
+      "fullScopeAllowed": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "description": "ojak contract-test가 쓰는 시험 고객. 토큰의 회원은 언제나 mem_01JABC4T7K이다. 운영 realm에는 만들지 않는다",
+      "protocolMappers": [
+        {
+          "name": "storefront API",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "storefront",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "회원 ID",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "config": {
+            "claim.value": "mem_01JABC4T7K",
+            "claim.name": "member_id",
+            "jsonType.label": "String",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "member",
+      "secret": "member-temp-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "kc-admin-api"
+      ],
+      "description": "회원 서비스가 가입한 고객의 계정을 만들 때 쓴다"
+    },
+    {
+      "clientId": "pda-07",
+      "name": "물류센터 단말 pda-07",
+      "secret": "temp-pda-07",
+      "fullScopeAllowed": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "attributes": {
+        "access.token.lifespan": "43200"
+      },
+      "protocolMappers": [
+        {
+          "name": "wms API",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "wms",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "pda-98",
+      "name": "물류센터 단말 pda-98",
+      "secret": "temp-pda-98",
+      "fullScopeAllowed": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "attributes": {
+        "access.token.lifespan": "43200"
+      },
+      "protocolMappers": [
+        {
+          "name": "wms API",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "wms",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "pda-99",
+      "name": "물류센터 단말 pda-99",
+      "secret": "temp-pda-99",
+      "fullScopeAllowed": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "attributes": {
+        "access.token.lifespan": "43200"
+      },
+      "protocolMappers": [
+        {
+          "name": "wms API",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "wms",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "a@example.com",
+      "email": "a@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "attributes": {
+        "memberId": [
+          "mem_01JABC4T7K"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "temp-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "service-account-member",
+      "enabled": true,
+      "serviceAccountClientId": "member",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users"
+        ]
+      }
+    }
+  ]
+}

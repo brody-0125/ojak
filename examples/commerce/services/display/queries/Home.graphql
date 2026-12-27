@@ -1,0 +1,19 @@
+query Home($client: ClientInput!) {
+  page(slug: "home", client: $client) {
+    title
+    sections {
+      __typename
+      id
+      ... on HeroBannerSection { imageUrl altText action { ...ActionFields } }
+      ... on ProductCarouselSection {
+        heading
+        products { productId name price discountedPrice soldOut action { ...ActionFields } }
+      }
+    }
+  }
+}
+fragment ActionFields on Action {
+  __typename
+  ... on NavigateAction { url }
+  ... on AddToCartAction { skuId }
+}

@@ -1,0 +1,14 @@
+service: web
+language: typescript
+# Browser code is generated with orval. client is react-query or fetch
+client: react-query
+output: src/api
+uses:
+  storefront-bff:
+    apis:
+      checkout: all
+      confirmCheckout: all
+      getMyPage: all
+      getTracking: all
+  display:
+    graphql: services/display/queries/{Home,ProductPage}.graphql

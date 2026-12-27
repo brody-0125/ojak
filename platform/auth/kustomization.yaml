@@ -1,0 +1,13 @@
+# The Apicurio Pod, the portal and the mock server. Permission to deploy into the team namespace is enough.
+# Example: kubectl create namespace platform && kubectl apply -k platform/auth
+# In a real environment, leave out k8s/dev.yaml, and change the addresses in the configuration files to your addresses.
+namespace: platform
+resources: [k8s/registry.yaml, k8s/kkamagwi.yaml, k8s/seopdari.yaml, k8s/dev.yaml]
+configMapGenerator:
+  - { name: registry-kkachi, files: [config.yaml=registry.yaml] }
+  - { name: kkamagwi-kkachi, files: [config.yaml=kkamagwi.yaml] }
+  - { name: keycloak-realm, files: [realm.json] }
+images:
+  - { name: commerce/kkachi, newTag: dev }
+  - { name: commerce/kkamagwi, newTag: dev }
+  - { name: commerce/seopdari, newTag: dev }

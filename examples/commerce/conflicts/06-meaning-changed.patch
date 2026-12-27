@@ -1,0 +1,13 @@
+diff --git a/specs/proto/commerce/wms/v1/stock_adjusted.proto b/specs/proto/commerce/wms/v1/stock_adjusted.proto
+index 7a58312..bcc06a5 100644
+--- a/specs/proto/commerce/wms/v1/stock_adjusted.proto
++++ b/specs/proto/commerce/wms/v1/stock_adjusted.proto
+@@ -11,7 +11,7 @@ option java_package = "commerce.wms.v1";
+ // commerce.wms.stock-adjusted.v1 · 출고 외의 실물 재고 증감
+ message StockAdjusted {
+   string sku_id = 1;
+-  // 변경 후 총수량이 아니라 증감 수량
++  // 변경 후 총수량
+   int32 quantity_delta = 2;
+   Reason reason = 3;
+   string warehouse_id = 4;

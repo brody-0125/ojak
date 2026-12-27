@@ -1,0 +1,5 @@
+# A service replaced by a mock server
+service: review
+events:
+  commerce.member.withdrawn.v1: all
+  commerce.order.completed.v1: all

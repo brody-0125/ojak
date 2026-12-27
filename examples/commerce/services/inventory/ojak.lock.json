@@ -1,0 +1,58 @@
+{
+  "ojak": "1.0.0",
+  "delivery": {
+    "attempts": 5
+  },
+  "contracts": {
+    "commerce.inventory.availability-changed.v1": {
+      "version": "1",
+      "sha256": "a93233d3b36a243bc252dde573940ca2f93e0377b63d84b208815ea28a001df3"
+    },
+    "commerce.order.cancelled.v2": {
+      "version": "1",
+      "sha256": "302fd4812717e3519f21ef1727a23497376dc3ab74a73fe8899569ace86af910",
+      "fields": [
+        "orderId",
+        "fullyCancelled",
+        "lines[].skuId",
+        "lines[].quantity"
+      ]
+    },
+    "commerce.order.confirmed.v1": {
+      "version": "1",
+      "sha256": "266b2d177d49549be3dcdb9cc79de87c7b664013adbe95b39286b2dd55bfc3d3",
+      "fields": [
+        "orderId"
+      ]
+    },
+    "commerce.wms.outbound-shipped.v1": {
+      "version": "1",
+      "sha256": "43b5966f963b7e74957593fe6e5ff604dc1c620ff525523f6a4355775404247e",
+      "fields": [
+        "order_id",
+        "packages[].lines[].sku_id",
+        "packages[].lines[].quantity"
+      ]
+    },
+    "commerce.wms.stock-adjusted.v1": {
+      "version": "1",
+      "sha256": "3b44050dcf87fdd578fd99a1d28d11e3b8fc67dd9167e106cdd470a156e7e198",
+      "fields": [
+        "sku_id",
+        "quantity_delta"
+      ]
+    }
+  },
+  "files": {
+    "generated/events/Cargo.toml": "766ae446d67c96b3ffd2f35a9bcaba34504804dd215a2205561b8a95ceab0f15",
+    "generated/events/build.rs": "fbef27889b096bafdc7ea8b204b9e9cce59d67ca76b56f465ec6d622f285585e",
+    "generated/events/proto/commerce/wms/v1/outbound_shipped.proto": "a773d304f4fe125b6e7346f3eccb651062a8440b87299828d5a324bbb98c01bc",
+    "generated/events/proto/commerce/wms/v1/stock_adjusted.proto": "ba57f1914d1bfa470468d03a4f749f3bdd42f0e0edaab5825549d353b15ea422",
+    "generated/events/src/lib.rs": "12b35eba50220af2d8a09bf3fbfdcf0cb57ffdbeb5a8276960aa02a197529378",
+    "generated/events/src/models/inventory_availability_changed.rs": "9b559138a02a322ad032775e149f9404fba3aeeb5c4d9d3857b9e26764251061",
+    "generated/events/src/models/mod.rs": "88d04f33df9cb3cd0cf87dbc35c16f48cfbdec66d89c6796e4f2782a04bb3cda",
+    "generated/events/src/models/order_cancelled_v2.rs": "26a4bf37333db3c31e089193a840805109821768a14cf2f5eaf7bf4e1fbab929",
+    "generated/events/src/models/order_cancelled_v2_lines_inner.rs": "d46f4941b235d8a67385bfcd340bb22facdf66da0ff2b8a1815811109684c285",
+    "generated/events/src/models/order_confirmed.rs": "43505f94c192bb2a3a40d70c48475fecaec1523aee509332d10caadd57918d27"
+  }
+}

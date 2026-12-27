@@ -1,0 +1,61 @@
+asyncapi: 3.0.0
+info:
+  title: inventory 이벤트
+  version: 1.0.0
+  contact:
+    name: 물류팀
+servers:
+  local:
+    host: localhost:9092
+    protocol: kafka
+channels:
+  inventoryAvailabilityChanged:
+    address: commerce.inventory.availability-changed.v1
+    description: 상품의 품절과 재입고를 알린다
+    messages:
+      InventoryAvailabilityChanged:
+        $ref: '#/components/messages/InventoryAvailabilityChanged'
+  orderConfirmed:
+    address: commerce.order.confirmed.v1
+  orderCancelled:
+    address: commerce.order.cancelled.v2
+  wmsStockAdjusted:
+    address: commerce.wms.stock-adjusted.v1
+  wmsOutboundShipped:
+    address: commerce.wms.outbound-shipped.v1
+operations:
+  publishInventoryAvailabilityChanged:
+    action: send
+    channel:
+      $ref: '#/channels/inventoryAvailabilityChanged'
+  onOrderConfirmed:
+    action: receive
+    channel:
+      $ref: '#/channels/orderConfirmed'
+    description: 재고 예약 확정
+  onOrderCancelled:
+    action: receive
+    channel:
+      $ref: '#/channels/orderCancelled'
+    description: 재고 예약 해제
+  onWmsStockAdjusted:
+    action: receive
+    channel:
+      $ref: '#/channels/wmsStockAdjusted'
+  onWmsOutboundShipped:
+    action: receive
+    channel:
+      $ref: '#/channels/wmsOutboundShipped'
+components:
+  messages:
+    InventoryAvailabilityChanged:
+      name: commerce.inventory.availability-changed.v1
+      contentType: application/json
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: skuId
+          bindingVersion: 0.5.0
+      payload:
+        $ref: ../json-schema/inventory.availability-changed.v1.schema.json

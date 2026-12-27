@@ -1,0 +1,53 @@
+spec:
+  inputs:
+    image: { default: "node:22-alpine", description: "Image with npm" }
+    base: { default: "gcr.io/distroless/nodejs22-debian13:nonroot", description: "Image the server runs in. Its entry point is node" }
+    deploy_image: { description: "Image with the deployment tools, such as kubectl" }
+    script: { type: array, description: "Commands that deploy the image $KKAMAGWI_IMAGE. They must wait until the deployment finishes" }
+---
+# For the platform repository. Build Kkamagwi, the portal server, put it in an image, and deploy that image.
+# It runs when the platform repository changes and when a person starts it. The server reads new contracts from the registry by itself, so service repositories have nothing to run.
+# If a job fails, the server deployed before stays.
+variables:
+  KKAMAGWI_IMAGE: $CI_REGISTRY_IMAGE/kkamagwi:$CI_PIPELINE_ID
+
+# This job runs npm packages and does not read the registry, so take the secrets away first.
+ojak:portal:
+  stage: deploy
+  image: $[[ inputs.image ]]
+  rules: &rules
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+      changes: [platform/**/*]
+  script:
+    - unset OJAK_READ_SECRET OJAK_PROPOSE_SECRET OJAK_PUBLISH_SECRET
+    - cd platform
+    - (cd portal && npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm run build)
+    - npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+    - mkdir -p layer/app/platform/portal && mv portal/dist layer/app/platform/portal/
+    - cp -r package.json ojak.js main.js policy.yaml catalog.yaml lib external node_modules layer/app/platform/
+    - chmod -R a+rX layer && tar -czf layer.tar.gz -C layer app
+  artifacts:
+    paths: [platform/layer.tar.gz]
+    expire_in: 1 day
+
+# Add the files to the base image as one more layer. It needs no Docker daemon.
+ojak:portal-image:
+  stage: deploy
+  needs: ["ojak:portal"]
+  image: golang:1.27-alpine
+  rules: *rules
+  script:
+    - go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+    - echo "$CI_REGISTRY_PASSWORD" | crane auth login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+    - crane append --platform linux/amd64 -b "$[[ inputs.base ]]" -f platform/layer.tar.gz -t "$KKAMAGWI_IMAGE"
+
+ojak:portal-deploy:
+  stage: deploy
+  needs: ["ojak:portal-image"]
+  image: $[[ inputs.deploy_image ]]
+  rules: *rules
+  resource_group: ojak-portal
+  environment: { name: portal }
+  script:
+    - $[[ inputs.script ]]

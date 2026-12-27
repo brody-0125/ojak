@@ -1,0 +1,30 @@
+---
+// 이벤트 명세 전체 보기
+import Text from '@/components/ui/Text.astro';
+import { link } from '@/lib/catalog/links';
+import { eventById } from '@/lib/catalog/select';
+import type { Schema } from '@/lib/catalog/types';
+import { eventOperations } from '@/lib/views/asyncapi';
+import Fields from './Fields.astro';
+interface Props {
+  doc: Schema;
+}
+const { t } = Astro.locals;
+---
+
+<h2>{t('nav.events')}</h2>
+{eventOperations(Astro.props.doc).map(({ id, sends, address = '', description, payload }) => (
+  <details>
+    <summary>
+      <Text of={sends ? 'spec.publishes' : 'spec.subscribesTo'} values={{ address }} />
+    </summary>
+    {description && <p>{description}</p>}
+    {eventById(address) && (
+      <p>
+        <a href={link.event(address)}>{t('spec.useEvent')}</a>
+      </p>
+    )}
+    <p class="text-muted">{t('spec.operationIs', { id })}</p>
+    {payload?.properties && <Fields schema={payload} />}
+  </details>
+))}

@@ -1,0 +1,68 @@
+asyncapi: 3.0.0
+info:
+  title: member 이벤트
+  version: 1.0.0
+  contact:
+    name: 회원팀
+servers:
+  local:
+    host: localhost:9092
+    protocol: kafka
+channels:
+  memberRegistered:
+    address: commerce.member.registered.v1
+    description: 새 회원 가입을 알린다
+    messages:
+      MemberRegistered:
+        $ref: '#/components/messages/MemberRegistered'
+  memberWithdrawn:
+    address: commerce.member.withdrawn.v1
+    description: 회원 탈퇴를 알려 각 서비스가 개인정보를 지우게 한다
+    messages:
+      MemberWithdrawn:
+        $ref: '#/components/messages/MemberWithdrawn'
+    bindings:
+      kafka:
+        topicConfiguration:
+          retention.ms: 259200000
+        bindingVersion: 0.5.0
+  orderCompleted:
+    address: commerce.order.completed.v1
+operations:
+  publishMemberRegistered:
+    action: send
+    channel:
+      $ref: '#/channels/memberRegistered'
+  publishMemberWithdrawn:
+    action: send
+    channel:
+      $ref: '#/channels/memberWithdrawn'
+  onOrderCompleted:
+    action: receive
+    channel:
+      $ref: '#/channels/orderCompleted'
+    description: 회원 등급 계산
+components:
+  messages:
+    MemberRegistered:
+      name: commerce.member.registered.v1
+      contentType: application/json
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: memberId
+          bindingVersion: 0.5.0
+      payload:
+        $ref: ../json-schema/member.registered.v1.schema.json
+    MemberWithdrawn:
+      name: commerce.member.withdrawn.v1
+      contentType: application/json
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: memberId
+          bindingVersion: 0.5.0
+      payload:
+        $ref: ../json-schema/member.withdrawn.v1.schema.json

@@ -1,0 +1,27 @@
+overlay: 1.0.0
+info:
+  title: 스토어프론트 BFF의 확장 필드
+  version: 1.0.0
+extends: ./storefront-bff.yaml
+actions:
+  - target: $.components.schemas.RegisterRequest.properties.email
+    update:
+      x-privacy: direct
+  - target: $.components.schemas.RegisterRequest.properties.password
+    update:
+      x-privacy: direct
+  - target: $.components.schemas.RegisterRequest.properties.name
+    update:
+      x-privacy: direct
+  - target: $.components.schemas.Member.properties.memberId
+    update:
+      x-privacy: indirect
+  - target: $.components.schemas.Member.properties.email
+    update:
+      x-privacy: direct
+  - target: $.components.schemas.Member.properties.name
+    update:
+      x-privacy: direct
+  - target: $.components.schemas.Order.properties.memberId
+    update:
+      x-privacy: indirect

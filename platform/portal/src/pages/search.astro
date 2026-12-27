@@ -1,0 +1,21 @@
+---
+import SearchForm from '@/components/search/SearchForm.astro';
+import Drawer from '@/components/site/Drawer.astro';
+import Empty from '@/components/ui/Empty.astro';
+import Page from '@/layouts/Page.astro';
+import { button } from '@/styles/classes';
+const { t } = Astro.locals;
+---
+
+<Page title={t('search.title')} wide>
+  <SearchForm />
+  <ol class="my-3 divide-y divide-border border-y border-border empty:hidden" data-results></ol>
+  <Empty data-empty hidden />
+  <button type="button" class={button} data-more hidden>
+    {t('search.more')}
+  </button>
+  <script>
+    import '@/client/search/page';
+  </script>
+  <Drawer slot="side" />
+</Page>

@@ -1,0 +1,59 @@
+---
+// 서비스가 사용하는 서비스와, 이 서비스를 사용하는 서비스. 서비스마다 한 줄이며, 개수를 누르면 API와 이벤트의 이름이 나온다.
+// 방향이 둘뿐이고 선이 모두 한 점에서 만나 그림으로 그려도 더 알 수 있는 것이 없으므로 목록으로 적는다.
+import Table from '@/components/ui/Table.astro';
+import type { Service } from '@/lib/catalog/types';
+import { dependencies } from '@/lib/views/dependencies';
+import { hint } from '@/styles/classes';
+interface Props {
+  of: Service;
+}
+const { users, uses } = dependencies(Astro.props.of);
+const { t } = Astro.locals;
+const COUNT = { api: 'relations.apiCount', graphql: 'relations.graphqlCount', event: 'relations.eventCount' } as const;
+const sides = [
+  { title: t('relations.users'), about: t('relations.usersAre'), none: t('relations.noUsers'), list: users },
+  { title: t('relations.uses'), about: t('relations.usesAre'), none: t('relations.noUses'), list: uses },
+];
+---
+
+<div class="@container">
+  <div class="grid gap-x-10 gap-y-6 @min-[44rem]:grid-cols-2">
+    {sides.map(({ title, about, none, list }) => (
+      <section class="min-w-0">
+        <h3 class="mt-2 mb-0.5">
+          {title} {list.length > 0 && <span class="font-normal text-muted tabular-nums">{list.length}</span>}
+        </h3>
+        <p class={`${hint} mb-1`}>{list.length ? about : none}</p>
+        {list.length > 0 && (
+          <Table label={title}>
+            {list.map(({ name, href, groups }) => (
+              <tr>
+                <th scope="row">
+                  <a href={href}>{name}</a>
+                </th>
+                <td>
+                  <details class="m-0 border-0 p-0">
+                    <summary class="py-0">
+                      <span class="sr-only">{name}</span>{' '}
+                      {groups.map((g) => t(COUNT[g.kind], { count: g.items.length })).join(', ')}
+                    </summary>
+                    <ul class="mt-1 mb-0.5 list-none p-0 text-small">
+                      {groups
+                        .flatMap(({ items }) => items)
+                        .map(({ text, href: to }) => (
+                          <li class="py-0.5">
+                            <a href={to}>{text}</a>
+                          </li>
+                        ))}
+                    </ul>
+                  </details>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </section>
+    ))}
+  </div>
+</div>

@@ -1,0 +1,11 @@
+# A service replaced by a mock server
+service: cart
+uses:
+  catalog:
+    apis:
+      batchGetSkus: all
+events:
+  commerce.catalog.product-changed.v1: all
+  commerce.inventory.availability-changed.v1: all
+  commerce.member.withdrawn.v1: all
+  commerce.order.confirmed.v1: all

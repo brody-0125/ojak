@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package commerce.stock.v1;
+
+service StockService {
+  rpc GetStock(GetStockRequest) returns (Stock);
+  rpc Reserve(ReserveRequest) returns (Stock);
+  rpc Watch(GetStockRequest) returns (stream Stock);
+}
+
+message GetStockRequest {
+  string sku = 1;
+  string warehouse = 2;
+}
+
+message ReserveRequest {
+  string sku_id = 1;
+  int32 quantity = 2;
+}
+
+message Stock {
+  string sku_id = 1;
+  int32 quantity = 2;
+  State state = 3;
+  repeated string tags = 4;
+
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    STATE_AVAILABLE = 1;
+    STATE_SOLD_OUT = 2;
+  }
+}

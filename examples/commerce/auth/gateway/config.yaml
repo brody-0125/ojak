@@ -1,0 +1,20 @@
+# 고객과 단말이 들어오는 입구. 여기에 없는 경로는 404로 답한다.
+listen: ":8000"
+issuer: http://localhost:8180/realms/commerce
+jwks: http://localhost:8180/realms/commerce/protocol/openid-connect/certs
+routes:
+  - path: /storefront/api/v1/            # 밖에서 부르는 경로
+    upstream: http://localhost:8080/api/v1/
+    # 이 aud가 있는 토큰만 받고, claim의 값을 header에 담아 서비스에 보낸다.
+    token: { audience: storefront, claim: member_id, header: X-Member-Id }
+    # 로그인하지 않고 부르는 API. 적지 않은 API는 모두 토큰이 있어야 한다.
+    public: [POST /members, GET /search, GET /suggestions, POST /quotes, GET /availability]
+  - path: /wms/api/v1/
+    upstream: http://localhost:8084/api/v1/
+    token: { audience: wms, claim: azp, header: X-Device-Id }
+    public: [POST /device-sessions]
+    # 이미 설치한 단말은 이 코드를 받으면 다시 로그인한다.
+    unauthenticated: SESSION_EXPIRED
+  - path: /display/graphql               # 등록된 화면 조회만 받는다. 게시처럼 권한이 필요한 쿼리는 display가 거절한다.
+    upstream: http://localhost:8081/graphql
+    public: [POST /]

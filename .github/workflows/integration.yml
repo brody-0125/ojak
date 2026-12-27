@@ -1,0 +1,33 @@
+name: Contract integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'platform/**'
+      - 'examples/commerce/**'
+      - 'tools/test-integration.sh'
+      - '.github/workflows/integration.yml'
+      - '.nvmrc'
+permissions:
+  contents: read
+concurrency:
+  group: contract-integration-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            platform/package-lock.json
+            platform/seopdari/package-lock.json
+      - name: Run CLI and MCP against a temporary local stack
+        run: bash tools/test-integration.sh

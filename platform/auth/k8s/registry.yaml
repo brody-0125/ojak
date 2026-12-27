@@ -1,0 +1,57 @@
+# Apicurio Registry and Kkachi, the authentication proxy
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: registry }
+spec:
+  selector: { matchLabels: { app: registry } }
+  template:
+    metadata: { labels: { app: registry } }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: registry
+          image: apicurio/apicurio-registry:3.4.1
+          securityContext: { runAsNonRoot: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] }, seccompProfile: { type: RuntimeDefault } }
+          env:
+            - { name: QUARKUS_HTTP_HOST, value: "127.0.0.1" }
+            - { name: QUARKUS_MANAGEMENT_HOST, value: "127.0.0.1" }
+            - { name: APICURIO_STORAGE_KIND, value: "sql" }
+            - { name: APICURIO_STORAGE_SQL_KIND, value: "postgresql" }
+            - { name: APICURIO_DATASOURCE_URL, value: "jdbc:postgresql://registry-db/app" }
+            - { name: APICURIO_DATASOURCE_USERNAME, valueFrom: { secretKeyRef: { name: registry-db, key: username } } }
+            - { name: APICURIO_DATASOURCE_PASSWORD, valueFrom: { secretKeyRef: { name: registry-db, key: password } } }
+            - { name: QUARKUS_DATASOURCE_POSTGRESQL_ACTIVE, value: "true" }
+            - { name: QUARKUS_DATASOURCE_H2_ACTIVE, value: "false" }
+            - { name: QUARKUS_OIDC_TENANT_ENABLED, value: "true" }
+            - { name: QUARKUS_OIDC_AUTH_SERVER_URL, value: "http://keycloak:8180/realms/platform" }
+            - { name: QUARKUS_OIDC_CLIENT_ID, value: "registry-api" }
+            - { name: APICURIO_AUTH_ROLE_BASED_AUTHORIZATION, value: "true" }
+          resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 1Gi } }
+        - name: kkachi
+          image: commerce/kkachi
+          ports: [{ name: http, containerPort: 9080 }]
+          # Requests are accepted only when the product is ready too. The product listens on 127.0.0.1, so the kubelet cannot check it directly.
+          readinessProbe: { httpGet: { path: /-/ready, port: http }, periodSeconds: 5, timeoutSeconds: 6 }
+          livenessProbe: { httpGet: { path: /-/live, port: http } }
+          securityContext: { runAsNonRoot: true, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] }, seccompProfile: { type: RuntimeDefault } }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }
+          volumeMounts:
+            - { name: config, mountPath: /etc/kkachi, readOnly: true }
+      volumes:
+        - { name: config, configMap: { name: registry-kkachi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: registry }
+spec:
+  selector: { app: registry }
+  ports: [{ name: http, port: 9080, targetPort: http }]
+---
+# Other ports that the product opens cannot be used either. It works only if the cluster supports NetworkPolicy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: registry }
+spec:
+  podSelector: { matchLabels: { app: registry } }
+  policyTypes: [Ingress]
+  ingress: [{ ports: [{ port: http }] }]

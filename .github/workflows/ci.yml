@@ -1,0 +1,89 @@
+# Tests that run without infrastructure. The other platform tests and the scenarios need examples/commerce/tools/run-local.sh (see CONTRIBUTING.md).
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  platform:
+    name: Platform and package integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            platform/package-lock.json
+            platform/seopdari/package-lock.json
+            platform/portal/package-lock.json
+      - run: bash tools/test-local.sh
+
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { dir: examples/commerce/frontend, run: npm run check && npm test }
+          - { dir: examples/commerce/services/display, run: npm run check && npm test }
+          - { dir: examples/commerce/services/storefront-bff, run: npm run check && npm test }
+    name: ${{ matrix.dir }}
+    defaults: { run: { working-directory: "${{ matrix.dir }}" } }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc }
+      - run: npm ci
+      - run: ${{ matrix.run }}
+
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [platform/runtime/go, platform/kkachi, examples/commerce/auth/gateway, examples/commerce/services/point, examples/commerce/services/promotion, examples/commerce/services/shipping]
+    name: ${{ matrix.dir }}
+    defaults: { run: { working-directory: "${{ matrix.dir }}" } }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@v7
+        with: { go-version-file: "${{ matrix.dir }}/go.mod", cache-dependency-path: "${{ matrix.dir }}/go.sum" }
+      - run: go vet ./... && go test ./...
+
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [examples/commerce/services/inventory, examples/commerce/terminal, platform/runtime/rust, platform/runtime/rust-http]
+    name: ${{ matrix.dir }}
+    defaults: { run: { working-directory: "${{ matrix.dir }}" } }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: cargo test --locked
+
+  spring:
+    name: examples/commerce/services/spring
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: examples/commerce/services/spring } }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: ./gradlew test
+      - name: Verify standalone runtime publication in the local Maven repository
+        run: ./gradlew -p ../../../../platform/runtime/java publishToMavenLocal

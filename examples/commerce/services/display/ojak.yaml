@@ -1,0 +1,25 @@
+service: display
+language: typescript
+output: src/infrastructure/client
+# Kept separate so that the api layer that receives events does not depend on infrastructure
+eventsOutput: src/events/generated
+uses:
+  catalog:
+    apis:
+      getProduct: [productId, name, description, imageUrl, "skus[].skuId", "skus[].price"]
+  search:
+    apis:
+      searchProducts: ["items[].productId"]
+  promotion:
+    apis:
+      quote: [discount]
+  review:
+    apis:
+      getProductReviews: [averageRating, reviewCount]
+  inventory:
+    apis:
+      getAvailability: ["items[].skuId", "items[].available"]
+# A file owned by this project that sets the addresses
+owned: src/infrastructure/adapter/clients.ts
+events:
+  commerce.catalog.product-changed.v1: [productId]

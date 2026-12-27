@@ -1,0 +1,33 @@
+diff --git a/specs/json-schema/claim.return-approved.v1.schema.json b/specs/json-schema/claim.return-approved.v1.schema.json
+index 2204af8..39fe421 100644
+--- a/specs/json-schema/claim.return-approved.v1.schema.json
++++ b/specs/json-schema/claim.return-approved.v1.schema.json
+@@ -19,6 +19,7 @@
+     "lines": {
+       "type": "array",
+       "items": {
++        "title": "OrderLine",
+         "type": "object",
+         "required": [
+           "skuId",
+@@ -26,7 +27,7 @@
+         ],
+         "properties": {
+           "skuId": {
+-            "type": "string"
++            "type": "integer"
+           },
+           "quantity": {
+             "type": "integer",
+diff --git a/specs/json-schema/order.confirmed.v1.schema.json b/specs/json-schema/order.confirmed.v1.schema.json
+index 8af493d..6eb68ab 100644
+--- a/specs/json-schema/order.confirmed.v1.schema.json
++++ b/specs/json-schema/order.confirmed.v1.schema.json
+@@ -26,6 +26,7 @@
+     "lines": {
+       "type": "array",
+       "items": {
++        "title": "OrderLine",
+         "type": "object",
+         "required": [
+           "orderLineId",

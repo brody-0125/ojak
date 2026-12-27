@@ -1,0 +1,69 @@
+asyncapi: 3.0.0
+info:
+  title: payment 이벤트
+  version: 1.0.0
+  contact:
+    name: 결제팀
+servers:
+  local:
+    host: localhost:9092
+    protocol: kafka
+channels:
+  orderCancelled:
+    address: commerce.order.cancelled.v2
+  paymentCaptured:
+    address: commerce.payment.captured.v1
+    description: 결제 승인을 알린다
+    messages:
+      PaymentCaptured:
+        $ref: '#/components/messages/PaymentCaptured'
+  paymentRefunded:
+    address: commerce.payment.refunded.v1
+    description: 환불 완료를 알린다
+    messages:
+      PaymentRefunded:
+        $ref: '#/components/messages/PaymentRefunded'
+  claimRefundRequested:
+    address: commerce.claim.refund-requested.v1
+operations:
+  onOrderCancelled:
+    action: receive
+    channel:
+      $ref: '#/channels/orderCancelled'
+    description: 결제 취소
+  publishPaymentCaptured:
+    action: send
+    channel:
+      $ref: '#/channels/paymentCaptured'
+  publishPaymentRefunded:
+    action: send
+    channel:
+      $ref: '#/channels/paymentRefunded'
+  onClaimRefundRequested:
+    action: receive
+    channel:
+      $ref: '#/channels/claimRefundRequested'
+components:
+  messages:
+    PaymentCaptured:
+      name: commerce.payment.captured.v1
+      contentType: application/json
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: orderId
+          bindingVersion: 0.5.0
+      payload:
+        $ref: ../json-schema/payment.captured.v1.schema.json
+    PaymentRefunded:
+      name: commerce.payment.refunded.v1
+      contentType: application/json
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: orderId
+          bindingVersion: 0.5.0
+      payload:
+        $ref: ../json-schema/payment.refunded.v1.schema.json

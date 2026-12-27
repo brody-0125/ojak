@@ -1,0 +1,18 @@
+service: claim
+language: kotlin
+output: infrastructure/src/main/kotlin
+package: commerce.claim.infrastructure.client
+eventsOutput: events/src/main
+uses:
+  order:
+    apis:
+      getOrder: [memberId, status, "lines[].orderLineId", "lines[].skuId", "lines[].quantity", "lines[].cancelledQuantity", "lines[].unitPrice", "lines[].discount", amounts.paid]
+      cancelOrder: [refunded.payment]
+      holdReturn: all
+      releaseReturn: all
+  wms:
+    apis:
+      cancelOutboundOrder: [status]
+events:
+  commerce.payment.refunded.v1: [claimId]
+  commerce.wms.return-inspected.v1: [claim_id, "lines[].sku_id", "lines[].quantity", "lines[].grade"]

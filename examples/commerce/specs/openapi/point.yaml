@@ -1,0 +1,255 @@
+openapi: 3.0.3
+info:
+  title: 적립금 API
+  version: 1.0.0
+  contact:
+    name: 마케팅팀
+servers:
+- url: http://localhost:8097/api/v1
+security:
+- serviceKey: []
+paths:
+  /points/balance:
+    get:
+      operationId: getPointBalance
+      summary: 적립금 잔액
+      tags:
+      - point
+      parameters:
+      - name: X-Member-Id
+        in: header
+        required: true
+        schema:
+          type: string
+        description: 호출 서비스가 인증을 마친 회원
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Balance'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /points/transactions:
+    get:
+      operationId: listPointTransactions
+      summary: 적립금 내역
+      tags:
+      - point
+      parameters:
+      - name: X-Member-Id
+        in: header
+        required: true
+        schema:
+          type: string
+        description: 호출 서비스가 인증을 마친 회원
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transactions'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /point-holds:
+    post:
+      operationId: holdPoints
+      summary: 적립금 예약
+      tags:
+      - point
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PointHoldRequest'
+      responses:
+        '201':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PointHold'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /point-holds/{holdId}:
+    delete:
+      operationId: releasePointHold
+      summary: 적립금 예약 취소
+      tags:
+      - point
+      parameters:
+      - name: holdId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: 성공
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    serviceKey:
+      type: apiKey
+      in: header
+      name: X-Service-Key
+      description: 서비스별 자격 증명
+  schemas:
+    Balance:
+      type: object
+      required:
+      - balance
+      properties:
+        balance:
+          type: integer
+          format: int64
+      example:
+        balance: 5000
+    Transaction:
+      type: object
+      required:
+      - amount
+      - reason
+      - createdAt
+      properties:
+        amount:
+          type: integer
+          format: int64
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      example:
+        amount: 28000
+        reason: text
+        createdAt: '2026-12-24T10:15:30Z'
+    Transactions:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+      example:
+        items:
+        - amount: 28000
+          reason: text
+          createdAt: '2026-12-24T10:15:30Z'
+    PointHoldRequest:
+      type: object
+      required:
+      - orderId
+      - memberId
+      - amount
+      properties:
+        orderId:
+          type: string
+        memberId:
+          type: string
+        amount:
+          type: integer
+          format: int64
+      example:
+        orderId: ord_01JFXQ8Z3N
+        memberId: mem_01JABC4T7K
+        amount: 28000
+    PointHold:
+      type: object
+      required:
+      - holdId
+      - expiresAt
+      properties:
+        holdId:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      example:
+        holdId: hld_1
+        expiresAt: '2026-12-24T10:15:30Z'
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+        code:
+          type: string
+        detail:
+          type: string
+      example:
+        type: about:blank
+        title: 무선 마우스
+        status: 409
+        code: OUT_OF_STOCK
+        detail: 재고가 부족합니다.

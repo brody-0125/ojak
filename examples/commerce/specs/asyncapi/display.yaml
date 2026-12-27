@@ -1,0 +1,18 @@
+asyncapi: 3.0.0
+info:
+  title: display 이벤트
+  version: 1.0.0
+  contact:
+    name: 전시팀
+servers:
+  local:
+    host: localhost:9092
+    protocol: kafka
+channels:
+  catalogProductChanged:
+    address: commerce.catalog.product-changed.v1
+operations:
+  onCatalogProductChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/catalogProductChanged'

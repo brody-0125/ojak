@@ -1,0 +1,68 @@
+{
+  "ojak": "1.0.0",
+  "delivery": {
+    "attempts": 5
+  },
+  "contracts": {
+    "commerce.claim.refund-requested.v1": {
+      "version": "1",
+      "sha256": "f047afc5bb878ab58967e523285149bfff4c345c22218ba28de9726c9ee10be3",
+      "fields": [
+        "orderId",
+        "refundAmount",
+        "pointRestoreAmount"
+      ]
+    },
+    "commerce.member.registered.v1": {
+      "version": "1",
+      "sha256": "63488a6d857ee3dca724edeef5c049f6892ceac2916b85bab21f38a23ab59b7f",
+      "fields": [
+        "memberId"
+      ]
+    },
+    "commerce.member.withdrawn.v1": {
+      "version": "1",
+      "sha256": "73ef7b53d33edb120c4284e17f4b1225425aa134b541411d54ff4cae675becb5",
+      "fields": [
+        "memberId"
+      ]
+    },
+    "commerce.order.cancelled.v2": {
+      "version": "1",
+      "sha256": "302fd4812717e3519f21ef1727a23497376dc3ab74a73fe8899569ace86af910",
+      "fields": [
+        "fullyCancelled",
+        "refund.point",
+        "holds.pointHoldId"
+      ]
+    },
+    "commerce.order.completed.v1": {
+      "version": "1",
+      "sha256": "d930086ebccc5534d57207ccf251ae8de8d036d366a49a908e8b52adb88f7b3b",
+      "fields": [
+        "orderId",
+        "memberId",
+        "paid"
+      ]
+    },
+    "commerce.order.confirmed.v1": {
+      "version": "1",
+      "sha256": "266b2d177d49549be3dcdb9cc79de87c7b664013adbe95b39286b2dd55bfc3d3",
+      "fields": [
+        "holds.pointHoldId"
+      ]
+    }
+  },
+  "files": {
+    "internal/generated/events/model_claim_refund_requested.go": "ca316cc3cc44e7e66d97e4f4dd36a77fc3062fa2f9120e5d2680157f1fc7c715",
+    "internal/generated/events/model_member_registered.go": "4f9bb2be21a6c021abb3180d0c02876ba3bece6a46c5de9d9c8aa90e4009a6dd",
+    "internal/generated/events/model_member_withdrawn.go": "9454bcd250f86b6ed42ebd756d773bc68e1b93f1443551bf672279735dccf8ee",
+    "internal/generated/events/model_order_cancelled_v2.go": "fddf83c4fc80c1aaf6acc41cca812f5df5af4c2c2020fd848526cafcd840ec73",
+    "internal/generated/events/model_order_cancelled_v2_holds.go": "7fd1775d6592bf661d2700d29db0cf08b56f0d87d2c8ce7e22055cfc25de8068",
+    "internal/generated/events/model_order_cancelled_v2_refund.go": "0429e133519e860c40ac136ca231a8a3d80bb144e2b5078f9f6be9cce3ffa45c",
+    "internal/generated/events/model_order_completed.go": "1b31ed4567f14e6c78359816216828259f92b4d59d432363121bcf1d540a655f",
+    "internal/generated/events/model_order_confirmed.go": "73bb27e024c36e53b46ba105bc0d76471f383c7bc85bd441a3d41366c33bf170",
+    "internal/generated/events/topics.go": "690ae99ee20c970dbe4b92df010e41c878a8c35df95dba3c4e5a73da7877570f",
+    "internal/generated/events/utils.go": "fb2e5fcb9825a42e4cb2d1f06bba284745a7e6798899d124997bcb661269e02b"
+  }
+}

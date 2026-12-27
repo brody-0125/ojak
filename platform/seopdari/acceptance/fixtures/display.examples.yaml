@@ -1,0 +1,54 @@
+apiVersion: seopdari/v1alpha1
+kind: APIExamples
+metadata:
+  name: Display GraphQL
+  version: '1.0'
+operations:
+  page:
+    home:
+      request:
+        parameters: {slug: home}
+        body: {query: 'query($slug: String!) { page(slug: $slug) { id } }', variables: {slug: home}}
+      response:
+        body:
+          data:
+            page:
+              id: p1
+              title: Home
+              sections:
+                - __typename: HeroBannerSection
+                  id: s1
+                  imageUrl: https://img.example/hero.png
+                  altText: Sale
+                  action: {__typename: NavigateAction, url: /sale}
+    event:
+      request:
+        parameters: {slug: event}
+        body: {query: 'query($slug: String!) { page(slug: $slug) { id } }', variables: {slug: event}}
+      response:
+        body: {data: {page: {id: p2, title: Event, sections: []}}}
+    broken:
+      request:
+        parameters: {slug: broken}
+        body: {query: 'query($slug: String!) { page(slug: $slug) { id } }', variables: {slug: broken}}
+      response:
+        body: {data: {page: null}, errors: [{message: page is broken, path: [page]}], extensions: {trace: t-1}}
+  publishPage:
+    home:
+      request:
+        parameters: {slug: home}
+        body: {query: 'mutation { publishPage(slug: "home") { slug } }'}
+      response:
+        body: {data: {publishPage: {slug: home, version: 3, status: PUBLISHED}}}
+
+  stock:
+    one:
+      request:
+        body: {query: 'query($sku: String!) { stock(sku: $sku) }', variables: {sku: A}}
+      response:
+        body: {data: {stock: 3}}
+    two:
+      request:
+        body: {query: 'query($sku: String!) { stock(sku: $sku) }', variables: {sku: B}}
+      response:
+        body: {data: {stock: 9}}

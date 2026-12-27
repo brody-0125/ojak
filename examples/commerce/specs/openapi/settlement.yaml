@@ -1,0 +1,517 @@
+openapi: 3.0.3
+info:
+  title: 정산 API
+  version: 1.0.0
+  contact:
+    name: 정산팀
+servers:
+- url: http://localhost:8100/api/v1
+security:
+- serviceKey: []
+paths:
+  /sellers/{sellerId}/terms/{effectiveFrom}:
+    put:
+      operationId: putSellerTerms
+      summary: 셀러의 판매 수수료율 등록
+      tags:
+      - settlement
+      parameters:
+      - name: sellerId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: effectiveFrom
+        in: path
+        required: true
+        schema:
+          type: string
+          format: date
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SellerTermsRequest'
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerTerms'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /settlement-runs:
+    post:
+      operationId: runSettlement
+      summary: 한 주의 정산서 만들기
+      tags:
+      - settlement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettlementRunRequest'
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettlementRun'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /statements:
+    get:
+      operationId: listStatements
+      summary: 정산서 목록
+      description: 최근 주부터 200개까지 돌려준다. 더 이전의 정산서는 셀러나 주를 정해 조회한다.
+      tags:
+      - settlement
+      parameters:
+      - name: sellerId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: periodStart
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatementList'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /statements/{statementId}:
+    get:
+      operationId: getStatement
+      summary: 정산서 상세
+      tags:
+      - settlement
+      parameters:
+      - name: statementId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Statement'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    serviceKey:
+      type: apiKey
+      in: header
+      name: X-Service-Key
+      description: 서비스별 자격 증명
+  schemas:
+    SellerTermsRequest:
+      type: object
+      required:
+      - commissionBasisPoints
+      properties:
+        commissionBasisPoints:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10000
+          description: 판매 수수료율. 1000이면 10%다.
+      example:
+        commissionBasisPoints: 1000
+    SellerTerms:
+      type: object
+      required:
+      - sellerId
+      - effectiveFrom
+      - commissionBasisPoints
+      properties:
+        sellerId:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        commissionBasisPoints:
+          type: integer
+          format: int32
+      example:
+        sellerId: SEL-100
+        effectiveFrom: '2026-12-01'
+        commissionBasisPoints: 1000
+    SettlementRunRequest:
+      type: object
+      required:
+      - periodStart
+      properties:
+        periodStart:
+          type: string
+          format: date
+          description: 정산할 주의 월요일. 끝난 주만 정산한다.
+      example:
+        periodStart: '2026-12-14'
+    SettlementRun:
+      type: object
+      description: 이미 정산서가 있는 셀러는 건너뛰므로 같은 주를 다시 실행해도 된다.
+      required:
+      - periodStart
+      - created
+      - waitingForTerms
+      - failed
+      properties:
+        periodStart:
+          type: string
+          format: date
+        created:
+          type: integer
+          format: int32
+          description: 이번에 만든 정산서의 수
+        waitingForTerms:
+          type: array
+          items:
+            type: string
+          description: 수수료율이 없어 정산하지 않은 판매가 있는 셀러
+        failed:
+          type: array
+          items:
+            type: string
+          description: 오류가 나서 다시 실행해야 하는 셀러
+      example:
+        periodStart: '2026-12-14'
+        created: 2
+        waitingForTerms: []
+        failed: []
+    StatementSummary:
+      type: object
+      required:
+      - statementId
+      - sellerId
+      - periodStart
+      - periodEnd
+      - payoutDate
+      - sales
+      - platformDiscount
+      - sellerDiscount
+      - commission
+      - payout
+      properties:
+        statementId:
+          type: string
+        sellerId:
+          type: string
+        periodStart:
+          type: string
+          format: date
+          description: 정산 주의 월요일
+        periodEnd:
+          type: string
+          format: date
+          description: 정산 주의 일요일
+        payoutDate:
+          type: string
+          format: date
+          description: 지급 예정일. 정산 주가 끝난 뒤의 금요일이다.
+        sales:
+          type: integer
+          format: int64
+          description: 판매 금액. 할인하기 전의 가격이고, 취소하거나 반품한 수량은 뺀다.
+        platformDiscount:
+          type: integer
+          format: int64
+          description: 플랫폼이 부담한 쿠폰 할인. 지급액에서 빼지 않는다.
+        sellerDiscount:
+          type: integer
+          format: int64
+          description: 셀러가 부담한 쿠폰 할인
+        commission:
+          type: integer
+          format: int64
+          description: 판매 수수료. 판매 금액에서 셀러 부담 할인을 뺀 금액에 수수료율을 곱하고 원 미만을 버린다.
+        payout:
+          type: integer
+          format: int64
+          description: 지급액. sales - sellerDiscount - commission
+      example:
+        statementId: stm_01
+        sellerId: SEL-100
+        periodStart: '2026-12-14'
+        periodEnd: '2026-12-20'
+        payoutDate: '2026-12-25'
+        sales: 39000
+        platformDiscount: 2340
+        sellerDiscount: 1560
+        commission: 3744
+        payout: 33696
+    StatementList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatementSummary'
+      example:
+        items:
+        - statementId: stm_01
+          sellerId: SEL-100
+          periodStart: '2026-12-14'
+          periodEnd: '2026-12-20'
+          payoutDate: '2026-12-25'
+          sales: 39000
+          platformDiscount: 2340
+          sellerDiscount: 1560
+          commission: 3744
+          payout: 33696
+    StatementLine:
+      type: object
+      required:
+      - orderId
+      - orderLineId
+      - skuId
+      - quantity
+      - sales
+      - platformDiscount
+      - sellerDiscount
+      - commission
+      - payout
+      - completedAt
+      - carriedOver
+      properties:
+        orderId:
+          type: string
+        orderLineId:
+          type: integer
+          format: int32
+        skuId:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+        sales:
+          type: integer
+          format: int64
+        platformDiscount:
+          type: integer
+          format: int64
+        sellerDiscount:
+          type: integer
+          format: int64
+        commission:
+          type: integer
+          format: int64
+        payout:
+          type: integer
+          format: int64
+        completedAt:
+          type: string
+          format: date-time
+        carriedOver:
+          type: boolean
+          description: 이전 주에 구매 확정했지만 그 주의 정산서에 넣지 못한 판매
+      example:
+        orderId: ord_01JFXQ8Z3N
+        orderLineId: 1
+        skuId: SKU-20001
+        quantity: 1
+        sales: 39000
+        platformDiscount: 2340
+        sellerDiscount: 1560
+        commission: 3744
+        payout: 33696
+        completedAt: '2026-12-16T10:15:30Z'
+        carriedOver: false
+    Statement:
+      type: object
+      required:
+      - statementId
+      - sellerId
+      - periodStart
+      - periodEnd
+      - payoutDate
+      - sales
+      - platformDiscount
+      - sellerDiscount
+      - commission
+      - payout
+      - lines
+      properties:
+        statementId:
+          type: string
+        sellerId:
+          type: string
+        periodStart:
+          type: string
+          format: date
+          description: 정산 주의 월요일
+        periodEnd:
+          type: string
+          format: date
+          description: 정산 주의 일요일
+        payoutDate:
+          type: string
+          format: date
+          description: 지급 예정일. 정산 주가 끝난 뒤의 금요일이다.
+        sales:
+          type: integer
+          format: int64
+          description: 판매 금액. 할인하기 전의 가격이고, 취소하거나 반품한 수량은 뺀다.
+        platformDiscount:
+          type: integer
+          format: int64
+          description: 플랫폼이 부담한 쿠폰 할인. 지급액에서 빼지 않는다.
+        sellerDiscount:
+          type: integer
+          format: int64
+          description: 셀러가 부담한 쿠폰 할인
+        commission:
+          type: integer
+          format: int64
+          description: 판매 수수료. 판매 금액에서 셀러 부담 할인을 뺀 금액에 수수료율을 곱하고 원 미만을 버린다.
+        payout:
+          type: integer
+          format: int64
+          description: 지급액. sales - sellerDiscount - commission
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatementLine'
+      example:
+        statementId: stm_01
+        sellerId: SEL-100
+        periodStart: '2026-12-14'
+        periodEnd: '2026-12-20'
+        payoutDate: '2026-12-25'
+        sales: 39000
+        platformDiscount: 2340
+        sellerDiscount: 1560
+        commission: 3744
+        payout: 33696
+        lines:
+        - orderId: ord_01JFXQ8Z3N
+          orderLineId: 1
+          skuId: SKU-20001
+          quantity: 1
+          sales: 39000
+          platformDiscount: 2340
+          sellerDiscount: 1560
+          commission: 3744
+          payout: 33696
+          completedAt: '2026-12-16T10:15:30Z'
+          carriedOver: false
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+        code:
+          type: string
+        detail:
+          type: string
+      example:
+        type: about:blank
+        title: 무선 마우스
+        status: 409
+        code: OUT_OF_STOCK
+        detail: 재고가 부족합니다.

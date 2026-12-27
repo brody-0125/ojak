@@ -1,0 +1,4 @@
+# 고객과 단말이 로그인하는 commerce realm을 플랫폼의 Keycloak에 추가한다. docker-compose.infra.yml이 platform/local/compose.yml과 함께 읽으므로 경로의 기준은 platform/local이다.
+services:
+  keycloak:
+    volumes: ["../../examples/commerce/auth/realm.json:/opt/keycloak/data/import/commerce.json:ro"]

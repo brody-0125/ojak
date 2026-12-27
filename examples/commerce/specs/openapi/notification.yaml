@@ -1,0 +1,126 @@
+openapi: 3.0.3
+info:
+  title: 알림 API
+  version: 1.0.0
+  contact:
+    name: 플랫폼팀
+servers:
+- url: http://localhost:8099/api/v1
+security:
+- serviceKey: []
+paths:
+  /preferences:
+    get:
+      operationId: getPreferences
+      summary: 수신 설정 조회
+      tags:
+      - notification
+      parameters:
+      - name: X-Member-Id
+        in: header
+        required: true
+        schema:
+          type: string
+        description: 호출 서비스가 인증을 마친 회원
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    put:
+      operationId: putPreferences
+      summary: 수신 설정 변경
+      tags:
+      - notification
+      parameters:
+      - name: X-Member-Id
+        in: header
+        required: true
+        schema:
+          type: string
+        description: 호출 서비스가 인증을 마친 회원
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Preferences'
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    serviceKey:
+      type: apiKey
+      in: header
+      name: X-Service-Key
+      description: 서비스별 자격 증명
+  schemas:
+    Preferences:
+      type: object
+      required:
+      - push
+      - sms
+      - email
+      properties:
+        push:
+          type: boolean
+        sms:
+          type: boolean
+        email:
+          type: boolean
+      example:
+        push: false
+        sms: false
+        email: false
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+        code:
+          type: string
+        detail:
+          type: string
+      example:
+        type: about:blank
+        title: 무선 마우스
+        status: 409
+        code: OUT_OF_STOCK
+        detail: 재고가 부족합니다.

@@ -1,0 +1,16 @@
+service: wms
+language: kotlin
+output: infrastructure/src/main/kotlin
+package: commerce.wms.infrastructure.client
+eventsOutput: events/src/main
+uses:
+  order:
+    apis:
+      getShippingAddress: [recipient, phone, postalCode, line1, line2]
+  shipping:
+    apis:
+      createShipment: [trackingNumber, labelZpl]
+events:
+  commerce.catalog.product-changed.v1: ["skus[].skuId", "skus[].barcode", "skus[].name"]
+  commerce.claim.return-approved.v1: [claimId, orderId, "lines[].skuId", "lines[].quantity"]
+  commerce.order.confirmed.v1: [orderId, "lines[].skuId", "lines[].quantity"]

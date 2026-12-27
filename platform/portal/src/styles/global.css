@@ -1,0 +1,6 @@
+/* 포털의 CSS는 이 파일 하나로 들어온다. 순서: 토큰, Tailwind, 기본 요소, 서비스 맵 */
+@import '@fontsource-variable/asta-sans';
+@import 'tailwindcss';
+@import './tokens.css';
+@import './base.css' layer(base);
+@import './map.css' layer(components);

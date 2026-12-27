@@ -1,0 +1,62 @@
+{
+  "ojak": "1.0.0",
+  "delivery": {
+    "attempts": 5
+  },
+  "contracts": {
+    "commerce.claim.return-approved.v1": {
+      "version": "1",
+      "sha256": "89e436c0411b38e04750d91c58e27c9994323bfb25be23eece6adc774799c126",
+      "fields": [
+        "claimId",
+        "orderId"
+      ]
+    },
+    "commerce.shipping.delivered.v1": {
+      "version": "1",
+      "sha256": "3f74e2ae3f7ad985fb70488f614a8745c6226c1cbce8ac825447447d56d1b494"
+    },
+    "commerce.shipping.status-changed.v1": {
+      "version": "1",
+      "sha256": "eab315c39ad688b4380b8aa0fd460ece9142816e08dab797d34fd14cefd08f5d"
+    },
+    "commerce.wms.outbound-shipped.v1": {
+      "version": "1",
+      "sha256": "43b5966f963b7e74957593fe6e5ff604dc1c620ff525523f6a4355775404247e",
+      "fields": [
+        "packages[].tracking_number"
+      ]
+    },
+    "order-openapi": {
+      "sha256": "475db6a67ea5b67bfcb422689a5ddbcb398a49af99c54ff28a192c3fb2cba919",
+      "operations": [
+        "getShippingAddress"
+      ],
+      "fields": {
+        "getShippingAddress": [
+          "recipient",
+          "phone",
+          "postalCode",
+          "line1",
+          "line2"
+        ]
+      }
+    }
+  },
+  "files": {
+    "internal/generated/events/model_claim_return_approved.go": "badbd688a1b1f23fef892baaa6710624cfe71b22468bd358c70cfa611eb9485b",
+    "internal/generated/events/model_shipping_delivered.go": "0847730aaf352f8990cc9d301bc5707bbce63e8fa16eca447abedaf8c39ab2b0",
+    "internal/generated/events/model_shipping_status_changed.go": "de4ab51d1ddadadd6972966de9f920a465baf6d6194d13df48428785048d4b09",
+    "internal/generated/events/topics.go": "fa9aead1b3d49b2ff09ff90fe3abf5cad581ca0a0b88bdbb3951b9d8ea959772",
+    "internal/generated/events/utils.go": "fb2e5fcb9825a42e4cb2d1f06bba284745a7e6798899d124997bcb661269e02b",
+    "internal/generated/events/wmsv1/outbound_shipped.pb.go": "cf672fc67fb0327a5d527c81f007c3dade2050b98e8e552168bdb1075d0966ca",
+    "internal/generated/order/api_order.go": "2b133d4b25427df11862e61de0e0fa9d6398aeebad28e19694bccbd6628f2bfe",
+    "internal/generated/order/call_policies.go": "27bb73ce0e6a46801df9ee0aed4121089b6e50bd7f8dc8d1f82027775861f2e2",
+    "internal/generated/order/client.go": "6d5f8d9a884b46096ba2ed52ca5e86d4b278c0c37e9514cb17c8c6791c2efa91",
+    "internal/generated/order/configuration.go": "c3ae80f92ec979fa212c78c1eb4a964046bc004e02af572332c71f47cbd816ff",
+    "internal/generated/order/model_get_shipping_address_result.go": "db63685ccfd3e386d75b2ecc07bc73834d6b1ced7d050bfbcdf40a72f7f5daad",
+    "internal/generated/order/model_problem.go": "8717ffc9f3d8c69f1fcecbd96909a1437c0ad771852bbb95364ea2ddea95f39c",
+    "internal/generated/order/response.go": "f5b52fc362a881bb5c8d46c23bfc7e09d671b124a3e67f9b4c748bc1d8d59b02",
+    "internal/generated/order/utils.go": "cdd3d8edbd01e0153c8f6ac756f5c508607dfeba267c98e42b73fe0ea921f00d"
+  }
+}

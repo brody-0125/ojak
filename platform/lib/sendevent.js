@@ -1,0 +1,67 @@
+// 구독하는 코드를 시험할 수 있게, 계약의 예시로 만든 이벤트 하나를 이 컴퓨터의 Kafka에 보낸다.
+import { randomUUID } from 'node:crypto';
+import protobuf from 'protobufjs';
+import { eventSchema, mainMessage } from './compatibility/compat.js';
+import { messageChecker } from './datacontracts.js';
+import { fail, unknownContract } from './fail.js';
+import { connect, kafkaConfig, withAdmin } from './kafka.js';
+import { exampleOf } from './mockexamples.js';
+import { isDeadLetter } from './names.js';
+
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+const TIMESTAMP = 'google.protobuf.Timestamp';
+
+/** 시각은 JSON에서 ISO 8601로 적으므로 Protobuf의 초와 나노초로 바꾼다. 값마다 형식이 맞는지도 확인한다. */
+function forProtobuf(type, value, at = '') {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) fail(`${at.slice(0, -1) || 'The event'} must be a JSON object`);
+  return Object.fromEntries(Object.entries(value).map(([name, v]) => {
+    const field = Object.hasOwn(type.fields, name) ? type.fields[name] : fail(`The event has no such field: ${at}${name}. Fields: ${Object.keys(type.fields).join(', ')}`);
+    const one = (x) => {
+      if (field.type === TIMESTAMP) { const ms = Date.parse(x); return Number.isNaN(ms) ? fail(`${at}${name} must be an ISO 8601 time: ${x}`) : { seconds: Math.floor(ms / 1000), nanos: (((ms % 1000) + 1000) % 1000) * 1e6 }; }
+      const inner = field.resolve().resolvedType;
+      return inner instanceof protobuf.Type ? forProtobuf(inner, x, `${at}${name}.`) : x;
+    };
+    if (field.repeated && !Array.isArray(v)) fail(`${at}${name} must be an array`);
+    if (field.map && (v === null || typeof v !== 'object' || Array.isArray(v))) fail(`${at}${name} must be a JSON object`);
+    return [name, field.map ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, one(x)])) : field.repeated ? v.map(one) : one(v)];
+  }));
+}
+
+/** 계약의 형식으로 만든 본문. 계약과 다른 값이면 알리고 멈춘다. */
+export function encode(contract, value) {
+  let body;
+  if (contract.type === 'PROTOBUF') {
+    const { root, package: name } = protobuf.parse(contract.content, { keepCase: true });
+    root.addJSON(protobuf.common.get('google/protobuf/timestamp.proto').nested);
+    const type = mainMessage(root, name), message = type.fromObject(forProtobuf(type, value)), wrong = type.verify(message);
+    if (wrong) fail(`The event differs from the contract: ${wrong}`);
+    body = Buffer.from(type.encode(message).finish());
+  } else body = Buffer.from(JSON.stringify(value));
+  const problems = messageChecker(contract)(body);
+  return problems.length ? fail(`The event ${problems.join('; ')}`) : body;
+}
+
+/** 순서를 정하는 필드의 값. 바인딩에는 orderId로 적고 Protobuf에는 order_id로 적은 필드도 찾는다. */
+export const keyOf = (value, field) => value[Object.keys(value).find((name) => name === field || protobuf.util.camelCase(name) === field)];
+
+/**
+ * 이벤트 하나를 보내고 보낸 내용을 돌려준다. given이 없으면 계약의 예시를 보낸다.
+ * 다른 서비스가 받는 Kafka에 거짓 이벤트를 보내지 않도록 이 컴퓨터의 Kafka에만 보낸다.
+ */
+export async function sendEvent(catalog, id, given) {
+  if (isDeadLetter(id)) fail(`${id} keeps events that a service could not handle, so it has no contract. Send an event the service subscribes to`);
+  const contract = catalog.byId.get(id) ?? unknownContract(id, [...catalog.topics.keys()]), topic = catalog.topics.get(id);
+  if (!topic || !['JSON', 'PROTOBUF'].includes(contract.type)) fail(`${id} is not an event. Give the name of an event, such as ${[...catalog.topics.keys()].find((t) => catalog.byId.has(t))}`);
+  const { brokers } = kafkaConfig(), far = brokers.filter((b) => !LOCAL.test(b.trim()));
+  if (far.length) fail(`ojak send-event sends only to Kafka on this computer, so that no other service receives a made-up event. KAFKA_BROKERS is ${brokers.join(',')}`);
+  const value = given ?? topic.message?.examples?.find((e) => e.payload !== undefined)?.payload ?? exampleOf(eventSchema(contract)), body = encode(contract, value);
+  await withAdmin(async (admin) => {
+    if (!(await admin.listTopics()).includes(id)) await admin.createTopics({ waitForLeaders: true, topics: [{ topic: id, numPartitions: topic.kafka.partitions, replicationFactor: 1 }] });
+  });
+  const event = { id: randomUUID(), key: String(keyOf(value, topic.key) ?? id), value }, producer = connect().producer({ allowAutoTopicCreation: false });
+  await producer.connect();
+  try {
+    await producer.send({ topic: id, messages: [{ key: event.key, value: body, headers: { ce_id: event.id, ce_type: id, ce_source: contract.owner ?? topic.owner, ce_time: new Date().toISOString() } }] });
+  } finally { await producer.disconnect(); }
+  return { ...event, brokers };
+}

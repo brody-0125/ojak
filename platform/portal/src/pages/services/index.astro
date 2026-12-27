@@ -1,0 +1,61 @@
+---
+import ListFilter from '@/components/filter/ListFilter.astro';
+import Drawer from '@/components/site/Drawer.astro';
+import ItemName from '@/components/ui/ItemName.astro';
+import Table from '@/components/ui/Table.astro';
+import Page from '@/layouts/Page.astro';
+import { link } from '@/lib/catalog/links';
+import { catalog } from '@/lib/catalog/store';
+import { filterFields, filterItem } from '@/lib/views/filters';
+import { serviceGroups } from '@/lib/views/services';
+import { itemLink, number, wideOnly } from '@/styles/classes';
+const { t } = Astro.locals;
+// 좁은 표에서는 드로어나 페이지에도 있는 열을 숨긴다.
+const head = [
+  { name: t('common.service') },
+  { name: t('common.team'), width: 'w-28' },
+  { name: t('services.language'), width: `w-28 ${wideOnly}` },
+  { name: t('nav.apis'), width: 'w-16', number: true },
+  { name: t('services.calls'), width: `w-20 ${wideOnly}`, number: true },
+  { name: t('services.publishes'), width: `w-20 ${wideOnly}`, number: true },
+  { name: t('services.subscribes'), width: `w-20 ${wideOnly}`, number: true },
+];
+---
+
+<Page title={t('nav.services')} count={catalog.services.length} wide>
+  <ListFilter label={t('list.services')} fields={filterFields(t, ['team', 'domain'])} />
+  <Table label={t('nav.services')} head={head} grouped>
+    {serviceGroups(t).map(({ title, description, rows }) => (
+      <tbody data-list-group>
+        {title && (
+          <tr>
+            <th class="bg-sunken! py-2" scope="rowgroup" colspan={head.length}>
+              <span class="mr-2 font-medium">{title}</span>
+              <span class="text-small text-muted">{description}</span>
+            </th>
+          </tr>
+        )}
+        {rows.map(({ service: s, apis, published, subscribed }) => (
+          <tr data-item={filterItem('Service', s.id)}>
+            <ItemName href={link.service(s.id)} summary={link.summary(link.service(s.id))} name={s.id}>
+              {s.description ?? s.title}
+            </ItemName>
+            <td class="py-2.5">
+              {s.team && (
+                <a class={itemLink} href={link.team(s.team)}>
+                  {s.team}
+                </a>
+              )}
+            </td>
+            <td class:list={['py-2.5', wideOnly]}>{s.language}</td>
+            <td class:list={['py-2.5', number]}>{apis}</td>
+            <td class:list={['py-2.5', number, wideOnly]}>{s.recorded ? s.calls.length : t('services.unknown')}</td>
+            <td class:list={['py-2.5', number, wideOnly]}>{published}</td>
+            <td class:list={['py-2.5', number, wideOnly]}>{subscribed}</td>
+          </tr>
+        ))}
+      </tbody>
+    ))}
+  </Table>
+  <Drawer slot="side" />
+</Page>

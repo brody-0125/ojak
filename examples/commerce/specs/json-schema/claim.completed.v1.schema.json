@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:commerce:claim.completed:v1",
+  "title": "ClaimCompleted",
+  "type": "object",
+  "required": [
+    "claimId",
+    "orderId",
+    "allLinesReturned",
+    "lines",
+    "completedAt"
+  ],
+  "properties": {
+    "claimId": {
+      "type": "string"
+    },
+    "orderId": {
+      "type": "string"
+    },
+    "allLinesReturned": {
+      "type": "boolean"
+    },
+    "lines": {
+      "type": "array",
+      "description": "검수에서 인정해 환불한 상품과 수량",
+      "items": {
+        "type": "object",
+        "required": [
+          "orderLineId",
+          "skuId",
+          "quantity"
+        ],
+        "properties": {
+          "orderLineId": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "skuId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "completedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

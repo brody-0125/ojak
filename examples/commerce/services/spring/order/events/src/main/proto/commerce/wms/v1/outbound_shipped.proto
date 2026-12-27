@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package commerce.wms.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "commerce/shipping/internal/api/adapter/generated/wmsv1;wmsv1";
+option java_multiple_files = true;
+option java_package = "commerce.wms.v1";
+
+// commerce.wms.outbound-shipped.v1 · 상차 완료
+message OutboundShipped {
+  string order_id = 2;
+  repeated Package packages = 4;
+
+  message Package {
+    string tracking_number = 2;
+  }
+
+  message Line {
+  }
+}

@@ -1,0 +1,28 @@
+---
+import Legend from './Legend.astro';
+import Stage from './Stage.astro';
+import Toolbar from './Toolbar.astro';
+const { t } = Astro.locals;
+---
+
+<div
+  class="bg-card fullscreen:flex fullscreen:flex-col fullscreen:overflow-auto fullscreen:px-4 fullscreen:pt-2 fullscreen:pb-4"
+  data-map-frame
+>
+  <Toolbar />
+  <div class="flex flex-wrap gap-4 in-fullscreen:min-h-0 in-fullscreen:flex-1">
+    <div class="min-w-0 flex-[1_1_30rem] in-fullscreen:flex in-fullscreen:flex-col">
+      <Stage />
+      <Legend />
+    </div>
+    <aside
+      class="max-h-[calc(100vh-6rem)] flex-[0_1_19rem] overflow-auto max-sm:max-h-none max-sm:basis-full"
+      aria-label={t('map.details')}
+      hidden
+      data-panel
+    ></aside>
+  </div>
+</div>
+<script>
+  import '@/client/map/main';
+</script>

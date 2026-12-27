@@ -1,0 +1,28 @@
+name: Bug report
+description: Report unexpected behavior with a reproducible example.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Remove credentials and private contracts. Follow SECURITY.md for confidential reports.
+  - type: input
+    id: environment
+    attributes:
+      label: Component, version or commit, and environment
+      placeholder: CLI, commit SHA, Node.js version, operating system
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the smallest command, contract or configuration that reproduces the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results
+      description: Include the exit code and relevant output when available.
+    validations:
+      required: true

@@ -1,0 +1,28 @@
+overlay: 1.0.0
+info: { title: member 확장 필드, version: 1.0.0 }
+extends: ./member.yaml
+actions:
+  - target: $.paths['/members/{memberId}/addresses/{addressId}'].get
+    update: {x-allowed-callers: [order]}
+  - target: $.components.schemas.RegisterRequest.properties.email
+    update: {x-privacy: direct}
+  - target: $.components.schemas.RegisterRequest.properties.password
+    update: {x-privacy: direct}
+  - target: $.components.schemas.RegisterRequest.properties.name
+    update: {x-privacy: direct}
+  - target: $.components.schemas.Member.properties.memberId
+    update: {x-privacy: indirect}
+  - target: $.components.schemas.Member.properties.email
+    update: {x-privacy: direct}
+  - target: $.components.schemas.Member.properties.name
+    update: {x-privacy: direct}
+  - target: $.components.schemas.Address.properties.recipient
+    update: {x-privacy: direct}
+  - target: $.components.schemas.Address.properties.phone
+    update: {x-privacy: direct}
+  - target: $.components.schemas.Address.properties.postalCode
+    update: {x-privacy: direct}
+  - target: $.components.schemas.Address.properties.line1
+    update: {x-privacy: direct}
+  - target: $.components.schemas.Address.properties.line2
+    update: {x-privacy: direct}

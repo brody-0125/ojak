@@ -1,0 +1,56 @@
+---
+// 맵 위의 도구 모음. 모든 조건이 폼 하나에 들어 있어 주소의 ? 뒤와 그대로 맞는다. 동작은 client/map/에 있다.
+import Applied from '@/components/filter/Applied.astro';
+import FilterMenu from '@/components/filter/FilterMenu.astro';
+import { filterFields } from '@/lib/views/filters';
+import { button, codeInput, select } from '@/styles/classes';
+import DisplayMenu from './DisplayMenu.astro';
+import SearchField from './SearchField.astro';
+import ShareMenu from './ShareMenu.astro';
+import ViewSelect from './ViewSelect.astro';
+const { t } = Astro.locals;
+/** 좁은 화면에서는 이름표를 눈에만 보이지 않게 한다. */
+const WORD = 'max-sm:sr-only';
+---
+
+<form
+  class="relative my-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-2 text-control"
+  data-map-tools
+  autocomplete="off"
+>
+  <SearchField />
+  <ViewSelect word={WORD} />
+  <FilterMenu fields={filterFields(t, ['relation', 'team', 'domain', 'personal'])} name="map-menu">
+    <p class="m-0 text-small text-muted" data-one hidden>
+      {t('map.filterBlocked')}
+    </p>
+  </FilterMenu>
+  <DisplayMenu />
+  <ShareMenu />
+  <div class="flex min-h-control flex-[1_0_100%] flex-wrap items-center gap-x-2.5 gap-y-1 pointer-coarse:min-h-touch">
+    <Applied reset={false} />
+    <label class="flex items-center gap-1.5" data-near hidden>
+      <span class={WORD}>{t('map.distance')}</span>
+      <select class={select} name="depth">
+        <option value="1">{t('map.depth1')}</option>
+        <option value="2">{t('map.depth2')}</option>
+        <option value="3">{t('map.depth3')}</option>
+      </select>
+    </label>
+    <button class:list={[button, 'sm:hidden']} type="button" data-do="details" hidden>
+      {t('map.details')}
+    </button>
+    <button class={button} type="button" data-do="tidy" hidden>
+      {t('map.undoMoves')}
+    </button>
+    <button class={button} type="button" data-do="reset" hidden>
+      {t('map.resetAll')}
+    </button>
+    <output class="text-muted" data-note></output>
+    <span class="text-muted" data-said role="status"></span>
+  </div>
+  <input type="hidden" name="focus" />
+  <input type="hidden" name="at" />
+  <input type="hidden" name="way" />
+</form>
+<textarea class={codeInput} data-copied readonly hidden rows="6" aria-label={t('map.textToCopy')}></textarea>

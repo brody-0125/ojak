@@ -1,0 +1,10 @@
+{
+  "name": "commerce-mocks",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": { "start": "node --import tsx server.js" },
+  "dependencies": {
+    "@commerce/gateway": "file:../platform/runtime/node",
+    "tsx": "^4.20.0", "openapi-backend": "^5.11.0", "yaml": "^2.8.0" }
+}

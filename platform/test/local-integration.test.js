@@ -1,0 +1,140 @@
+// Exercise the public commands over real HTTP and MCP stdio, without shared state or Docker.
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+
+const cli = process.env.OJAK_TEST_CLI ?? fileURLToPath(new URL('../ojak.js', import.meta.url));
+const commerce = fileURLToPath(new URL('../../examples/commerce/', import.meta.url));
+
+async function fixture(t) {
+  const home = mkdtempSync(join(tmpdir(), 'ojak-local-'));
+  const calls = [];
+  const state = { result: { items: [] }, artifacts: { count: 0, artifacts: [] } };
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    const json = (body, code = 200) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+    calls.push([req.method, url.pathname]);
+    if (url.pathname === '/api/v1/availability') return json(state.result);
+    if (url.pathname.endsWith('/.well-known/openid-configuration')) return json({});
+    if (url.pathname.endsWith('/protocol/openid-connect/token')) return json({ access_token: 'local-fixture', expires_in: 300 });
+    if (state.unavailable) return res.writeHead(500, { 'content-type': 'text/html' }).end('<html>io.apicurio.registry.SecretStackTrace</html>');
+    if (url.pathname.endsWith('/search/versions')) return json({ versions: [], count: 0 });
+    if (url.pathname.endsWith('/search/artifacts')) {
+      return json(url.searchParams.has('labels') ? state.artifacts : { artifacts: [], count: 0 });
+    }
+    return json({ error: 'unexpected request' }, 400);
+  });
+  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+  t.after(() => { server.close(); server.closeAllConnections(); rmSync(home, { recursive: true, force: true }); });
+  const address = 'http://127.0.0.1:' + server.address().port;
+  const env = {
+    PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: home, XDG_CACHE_HOME: home,
+    REGISTRY_URL: address, KEYCLOAK_REALM_URL: address + '/realms/test',
+    OJAK_CLIENT_ID: 'fixture', OJAK_CLIENT_SECRET: 'temp-fixture', REGISTRY_GROUP: 'local-tests',
+  };
+  const run = (cwd, ...args) => new Promise((resolve, reject) => {
+    execFile(process.execPath, [cli, ...args], { cwd, env, timeout: 20000 }, (err, out, stderr) => {
+      if (err && !Number.isInteger(err.code)) return reject(err);
+      resolve({ code: err?.code ?? 0, out, stderr });
+    });
+  });
+  return { run, home, env, calls, state, address };
+}
+
+test('contract-test --local checks the actual inventory response and rejects invalid JSON shapes', async (t) => {
+  const { run, address, state, calls } = await fixture(t);
+  const check = (op) => run(commerce, 'contract-test', 'inventory', '--local', '--endpoint', address + '/api/v1', '--operations', op);
+  const good = await check('getAvailability');
+  assert.equal(good.code, 0, good.stderr);
+  assert.match(good.out, /PASSED getAvailability/);
+  state.result = { items: 'not an array' };
+  const bad = await check('getAvailability');
+  assert.equal(bad.code, 1, bad.out + bad.stderr);
+  assert.match(bad.out + bad.stderr, /items/);
+  const typo = await check('getAvailabilityTypo');
+  assert.equal(typo.code, 2);
+  assert.match(typo.stderr, /getAvailabilityTypo/);
+  assert.deepEqual(calls, [['GET', '/api/v1/availability'], ['GET', '/api/v1/availability']]);
+});
+
+test('CLI and MCP agree on empty deployment coverage and fail on invalid registry pages', async (t) => {
+  const { run, home, env, calls, state } = await fixture(t);
+  mkdirSync(join(home, 'specs'));
+  mkdirSync(join(home, 'platform'));
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: wishlist\nlanguage: typescript\noutput: src\n');
+  const check = () => run(home, 'can-i-deploy', 'wishlist', '--env', 'prod', '--json');
+  const client = new Client({ name: 'local-integration', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], env, cwd: home }));
+  t.after(() => client.close());
+  const request = () => client.callTool({ name: 'can_i_deploy', arguments: { service: 'wishlist', env: 'prod' } });
+  const empty = await check();
+  assert.equal(empty.code, 0, empty.stderr);
+  const report = JSON.parse(empty.out);
+  assert.equal(report.verdict, 'NO_COMPARISONS');
+  assert.equal(report.checked, 0);
+  assert.equal(report.allowed, true);
+  const mcp = await request();
+  assert.deepEqual(mcp.structuredContent, report, JSON.stringify(mcp.content));
+  assert.ok(calls.some(([, path]) => path.endsWith('/search/artifacts')));
+  for (const invalid of [{}, { artifacts: [], count: 1 }, { artifacts: [{ artifactId: 'dev.wishlist' }], count: 1 }]) {
+    state.artifacts = invalid;
+    const failed = await check();
+    assert.equal(failed.code, 2, JSON.stringify(failed));
+    assert.equal(failed.out, '');
+    assert.doesNotMatch(failed.stderr, /TypeError|\n +at /);
+    const error = await request();
+    assert.equal(error.isError, true);
+    assert.equal(error._meta['ojak/code'], 'UPSTREAM_ERROR');
+  }
+  state.artifacts = { artifacts: [], count: 0 };
+  assert.deepEqual((await request()).structuredContent, report);
+});
+
+test('missing provider records block production but remain report-only in staging', async (t) => {
+  const { run } = await fixture(t);
+  for (const [env, code] of [['prod', 1], ['staging', 0]]) {
+    const r = await run(commerce, 'can-i-deploy', 'inventory', '--env', env, '--json');
+    assert.equal(r.code, code, r.out + r.stderr);
+    const report = JSON.parse(r.out);
+    assert.equal(report.verdict, 'UNKNOWN');
+    assert.equal(report.safe, false);
+    assert.equal(report.allowed, code === 0);
+    assert.ok(report.contracts.length > 0);
+  }
+});
+
+test('check and update explain missing configuration locally and allow empty CI projects', async (t) => {
+  const { run, home, env } = await fixture(t);
+  mkdirSync(join(home, '.git'));
+  for (const command of ['check', 'update']) {
+    env.CI = '';
+    const local = await run(home, command);
+    assert.equal(local.code, 2, local.stderr);
+    assert.match(local.stderr, /ojak init/);
+    env.CI = 'true';
+    const ci = await run(home, command);
+    assert.equal(ci.code, 0, ci.stderr);
+  }
+});
+
+test('registry failures only include the upstream HTML body in debug mode', async (t) => {
+  const { run, home, env, state } = await fixture(t);
+  mkdirSync(join(home, '.git'));
+  state.unavailable = true;
+  const result = await run(home, 'search', 'x');
+  assert.equal(result.code, 2, result.stderr);
+  assert.match(result.stderr, /500.*registry could not process the request/);
+  assert.doesNotMatch(result.out + result.stderr, /apicurio|SecretStackTrace/);
+  env.OJAK_DEBUG = '1';
+  const debug = await run(home, 'search', 'x');
+  assert.equal(debug.code, 2);
+  assert.match(debug.out + debug.stderr, /SecretStackTrace/);
+});

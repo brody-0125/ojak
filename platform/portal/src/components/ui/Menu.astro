@@ -1,0 +1,37 @@
+---
+// 누르면 아래로 펼쳐지는 메뉴. name이 같은 메뉴는 하나만 열린다. 좁은 화면에서는 stretch인 메뉴가 도구 모음의 너비를 모두 쓴다.
+// 밖을 누르거나 Esc를 누르면 닫는 동작은 client/menus.ts에 있다.
+import { button, quietButton } from '@/styles/classes';
+import Icon from './Icon.astro';
+interface Props {
+  label?: string;
+  name?: string;
+  stretch?: boolean;
+  /** 위쪽 막대처럼 버튼이 눈에 띄지 않아도 되는 곳에 둔다. */
+  quiet?: boolean;
+  hidden?: boolean;
+  class?: string;
+}
+const { label, name, stretch, quiet, hidden, class: panel } = Astro.props;
+---
+
+<details class:list={['group relative border-0 p-0', stretch && 'max-sm:static']} name={name} hidden={hidden} data-menu>
+  <summary
+    class:list={[quiet ? quietButton : button, 'group-open:bg-text/10 list-none [&::-webkit-details-marker]:hidden']}
+  >
+    <slot name="label">{label}</slot>
+    <Icon name="down" class="-mr-1 group-open:rotate-180" />
+  </summary>
+  <div
+    class:list={[
+      'absolute z-3 mt-1 grid min-w-48 rounded-panel border border-border bg-card shadow-float',
+      stretch && 'max-sm:inset-x-0',
+      panel ?? 'p-1',
+    ]}
+  >
+    <slot />
+  </div>
+</details>
+<script>
+  import '@/client/menus';
+</script>

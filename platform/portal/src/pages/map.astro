@@ -1,0 +1,19 @@
+---
+import ServiceMap from '@/components/map/ServiceMap.astro';
+import Page from '@/layouts/Page.astro';
+const { t } = Astro.locals;
+---
+
+<Page title={t('map.title')} wide>
+  <p class="m-0">
+    <span class="pointer-coarse:hidden">{t('map.hintMouse')}</span>
+    <span class="hidden pointer-coarse:inline">{t('map.hintTouch')}</span>
+  </p>
+  <details class="border-0 py-1 text-small pointer-coarse:hidden">
+    <summary>{t('map.keysTitle')}</summary>
+    <p class="my-1 text-muted" id="map-keys">
+      {t('map.keys')}
+    </p>
+  </details>
+  <ServiceMap />
+</Page>

@@ -1,0 +1,67 @@
+# Kkamagwi, the portal server, and Kkachi, the authentication proxy in front of it. ci/portal.yml builds the image of the server. To build both by hand:
+#   docker build -t commerce/kkachi:dev platform/kkachi
+#   docker build -t commerce/kkamagwi:dev -f platform/portal/Dockerfile platform
+# Sessions are kept in encrypted cookies and each server keeps its own copy of the registry, so replicas need only the same secrets.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: kkamagwi }
+spec:
+  # 배포와 노드 점검 중에도 한 대가 요청을 받게 둘로 둔다. 사본은 대마다 따로 읽으므로 잠깐 서로 다를 수 있다. 한 대로 줄여도 된다.
+  replicas: 2
+  selector: { matchLabels: { app: kkamagwi } }
+  template:
+    metadata: { labels: { app: kkamagwi } }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: kkamagwi
+          image: commerce/kkamagwi
+          # Service의 대상에서 빠지는 동안에도 들어오는 요청에 답한다. 까치보다 늦게 끝나야 까치가 넘긴 요청이 실패하지 않는다.
+          lifecycle: { preStop: { sleep: { seconds: 8 } } }
+          args: [/app/platform/ojak.js, portal]
+          env:
+            - { name: OJAK_CLIENT_ID, value: "kkamagwi" }
+            - { name: OJAK_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: kkamagwi, key: registry-secret } } }
+            # The server calls these two addresses.
+            - { name: REGISTRY_URL, value: "http://registry:9080" }
+            - { name: KEYCLOAK_REALM_URL, value: "http://keycloak:8180/realms/platform" }
+            # The browser opens these two addresses.
+            - { name: PORTAL_REALM_URL, value: "http://localhost:8180/realms/platform" }
+            - { name: PORTAL_MOCK_URL, value: "http://localhost:8586" }
+            - { name: XDG_CACHE_HOME, value: "/cache" }
+          securityContext: { runAsNonRoot: true, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] }, seccompProfile: { type: RuntimeDefault } }
+          # Laying out the service map uses one CPU for a few seconds after the registry changes.
+          resources: { requests: { cpu: 100m, memory: 384Mi }, limits: { memory: 768Mi } }
+          volumeMounts:
+            - { name: cache, mountPath: /cache }
+        - name: kkachi
+          image: commerce/kkachi
+          ports: [{ name: http, containerPort: 9080 }]
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
+          env:
+            - { name: LOGIN_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: kkamagwi, key: client-secret } } }
+            - { name: SESSION_KEY, valueFrom: { secretKeyRef: { name: kkamagwi, key: session-key } } }
+          # Ready after the server has read the registry once.
+          readinessProbe: { httpGet: { path: /-/ready, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /-/live, port: http } }
+          securityContext: { runAsNonRoot: true, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] }, seccompProfile: { type: RuntimeDefault } }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }
+          volumeMounts:
+            - { name: config, mountPath: /etc/kkachi, readOnly: true }
+      volumes:
+        - { name: config, configMap: { name: kkamagwi-kkachi } }
+        - { name: cache, emptyDir: { sizeLimit: 128Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: kkamagwi }
+spec:
+  selector: { app: kkamagwi }
+  ports: [{ name: http, port: 9080, targetPort: http }]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: kkamagwi }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: kkamagwi } }

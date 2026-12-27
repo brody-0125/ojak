@@ -1,0 +1,22 @@
+diff --git a/specs/openapi/wms.yaml b/specs/openapi/wms.yaml
+index 9dffbf9..7463b9d 100644
+--- a/specs/openapi/wms.yaml
++++ b/specs/openapi/wms.yaml
+@@ -1080,14 +1080,14 @@ components:
+     ScanResult:
+       type: object
+       required:
+-      - remainingQuantity
++      - remaining
+       properties:
+-        remainingQuantity:
++        remaining:
+           type: integer
+           format: int32
+           minimum: 0
+       example:
+-        remainingQuantity: 1
++        remaining: 1
+     BatchScan:
+       type: object
+       required:

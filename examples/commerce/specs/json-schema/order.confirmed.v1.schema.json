@@ -1,0 +1,107 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:commerce:order.confirmed:v1",
+  "title": "OrderConfirmed",
+  "type": "object",
+  "required": [
+    "orderId",
+    "memberId",
+    "confirmedAt",
+    "lines",
+    "amounts",
+    "holds"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string"
+    },
+    "memberId": {
+      "type": "string",
+      "x-privacy": "indirect"
+    },
+    "confirmedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "orderLineId",
+          "skuId",
+          "quantity",
+          "unitPrice"
+        ],
+        "properties": {
+          "orderLineId": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "skuId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "unitPrice": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      }
+    },
+    "amounts": {
+      "type": "object",
+      "required": [
+        "items",
+        "discount",
+        "pointUsed",
+        "shippingFee",
+        "paid"
+      ],
+      "properties": {
+        "items": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "discount": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "pointUsed": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "shippingFee": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "paid": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
+    },
+    "holds": {
+      "type": "object",
+      "required": [
+        "reservationId"
+      ],
+      "properties": {
+        "reservationId": {
+          "type": "string"
+        },
+        "couponHoldId": {
+          "type": "string"
+        },
+        "pointHoldId": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+overlay: 1.0.0
+info: { title: order 확장 필드, version: 1.0.0 }
+extends: ./order.yaml
+actions:
+  - target: $.paths['/orders'].post
+    update: {x-client-policy: {attemptMs: 4000, timeoutMs: 8000}}
+  - target: $.paths['/orders/{orderId}/cancel'].post
+    update: {x-allowed-callers: [claim]}
+  - target: $.paths['/orders/{orderId}/return-holds/{claimId}'].put
+    update: {x-allowed-callers: [claim]}
+  - target: $.paths['/orders/{orderId}/return-holds/{claimId}'].delete
+    update: {x-allowed-callers: [claim]}
+  - target: $.paths['/orders/{orderId}/shipping-address'].get
+    update: {x-allowed-callers: [wms, shipping]}
+  - target: $.components.schemas.Order.properties.memberId
+    update: {x-privacy: indirect}
+  - target: $.components.schemas.ShippingAddress.properties.recipient
+    update: {x-privacy: direct}
+  - target: $.components.schemas.ShippingAddress.properties.phone
+    update: {x-privacy: direct}
+  - target: $.components.schemas.ShippingAddress.properties.postalCode
+    update: {x-privacy: direct}
+  - target: $.components.schemas.ShippingAddress.properties.line1
+    update: {x-privacy: direct}
+  - target: $.components.schemas.ShippingAddress.properties.line2
+    update: {x-privacy: direct}

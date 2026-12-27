@@ -1,0 +1,43 @@
+{
+  "ojak": "1.0.0",
+  "delivery": {
+    "attempts": 5
+  },
+  "contracts": {
+    "commerce.claim.refund-requested.v1": {
+      "version": "1",
+      "sha256": "f047afc5bb878ab58967e523285149bfff4c345c22218ba28de9726c9ee10be3",
+      "fields": [
+        "orderId",
+        "claimId",
+        "refundAmount"
+      ]
+    },
+    "commerce.order.cancelled.v2": {
+      "version": "1",
+      "sha256": "302fd4812717e3519f21ef1727a23497376dc3ab74a73fe8899569ace86af910",
+      "fields": [
+        "orderId",
+        "fullyCancelled",
+        "refund.payment"
+      ]
+    },
+    "commerce.payment.captured.v1": {
+      "version": "1",
+      "sha256": "e4302bca4feecd36ce58123b2a470803ddf5e0d39c2e4c842374054260e2f1cd"
+    },
+    "commerce.payment.refunded.v1": {
+      "version": "1",
+      "sha256": "3d4ab8b59815a1d95a4be0a1927f7b14d5fe0e88e6cc3b1065eebe1ec6c99e50"
+    }
+  },
+  "files": {
+    "events/src/main/kotlin/commerce/payment/events/generated/ClaimRefundRequested.kt": "8098820d006cccd4a471942d31f3119ac45c7c266afcb7b3a7c33c5b78a29f87",
+    "events/src/main/kotlin/commerce/payment/events/generated/OrderCancelledV2.kt": "db6ae332fd1a47eff4f770b3e00ff96f3f48ddf00f3137dfa81e0c45d7e5c813",
+    "events/src/main/kotlin/commerce/payment/events/generated/OrderCancelledV2Refund.kt": "dbafbee4e7d2b4fb0fcd91194d06c3b69a7fbc4ac88749bc6349de27bdcc1c3c",
+    "events/src/main/kotlin/commerce/payment/events/generated/PaymentCaptured.kt": "88aa0cc1f7e59b14717a728aa07674c21a8ee1249b51ed21fc1e821ce60ad791",
+    "events/src/main/kotlin/commerce/payment/events/generated/PaymentRefunded.kt": "7c323ab84a971f09be948053f2ef1acda6b54d608e320439a37da545a4ad65dd",
+    "events/src/main/kotlin/commerce/payment/events/generated/Topics.kt": "d717e9d674728af2a41846b4f0388c87c45401b30f4cdc8e92b7dc77266a31b8",
+    "events/src/main/resources/ojak-events.properties": "52d02698cd4f08a737b57b0cfb3d89ca1f4c51b077865862438481ae8a5ca095"
+  }
+}

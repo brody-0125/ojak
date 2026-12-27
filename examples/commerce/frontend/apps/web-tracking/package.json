@@ -1,0 +1,1 @@
+{ "name": "web-tracking", "private": true, "license": "Apache-2.0", "type": "module", "dependencies": { "@front/http": "*", "react": "^19.0.0", "react-dom": "^19.0.0" } }

@@ -1,0 +1,184 @@
+# Ojak이 쓰는 서버를 이 컴퓨터에 띄운다: 계약 저장소, 인증 서버, Kafka, 모의 서버, 포털. 처음에는 platform/local/up.sh를 쓴다.
+# 커머스 예시의 docker-compose.infra.yml도 이 파일을 포함한다. 비밀 값은 모두 예시용이므로 운영에서 쓰지 않는다.
+name: ojak-local
+x-pg: &pg
+  image: postgres:17-alpine
+  environment: { POSTGRES_USER: app, POSTGRES_PASSWORD: temp, POSTGRES_DB: app }
+  healthcheck: { test: ["CMD-SHELL", "pg_isready -U app"], interval: 2s, timeout: 3s, retries: 30 }
+x-kkachi: &kkachi
+  image: commerce/kkachi:dev
+  build: ../kkachi
+  restart: on-failure
+
+services:
+  # 인증 서버. platform realm은 직원이 쓰는 도구의 로그인이다. 사용자와 역할은 platform/auth/realm.json에 있다. 관리 화면은 http://localhost:8180 (admin / temp)
+  keycloak:
+    image: keycloak/keycloak:26.8.4
+    command: [start-dev, --import-realm, --http-port=8180]
+    ports: ["8180:8180"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: temp
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes: ["../auth/realm.json:/opt/keycloak/data/import/realm.json:ro"]
+    healthcheck: { test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"], interval: 3s, timeout: 3s, retries: 60 }
+  kafka:
+    image: apache/kafka:3.9.1
+    ports: ["9092:9092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:29092,MOCK://:29093,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,MOCK://kafka:29093,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,MOCK:SASL_PLAINTEXT,EXTERNAL:SASL_PLAINTEXT,CONTROLLER:PLAINTEXT
+      # 서비스마다 계정이 다르고, 토픽 권한은 ojak topics가 AsyncAPI에서 만든다.
+      # 여기 없는 서비스의 계정은 up.sh가 specs/asyncapi를 보고 .env의 KAFKA_ACCOUNTS에 적는다.
+      # INTERNAL은 컨테이너 안에서만 열리는 관리용 주소라 인증하지 않는다.
+      KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
+      KAFKA_LISTENER_NAME_EXTERNAL_PLAIN_SASL_JAAS_CONFIG: >-
+        org.apache.kafka.common.security.plain.PlainLoginModule required
+        user_admin="temp-admin-kafka"
+        user_member="temp-member-kafka"
+        user_catalog="temp-catalog-kafka"
+        user_search="temp-search-kafka"
+        user_cart="temp-cart-kafka"
+        user_promotion="temp-promotion-kafka"
+        user_review="temp-review-kafka"
+        user_point="temp-point-kafka"
+        user_claim="temp-claim-kafka"
+        user_settlement="temp-settlement-kafka"
+        user_notification="temp-notification-kafka"
+        user_order="temp-order-kafka"
+        user_payment="temp-payment-kafka"
+        user_wms="temp-wms-kafka"
+        user_inventory="temp-inventory-kafka"
+        user_shipping="temp-shipping-kafka"
+        user_display="temp-display-kafka"
+        ${KAFKA_ACCOUNTS:-};
+      # platform/seopdari가 붙는 주소. 이 계정은 모의 토픽에만 쓸 수 있고, 권한은 local/mock.sh가 준다.
+      KAFKA_LISTENER_NAME_MOCK_PLAIN_SASL_JAAS_CONFIG: >-
+        org.apache.kafka.common.security.plain.PlainLoginModule required
+        user_seopdari="temp-seopdari-kafka";
+      KAFKA_AUTHORIZER_CLASS_NAME: org.apache.kafka.metadata.authorizer.StandardAuthorizer
+      KAFKA_SUPER_USERS: User:admin;User:ANONYMOUS
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    healthcheck: { test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 >/dev/null 2>&1"], interval: 5s, timeout: 10s, retries: 20 }
+
+  # 계약 저장소. 서비스는 실행 중에 부르지 않으므로 멈춰도 서비스는 계속 실행된다.
+  registry-db: *pg
+  # 쿠버네티스의 Pod처럼 제품과 인증 프록시 까치가 네트워크 하나를 함께 쓴다. 밖에는 프록시 포트만 연다.
+  registry-pod:
+    image: rancher/mirrored-pause:3.10
+    ports: ["8070:9080"]
+    networks: { default: { aliases: [registry] } }
+  registry-kkachi:
+    <<: *kkachi
+    network_mode: "service:registry-pod"
+    volumes: ["../auth/registry.yaml:/etc/kkachi/config.yaml:ro"]
+  registry:
+    image: apicurio/apicurio-registry:${REGISTRY_VERSION:-3.4.1}
+    network_mode: "service:registry-pod"
+    depends_on: { registry-db: { condition: service_healthy }, keycloak: { condition: service_healthy } }
+    environment:
+      QUARKUS_HTTP_HOST: 127.0.0.1
+      QUARKUS_MANAGEMENT_HOST: 127.0.0.1
+      QUARKUS_OIDC_TENANT_ENABLED: "true"
+      QUARKUS_OIDC_AUTH_SERVER_URL: http://keycloak:8180/realms/platform
+      QUARKUS_OIDC_CLIENT_ID: registry-api
+      APICURIO_AUTH_ROLE_BASED_AUTHORIZATION: "true"
+      APICURIO_STORAGE_KIND: sql
+      APICURIO_STORAGE_SQL_KIND: postgresql
+      APICURIO_DATASOURCE_URL: jdbc:postgresql://registry-db/app
+      APICURIO_DATASOURCE_USERNAME: app
+      APICURIO_DATASOURCE_PASSWORD: temp
+      # 3.3.0은 위 설정만으로 PostgreSQL을 켜지 않아 시작하지 못한다. 3.4.1에는 없어도 된다.
+      QUARKUS_DATASOURCE_POSTGRESQL_ACTIVE: "true"
+      QUARKUS_DATASOURCE_H2_ACTIVE: "false"
+      # 시험이 만든 계약을 지울 수 있게 한다. 운영 레지스트리에서는 켜지 않는다.
+      APICURIO_REST_DELETION_ARTIFACT_ENABLED: "true"
+      APICURIO_REST_DELETION_GROUP_ENABLED: "true"
+
+  # 포털 서버 까마귀(kkamagwi). 앞에 있는 까치가 로그인한 사람의 요청만 넘긴다. platform/과 platform/portal에서 npm ci를 하고 포털을 빌드한 뒤에 띄운다(local/up.sh가 차례로 한다).
+  kkamagwi-pod:
+    image: rancher/mirrored-pause:3.10
+    profiles: [portal]
+    ports: ["3100:9080"]
+  kkamagwi-kkachi:
+    <<: *kkachi
+    profiles: [portal]
+    network_mode: "service:kkamagwi-pod"
+    depends_on: { kkamagwi: { condition: service_started } }
+    volumes: ["../auth/kkamagwi.yaml:/etc/kkachi/config.yaml:ro"]
+    environment:
+      LOGIN_CLIENT_SECRET: portal-login-temp-secret
+      SESSION_KEY: temp-session-key-for-this-example-only
+  kkamagwi:
+    image: gcr.io/distroless/nodejs22-debian13:nonroot
+    profiles: [portal]
+    network_mode: "service:kkamagwi-pod"
+    restart: on-failure
+    depends_on: { keycloak: { condition: service_healthy }, registry-kkachi: { condition: service_started } }
+    mem_limit: 768m
+    command: [/app/platform/ojak.js, portal]
+    volumes: ["..:/app/platform:ro"]
+    environment:
+      OJAK_CLIENT_ID: kkamagwi
+      OJAK_CLIENT_SECRET: kkamagwi-temp-secret
+      KEYCLOAK_REALM_URL: http://keycloak:8180/realms/platform
+      REGISTRY_URL: http://registry:9080
+      # 브라우저가 여는 주소
+      PORTAL_REALM_URL: http://localhost:8180/realms/platform
+      PORTAL_MOCK_URL: http://localhost:8586
+
+  seopdari-db: { <<: *pg, profiles: [mock], ports: ["5511:5432"] }
+  # 모의 서버와 계약 시험. PostgreSQL에 저장한다. 필요할 때만 띄운다: local/mock.sh
+  seopdari:
+    image: gcr.io/distroless/nodejs22-debian13:nonroot
+    profiles: [mock]
+    ports: ["8586:8586", "9091:9090"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["../seopdari:/app:ro"]
+    working_dir: /app
+    command: [server.js]
+    environment:
+      DATABASE_URL: postgres://app:temp@seopdari-db:5432/app
+      JWT_JWKS: http://keycloak:8180/realms/platform/protocol/openid-connect/certs
+      KAFKA_BROKERS: kafka:29093
+      KAFKA_USERNAME: seopdari
+      KAFKA_PASSWORD: temp-seopdari-kafka
+    depends_on: { seopdari-db: { condition: service_healthy }, keycloak: { condition: service_healthy } }
+
+  # 저장소가 없는 공용 에이전트의 MCP 서버. platform/에서 npm ci를 한 뒤에 띄운다: docker compose -f platform/local/compose.yml --profile mcp up -d
+  mcp-pod:
+    image: rancher/mirrored-pause:3.10
+    profiles: [mcp]
+    ports: ["8770:9080"]
+  mcp-kkachi:
+    <<: *kkachi
+    profiles: [mcp]
+    network_mode: "service:mcp-pod"
+    volumes: ["../auth/mcp.yaml:/etc/kkachi/config.yaml:ro"]
+  mcp:
+    image: gcr.io/distroless/nodejs22-debian13:nonroot
+    profiles: [mcp]
+    network_mode: "service:mcp-pod"
+    depends_on: { keycloak: { condition: service_healthy }, registry-kkachi: { condition: service_started } }
+    # 초안 검사는 스레드마다 256 MB까지 쓰고 한 번에 2개까지 실행한다(platform/lib/draft-worker.js).
+    mem_limit: 1g
+    command: [/app/platform/ojak.js, mcp, --http, --port, "8770"]
+    volumes: ["..:/app/platform:ro"]
+    environment:
+      OJAK_CLIENT_ID: ojak-mcp
+      OJAK_CLIENT_SECRET: ojak-mcp-temp-secret
+      KEYCLOAK_REALM_URL: http://keycloak:8180/realms/platform
+      REGISTRY_URL: http://registry:9080
+      MOCK_SERVER_URL: http://seopdari:8586

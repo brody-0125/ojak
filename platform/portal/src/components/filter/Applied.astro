@@ -1,0 +1,20 @@
+---
+// 적용한 필터와 초기화 버튼. 필터를 읽지 못했을 때의 안내도 여기에 나온다. 동작은 client/filter/에 있다.
+import { quietButton } from '@/styles/classes';
+interface Props {
+  /** 필터만 초기화하는 버튼을 둘지. 화면 전체를 초기화하는 버튼이 있으면 두지 않는다. */
+  reset?: boolean;
+}
+const { reset = true } = Astro.props;
+const { t } = Astro.locals;
+---
+
+<div class="contents" role="group" aria-label={t('filter.applied')} data-chips></div>
+{reset && (
+  <button class={quietButton} type="button" data-reset hidden>
+    {t('filter.reset')}
+  </button>
+)}
+<p class="m-0" role="alert" data-unreadable hidden>
+  {t('filter.unreadable')}
+</p>

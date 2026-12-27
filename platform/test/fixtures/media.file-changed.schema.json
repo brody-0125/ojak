@@ -1,0 +1,212 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:commerce:media.file-changed:v1",
+  "title": "MediaFileChanged",
+  "type": "object",
+  "required": [
+    "fileId",
+    "at",
+    "change",
+    "owner"
+  ],
+  "properties": {
+    "fileId": {
+      "type": "string"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "owner": {
+      "$ref": "#/definitions/Owner"
+    },
+    "folder": {
+      "$ref": "#/definitions/Folder"
+    },
+    "change": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/Moved"
+        },
+        {
+          "$ref": "#/definitions/Resized"
+        }
+      ]
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "ACTIVE",
+        "HIDDEN",
+        "1ST"
+      ]
+    },
+    "sizes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer"
+      }
+    },
+    "prices": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "kind": {
+      "const": "file"
+    },
+    "uid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "link": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uri"
+    },
+    "raw": {
+      "type": "string",
+      "contentEncoding": "base64"
+    },
+    "hash": {
+      "type": "string",
+      "format": "byte"
+    },
+    "day": {
+      "type": "string",
+      "format": "date"
+    },
+    "code": {
+      "type": "integer",
+      "enum": [
+        1,
+        2
+      ]
+    },
+    "any": {},
+    "rate": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "tuple": {
+      "type": "array",
+      "items": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        }
+      ]
+    },
+    "mixed": {
+      "type": [
+        "string",
+        "integer"
+      ]
+    },
+    "pat": {
+      "type": "object",
+      "patternProperties": {
+        "^a": {
+          "type": "string"
+        }
+      }
+    },
+    "maybe": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/definitions/Owner"
+        }
+      ]
+    },
+    "level": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "A",
+        "B",
+        null
+      ]
+    }
+  },
+  "definitions": {
+    "Owner": {
+      "allOf": [
+        {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "team": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Folder": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "parent": {
+          "$ref": "#/definitions/Folder"
+        }
+      }
+    },
+    "Moved": {
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      }
+    },
+    "Resized": {
+      "type": "object",
+      "required": [
+        "width"
+      ],
+      "properties": {
+        "width": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

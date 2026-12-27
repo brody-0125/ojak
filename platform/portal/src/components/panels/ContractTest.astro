@@ -1,0 +1,104 @@
+---
+// 서비스 페이지의 "계약 시험". 동작은 client/contract-test.ts에 있다.
+import Check from '@/components/ui/Check.astro';
+import Field from '@/components/ui/Field.astro';
+import Panel from '@/components/ui/Panel.astro';
+import PanelPart from '@/components/ui/PanelPart.astro';
+import Text from '@/components/ui/Text.astro';
+import type { TestTarget } from '@/lib/catalog/types';
+import { codeInput, fieldLabel, hint, submitButton } from '@/styles/classes';
+type Props = TestTarget;
+const { base, latest, realmUrl, title, version, endpoint, params, operations } = Astro.props;
+const { t } = Astro.locals;
+// API마다 받는 자격 증명이 다르다. 한 가지만 쓰는 서비스에서는 그것을 꼭 적게 한다.
+const takesKey = operations.some((o) => o.keyHeaders.length > 0);
+const takesToken = operations.some((o) => o.token);
+---
+
+<ojak-contract-test
+  class="block"
+  data-base={base}
+  data-realm={realmUrl}
+  data-title={title}
+  data-version={version}
+  data-operations={JSON.stringify(operations)}
+>
+  <Panel id="contract-test" title={t('contractTest.title')} intro={t('contractTest.intro')}>
+    {latest && (
+      <PanelPart>
+        <div class="text-muted">
+          <Text of="contractTest.latest" values={{ version: latest.version, at: latest.at }} />
+        </div>
+      </PanelPart>
+    )}
+    <PanelPart role="status" data-account />
+    <form hidden class="grid gap-3 border-t border-border p-4">
+      <Field id="test-endpoint" label={t('contractTest.address')} required>
+        <input class={codeInput} id="test-endpoint" name="endpoint" required value={endpoint} />
+      </Field>
+      {takesKey && (
+        <Field id="test-key" label={t('contractTest.key')} hint={t('contractTest.keyHint')} required={!takesToken}>
+          <input
+            class={codeInput}
+            id="test-key"
+            name="key"
+            type="password"
+            autocomplete="off"
+            required={!takesToken}
+            aria-describedby="test-key-hint"
+          />
+        </Field>
+      )}
+      {takesToken && (
+        <Field id="test-token" label={t('contractTest.token')} hint={t('contractTest.tokenHint')} required={!takesKey}>
+          <input
+            class={codeInput}
+            id="test-token"
+            name="token"
+            type="password"
+            autocomplete="off"
+            required={!takesKey}
+            aria-describedby="test-token-hint"
+          />
+        </Field>
+      )}
+      {params.length > 0 && (
+        <fieldset class="grid gap-3" aria-describedby="test-values-hint">
+          <legend class={fieldLabel}>{t('contractTest.values')}</legend>
+          <p class={hint} id="test-values-hint">
+            {t('contractTest.valuesHint')}
+          </p>
+          {params.map((p, i) => (
+            <Field id={`test-value-${i}`} label={p.name}>
+              <input
+                class={codeInput}
+                id={`test-value-${i}`}
+                name={`value:${p.name}`}
+                value={p.value}
+                autocomplete="off"
+              />
+            </Field>
+          ))}
+        </fieldset>
+      )}
+      <fieldset class="grid">
+        <legend class={fieldLabel}>{t('contractTest.apis')}</legend>
+        {operations.map((o) => (
+          <Check name="operation" value={o.name} checked>
+            <span>
+              {o.label} <span class="text-muted">{o.name}</span>
+            </span>
+          </Check>
+        ))}
+      </fieldset>
+      <button class={submitButton} type="submit">
+        {t('contractTest.run')}
+      </button>
+    </form>
+    <PanelPart role="status" data-result />
+    <PanelPart data-past />
+  </Panel>
+</ojak-contract-test>
+<script>
+  import '@/client/contract-test';
+</script>

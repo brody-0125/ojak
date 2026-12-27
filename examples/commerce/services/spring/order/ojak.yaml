@@ -1,0 +1,37 @@
+service: order
+language: kotlin
+output: infrastructure/src/main/kotlin
+package: commerce.order.infrastructure.client
+eventsOutput: events/src/main
+uses:
+  member:
+    apis:
+      getAddress: [recipient, phone, postalCode, line1, line2]
+  catalog:
+    apis:
+      batchGetSkus: ["items[].skuId", "items[].name", "items[].price", "items[].productId", "items[].sellerId"]
+  promotion:
+    apis:
+      quote: [items, discount, shippingFee, "lines[].skuId", "lines[].discount", "coupons[].couponId", "coupons[].result"]
+      holdCoupon: [holdId, "lines[].skuId", "lines[].discount", "lines[].sellerDiscount"]
+      releaseCouponHold: all
+  point:
+    apis:
+      holdPoints: [holdId]
+      releasePointHold: all
+  inventory:
+    apis:
+      reserveStock: [reservationId]
+      releaseReservation: all
+  payment:
+    apis:
+      createPayment: [paymentId]
+events:
+  commerce.claim.completed.v1: [claimId, orderId, allLinesReturned, "lines[].orderLineId", "lines[].quantity"]
+  commerce.claim.return-approved.v1: [claimId, orderId]
+  commerce.payment.captured.v1: [orderId]
+  commerce.shipping.delivered.v1: [orderId, trackingNumber, deliveredAt]
+  commerce.shipping.status-changed.v1: [orderId, status]
+  commerce.wms.outbound-shipped.v1: [order_id, "packages[].tracking_number"]
+  commerce.wms.outbound-shortage.v1: [order_id, "missing_lines[].sku_id", "missing_lines[].quantity", continues]
+  commerce.wms.outbound-status-changed.v1: [order_id, status]

@@ -1,0 +1,46 @@
+---
+import { parse } from 'yaml';
+import AsyncapiSpec from '@/components/contract/AsyncapiSpec.astro';
+import GraphqlSpec from '@/components/contract/GraphqlSpec.astro';
+import OpenapiSpec from '@/components/contract/OpenapiSpec.astro';
+import Source from '@/components/contract/Source.astro';
+import Links from '@/components/ui/Links.astro';
+import Page from '@/layouts/Page.astro';
+import { link } from '@/lib/catalog/links';
+import { ofService, serviceById } from '@/lib/catalog/select';
+const { t } = Astro.locals;
+const service = serviceById(Astro.params.service);
+const spec = service?.specs.find((x) => x.type === Astro.params.spec);
+if (!service || !spec) return new Response(null, { status: 404 });
+const { id } = service;
+const { apis, queries } = ofService(id);
+// GraphQL 스키마에는 제목과 설명을 적는 곳이 없다.
+const doc = spec.type === 'graphql' ? undefined : parse(spec.content);
+---
+
+<Page
+  title={`${id}: ${t(`spec.${spec.type}`)}`}
+  trail={[
+    { name: t('nav.services'), href: '/services/' },
+    { name: id, href: link.service(id) },
+  ]}
+>
+  <Links>
+    {doc && (
+      <li>
+        {doc.info.title} {doc.info.version}
+      </li>
+    )}
+    <li>
+      <a href={link.specFile(spec.file)} download>
+        {t('spec.download', { file: spec.file })}
+      </a>
+    </li>
+  </Links>
+  {doc?.info.description && <p>{doc.info.description}</p>}
+  {spec.type === 'openapi' && <OpenapiSpec doc={doc} apis={apis} />}
+  {spec.type === 'asyncapi' && <AsyncapiSpec doc={doc} />}
+  {spec.type === 'graphql' && queries.length > 0 && <GraphqlSpec queries={queries} />}
+  <h2>{t('common.source')}</h2>
+  <Source text={spec.content} label={spec.file} />
+</Page>

@@ -1,0 +1,26 @@
+# Configuration of Kkachi, the authentication proxy in front of Kkamagwi, the portal server. It opens the pages and the API only to people who can read the registry.
+# The secrets come from the environment variables LOGIN_CLIENT_SECRET and SESSION_KEY.
+listen: ":9080"
+upstream: http://127.0.0.1:3100
+health: /healthz
+jwt:
+  issuer: http://localhost:8180/realms/platform
+  jwks: http://keycloak:8180/realms/platform/protocol/openid-connect/certs
+  clients: [portal-login]
+login:
+  # The address of the portal. Register it in Keycloak with /-/signed-in as the redirect address and with / as the address after logout.
+  url: http://localhost:3100
+  client: portal-login
+  # The browser opens these two addresses.
+  authorize: http://localhost:8180/realms/platform/protocol/openid-connect/auth
+  logout: http://localhost:8180/realms/platform/protocol/openid-connect/logout
+  # The proxy calls this address.
+  token: http://keycloak:8180/realms/platform/protocol/openid-connect/token
+  # After this time the proxy asks Keycloak again. A person who is still logged in there does not see a login screen.
+  # A person whose access was removed can read the pages until then.
+  session: 1h
+rules:
+  # The login of the panel that calls the mock server returns to these two pages. They hold no contracts.
+  - { path: /signed-in.html, methods: [GET, HEAD], access: public }
+  - { path: /silent-check-sso.html, methods: [GET, HEAD], access: public }
+  - { path: /**, methods: [GET, HEAD], access: login, roles: [sr-readonly, sr-developer, sr-admin] }

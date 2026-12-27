@@ -1,0 +1,10 @@
+overlay: 1.0.0
+info: { title: payment 확장 필드, version: 1.0.0 }
+extends: ./payment.yaml
+actions:
+  - target: $.paths['/payments'].post
+    update: {x-allowed-callers: [order]}
+  - target: $.paths['/payments/{paymentId}/confirm'].post
+    update: {x-client-policy: {attemptMs: 10000, timeoutMs: 10000}}
+  - target: $.components.schemas.CreatePaymentRequest.properties.memberId
+    update: {x-privacy: indirect}

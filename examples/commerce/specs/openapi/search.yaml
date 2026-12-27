@@ -1,0 +1,171 @@
+openapi: 3.1.0
+info:
+  title: 검색 API
+  version: 1.0.0
+  contact:
+    name: 상품팀
+servers:
+- url: http://localhost:8093/api/v1
+security:
+- serviceKey: []
+paths:
+  /search:
+    get:
+      operationId: searchProducts
+      summary: 상품 검색
+      tags:
+      - search
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResult'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /suggestions:
+    get:
+      operationId: suggest
+      summary: 자동완성
+      tags:
+      - search
+      parameters:
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Suggestions'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    serviceKey:
+      type: apiKey
+      in: header
+      name: X-Service-Key
+      description: 서비스별 자격 증명
+  schemas:
+    Hit:
+      type: object
+      required:
+      - productId
+      - name
+      - imageUrl
+      - price
+      - soldOut
+      properties:
+        productId:
+          type: string
+        name:
+          type: string
+        imageUrl:
+          type: string
+        price:
+          type: integer
+          format: int64
+        averageRating:
+          type: number
+        soldOut:
+          type: boolean
+      example:
+        productId: PRD-1002
+        name: 무선 마우스
+        imageUrl: https://img.example.com/1.jpg
+        price: 15900
+        averageRating: 4.6
+        soldOut: false
+    SearchResult:
+      type: object
+      required:
+      - items
+      - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Hit'
+        total:
+          type: integer
+          format: int64
+      example:
+        items:
+        - productId: PRD-1002
+          name: 무선 마우스
+          imageUrl: https://img.example.com/1.jpg
+          price: 15900
+          averageRating: 4.6
+          soldOut: false
+        total: 1
+    Suggestions:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: string
+      example:
+        items:
+        - text
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+        code:
+          type: string
+        detail:
+          type: string
+      example:
+        type: about:blank
+        title: 무선 마우스
+        status: 409
+        code: OUT_OF_STOCK
+        detail: 재고가 부족합니다.

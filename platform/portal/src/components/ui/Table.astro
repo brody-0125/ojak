@@ -1,0 +1,40 @@
+---
+// 표. 좁은 화면에서는 표만 옆으로 넘긴다. head가 없으면 왼쪽이 항목이고 오른쪽이 값인 표다.
+// label은 화면에 보이지 않고, 화면 읽기 프로그램이 무슨 표인지 알려 줄 때 쓴다. 줄의 이름이 되는 칸은 th scope="row"로 적는다.
+import { number, scrollable } from '@/styles/classes';
+type Column = string | { name: string; number?: boolean; width?: string };
+interface Props {
+  label: string;
+  head?: Column[];
+  /** 줄을 여러 묶음으로 나눈 표. slot에 tbody를 묶음마다 적는다. */
+  grouped?: boolean;
+}
+const { label, head, grouped } = Astro.props;
+const columns = head?.map((one) => (typeof one === 'string' ? { name: one } : one));
+// 열이 하나면 위의 제목과 같은 말이라, 열의 이름은 화면 읽기 프로그램에만 알린다.
+const alone = columns?.length === 1;
+---
+
+<div class:list={['@container', scrollable]} data-scroll={label}>
+  <table>
+    <caption class="sr-only">{label}</caption>
+    {columns && (
+      <thead>
+        <tr>
+          {columns.map((c) => (
+            <th scope="col" class:list={[c.number && number, c.width, alone && 'border-0 p-0']}>
+              {alone ? <span class="sr-only">{c.name}</span> : c.name}
+            </th>
+          ))}
+        </tr>
+      </thead>
+    )}
+    {grouped ? (
+      <slot />
+    ) : (
+      <tbody>
+        <slot />
+      </tbody>
+    )}
+  </table>
+</div>

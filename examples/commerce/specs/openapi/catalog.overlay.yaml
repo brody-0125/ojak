@@ -1,0 +1,10 @@
+overlay: 1.0.0
+info: { title: catalog 확장 필드, version: 1.0.0 }
+extends: ./catalog.yaml
+actions:
+  - target: $.paths['/products/{productId}'].patch
+    update: {x-allowed-callers: [backoffice]}
+  - target: $.paths['/skus/batch-get'].post
+    update: {x-client-policy: {idempotent: true}}
+  - target: $.paths['/products'].post
+    update: {x-allowed-callers: [backoffice]}

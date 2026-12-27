@@ -1,0 +1,237 @@
+openapi: 3.1.0
+info:
+  title: 재고 API
+  contact:
+    name: 물류팀
+  version: 1.0.0
+servers:
+- url: http://localhost:8085/api/v1
+paths:
+  /availability:
+    get:
+      tags:
+      - inventory
+      summary: 판매 가능 수량
+      operationId: getAvailability
+      parameters:
+      - name: skuIds
+        in: query
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+        style: form
+        explode: false
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /reservations:
+    post:
+      tags:
+      - inventory
+      summary: 재고 예약
+      operationId: reserveStock
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationRequest'
+        required: true
+      responses:
+        '201':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '400':
+          description: 요청 형식 오류
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 현재 상태와 충돌
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /reservations/{reservationId}:
+    delete:
+      tags:
+      - inventory
+      summary: 재고 예약 취소
+      operationId: releaseReservation
+      parameters:
+      - name: reservationId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: 성공
+        '401':
+          description: 인증 실패
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 허용되지 않은 호출자
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대상 없음
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  schemas:
+    Availability:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+      example:
+        items:
+        - available: 1
+          skuId: SKU-10023
+    Item:
+      type: object
+      required:
+      - skuId
+      - available
+      properties:
+        skuId:
+          type: string
+        available:
+          type: integer
+          format: int32
+          minimum: 0
+      example:
+        available: 1
+        skuId: SKU-10023
+    Line:
+      type: object
+      required:
+      - skuId
+      - quantity
+      properties:
+        skuId:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+      example:
+        quantity: 2
+        skuId: SKU-10023
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+        code:
+          type: string
+        detail:
+          type: string
+      example:
+        code: OUT_OF_STOCK
+        detail: 재고가 부족합니다.
+        status: 409
+        title: OUT_OF_STOCK
+        type: about:blank
+    Reservation:
+      type: object
+      required:
+      - reservationId
+      - expiresAt
+      properties:
+        reservationId:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      example:
+        expiresAt: 2026-12-24T10:15:30Z
+        reservationId: rsv_71
+    ReservationRequest:
+      type: object
+      required:
+      - orderId
+      - lines
+      properties:
+        orderId:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/Line'
+      example:
+        lines:
+        - quantity: 2
+          skuId: SKU-10023
+        orderId: ord_01JFXQ8Z3N
+  securitySchemes:
+    serviceKey:
+      type: apiKey
+      in: header
+      name: X-Service-Key
+      description: 서비스별 자격 증명
+security:
+- serviceKey: []

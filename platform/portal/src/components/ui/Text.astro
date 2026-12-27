@@ -1,0 +1,18 @@
+---
+// 링크, 코드, 시각이 섞인 문구. 어디를 감쌀지는 언어 파일의 <a>, <code>, <time>이 정한다.
+import type { Key, Values } from '@/i18n/translate';
+import Time from './Time.astro';
+interface Props {
+  of: Key;
+  values?: Values;
+  href?: string;
+}
+const { of, values, href } = Astro.props;
+---
+
+{Astro.locals.t.parts(of, values).map(({ tag, text }) => {
+  if (tag === 'a') return <a href={href}>{text}</a>;
+  if (tag === 'code') return <code>{text}</code>;
+  if (tag === 'time') return <Time at={text} />;
+  return text;
+})}

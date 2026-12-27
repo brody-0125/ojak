@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:commerce:review.published:v1",
+  "title": "ReviewPublished",
+  "type": "object",
+  "required": [
+    "reviewId",
+    "productId",
+    "rating",
+    "averageRating",
+    "reviewCount",
+    "publishedAt"
+  ],
+  "properties": {
+    "reviewId": {
+      "type": "string"
+    },
+    "productId": {
+      "type": "string"
+    },
+    "rating": {
+      "type": "integer",
+      "format": "int32",
+      "minimum": 1
+    },
+    "averageRating": {
+      "type": "number"
+    },
+    "reviewCount": {
+      "type": "integer",
+      "format": "int32",
+      "minimum": 0
+    },
+    "publishedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

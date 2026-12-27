@@ -1,0 +1,20 @@
+[package]
+name = "terminal"
+license = "Apache-2.0"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+members = ["generated/wms-client"]
+
+[dependencies]
+wms_client = { path = "generated/wms-client", default-features = false, features = ["rustls"] }
+gateway_http = { path = "../platform/runtime/rust-http" }
+anyhow = "1"
+chrono = "0.4"
+clap = { version = "4", features = ["derive", "env"] }
+reqwest = { version = "0.13", default-features = false }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "io-std", "io-util"] }
+uuid = { version = "1", features = ["v7"] }

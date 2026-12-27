@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:commerce:claim.return-approved:v1",
+  "title": "ClaimReturnApproved",
+  "type": "object",
+  "required": [
+    "claimId",
+    "orderId",
+    "lines",
+    "approvedAt"
+  ],
+  "properties": {
+    "claimId": {
+      "type": "string"
+    },
+    "orderId": {
+      "type": "string"
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "skuId",
+          "quantity"
+        ],
+        "properties": {
+          "skuId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "approvedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

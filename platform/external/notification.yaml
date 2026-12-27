@@ -1,0 +1,12 @@
+# A service replaced by a mock server
+service: notification
+events:
+  commerce.claim.return-approved.v1: all
+  commerce.member.registered.v1: all
+  commerce.member.withdrawn.v1: all
+  commerce.order.cancelled.v2: all
+  commerce.order.confirmed.v1: all
+  commerce.payment.refunded.v1: all
+  commerce.shipping.delivered.v1: all
+  commerce.shipping.status-changed.v1: all
+  commerce.wms.outbound-shipped.v1: all

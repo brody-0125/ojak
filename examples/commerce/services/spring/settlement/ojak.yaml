@@ -1,0 +1,7 @@
+service: settlement
+language: kotlin
+output: infrastructure/src/main/kotlin
+package: commerce.settlement.infrastructure.client
+eventsOutput: events/src/main
+events:
+  commerce.order.completed.v1: [orderId, completedAt, "lines[].orderLineId", "lines[].skuId", "lines[].sellerId", "lines[].quantity", "lines[].unitPrice", "lines[].discount", "lines[].sellerDiscount"]

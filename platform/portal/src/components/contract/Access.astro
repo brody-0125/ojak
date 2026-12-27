@@ -1,0 +1,15 @@
+---
+// API를 지금 쓸 수 있는지 알리는 라벨. 목록과 API 페이지가 함께 쓴다.
+import Badge from '@/components/ui/Badge.astro';
+import type { Api } from '@/lib/catalog/types';
+import { labelsOf } from '@/lib/views/access';
+interface Props {
+  api: Api;
+}
+---
+
+<span class="inline-flex flex-wrap gap-1">
+  {labelsOf(Astro.props.api, Astro.locals.t).map(({ tone, text }) => (
+    <Badge tone={tone}>{text}</Badge>
+  ))}
+</span>

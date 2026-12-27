@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package commerce.wms.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "commerce/shipping/internal/api/adapter/generated/wmsv1;wmsv1";
+option java_multiple_files = true;
+option java_package = "commerce.wms.v1";
+
+// commerce.wms.stock-adjusted.v1 · 출고 외의 실물 재고 증감
+message StockAdjusted {
+  string sku_id = 1;
+  // 변경 후 총수량이 아니라 증감 수량
+  int32 quantity_delta = 2;
+
+  enum Reason {
+    REASON_UNSPECIFIED = 0;
+    REASON_INBOUND = 1;
+    REASON_COUNT = 2;
+    REASON_PICK_SHORTAGE = 3;
+    REASON_RETURN_RESTOCK = 4;
+  }
+}

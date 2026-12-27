@@ -1,0 +1,53 @@
+---
+// API 하나의 요청과 응답. API 페이지와 명세 전체 보기가 함께 쓴다.
+import Table from '@/components/ui/Table.astro';
+import type { Api } from '@/lib/catalog/types';
+import { limitsOf, typeOf } from '@/lib/views/schema';
+import Fields from './Fields.astro';
+interface Props {
+  api: Api;
+}
+const { api } = Astro.props;
+const { t } = Astro.locals;
+/** 설명을 적은 파라미터가 하나도 없으면 설명 열을 두지 않는다. */
+const described = api.parameters.some((p) => p.description);
+---
+
+{api.parameters.length > 0 && (
+  <>
+    <h3>{t('api.parameters')}</h3>
+    <Table
+      label={t('api.parameters')}
+      head={[t('api.name'), t('api.in'), t('api.type'), ...(described ? [t('common.description')] : [])]}
+    >
+      {api.parameters.map((p) => (
+        <tr>
+          <th scope="row">
+            <code>{p.name}</code>
+          </th>
+          <td>{p.in}</td>
+          <td>
+            {p.schema && typeOf(p.schema, t)} {t(p.required ? 'api.required' : 'api.optional')}
+            <div class="text-small text-muted">{limitsOf(p.schema, t)}</div>
+          </td>
+          {described && <td>{p.description}</td>}
+        </tr>
+      ))}
+    </Table>
+  </>
+)}
+{api.request && (
+  <>
+    <h3>{t('api.requestBody')}</h3>
+    <Fields schema={api.request} />
+  </>
+)}
+<h3>{t('api.responses')}</h3>
+{api.responses.map((r) => (
+  <details open={r.status.startsWith('2')}>
+    <summary>
+      <code>{r.status}</code> {r.description}
+    </summary>
+    {r.schema ? <Fields schema={r.schema} /> : <p class="text-muted">{t('api.noBody')}</p>}
+  </details>
+))}

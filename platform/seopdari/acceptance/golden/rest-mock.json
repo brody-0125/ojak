@@ -1,0 +1,104 @@
+[
+ {
+  "name": "get example",
+  "status": 200,
+  "origin": null,
+  "body": "{\"items\":[{\"available\":1,\"skuId\":\"SKU-10023\"}]}"
+ },
+ {
+  "name": "other query value",
+  "status": 200,
+  "origin": null,
+  "body": "{\"items\":[{\"available\":1,\"skuId\":\"SKU-10023\"}]}"
+ },
+ {
+  "name": "missing required query",
+  "status": 400,
+  "origin": null,
+  "body": null
+ },
+ {
+  "name": "extra query",
+  "status": 200,
+  "origin": null,
+  "body": "{\"items\":[{\"available\":1,\"skuId\":\"SKU-10023\"}]}"
+ },
+ {
+  "name": "unknown path",
+  "status": 404,
+  "origin": null,
+  "body": null
+ },
+ {
+  "name": "wrong method",
+  "status": 404,
+  "origin": null,
+  "body": null
+ },
+ {
+  "name": "unknown service",
+  "status": 404,
+  "origin": null,
+  "body": null
+ },
+ {
+  "name": "unknown version",
+  "status": 404,
+  "origin": null,
+  "body": null
+ },
+ {
+  "name": "post valid",
+  "status": 201,
+  "origin": null,
+  "body": "{\"expiresAt\":\"2026-12-24T10:15:30Z\",\"reservationId\":\"rsv_71\"}"
+ },
+ {
+  "name": "post invalid body",
+  "status": 400,
+  "origin": null,
+  "body": null
+ },
+ {
+  "name": "post no body",
+  "status": 400,
+  "origin": null,
+  "body": null
+ },
+ {
+  "name": "delete 204",
+  "status": 204,
+  "origin": null,
+  "body": ""
+ },
+ {
+  "name": "path parameter any value",
+  "status": 200,
+  "origin": null,
+  "body": "{\"productId\":\"PRD-1002\",\"name\":\"무선 마우스\",\"description\":\"조용한 클릭의 무선 마우스\",\"categoryId\":\"CAT-10\",\"imageUrl\":\"https://img.example.com/1.jpg\",\"skus\":[{\"skuId\":\"SKU-10023\",\"barcode\":\"8801234567890\",\"name\":\"무선 마우스\",\"price\":15900}]}"
+ },
+ {
+  "name": "trailing slash",
+  "status": 200,
+  "origin": null,
+  "body": "{\"items\":[{\"available\":1,\"skuId\":\"SKU-10023\"}]}"
+ },
+ {
+  "name": "cart delete",
+  "status": 204,
+  "origin": null,
+  "body": ""
+ },
+ {
+  "name": "preflight",
+  "status": 204,
+  "origin": "http://localhost:3100",
+  "body": ""
+ },
+ {
+  "name": "cors get",
+  "status": 200,
+  "origin": "http://localhost:3100",
+  "body": "{\"items\":[{\"available\":1,\"skuId\":\"SKU-10023\"}]}"
+ }
+]

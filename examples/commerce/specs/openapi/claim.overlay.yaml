@@ -1,0 +1,7 @@
+overlay: 1.0.0
+info: { title: claim 확장 필드, version: 1.0.0 }
+extends: ./claim.yaml
+actions:
+  # 취소 신청은 주문 조회, 출고 취소, 주문 취소를 차례로 호출한다. 늦으면 같은 멱등 키로 다시 보내 접수된 신청을 받는다.
+  - target: $.paths['/claims'].post
+    update: {x-client-policy: {timeoutMs: 8000, attemptMs: 4000}}

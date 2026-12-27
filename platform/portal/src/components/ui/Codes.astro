@@ -1,0 +1,13 @@
+---
+// 이름을 여러 개 늘어놓는다.
+import { codes } from '@/styles/classes';
+interface Props {
+  of: string[];
+}
+---
+
+<div class={codes}>
+  {Astro.props.of.map((name) => (
+    <code>{name}</code>
+  ))}
+</div>

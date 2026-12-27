@@ -1,0 +1,15 @@
+server.port: ${PORT:8083}
+clients:
+  pg: ${PG_URL:http://localhost:8090}
+# PG 거래 내역과 비교하는 시각. 처리 중인 거래를 다르다고 보지 않도록 grace가 지난 거래만 비교한다.
+reconcile: { cron: "${RECONCILE_CRON:0 0 4 * * *}", grace: "${RECONCILE_GRACE:PT10M}" }
+spring:
+  application.name: payment
+  # 앞의 것은 Kafka와 추적의 공통 설정이고, 뒤의 것은 AsyncAPI에서 만든 전달 설정이다.
+  config.import: ["classpath:gateway.properties", "classpath:ojak-events.properties"]
+  threads.virtual.enabled: true
+  datasource: { url: "${DATABASE_URL:jdbc:postgresql://localhost:5502/app}", username: "${DATABASE_USER:app}", password: "${DATABASE_PASSWORD:temp}" }
+  sql.init: { mode: always, schema-locations: "classpath:support-schema.sql,classpath:schema.sql" }
+  jackson: { default-property-inclusion: non_null }
+# 추적만 내보낸다. 지표를 받는 수집기는 두지 않았다.
+management.otlp.metrics.export.enabled: false

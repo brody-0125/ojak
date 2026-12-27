@@ -1,0 +1,9 @@
+---
+// 서버는 보는 사람의 시간대를 모르므로 UTC로 적어 보내고, 브라우저가 그 사람의 시간으로 바꾼다(client/local-time.ts).
+interface Props {
+  at: string;
+}
+const at = new Date(Astro.props.at).toISOString();
+---
+
+<time datetime={at}>{at.slice(0, 16).replace('T', ' ')} UTC</time>

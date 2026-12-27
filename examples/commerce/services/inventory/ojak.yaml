@@ -1,0 +1,8 @@
+service: inventory
+language: rust
+output: generated
+events:
+  commerce.order.cancelled.v2: [orderId, fullyCancelled, "lines[].skuId", "lines[].quantity"]
+  commerce.order.confirmed.v1: [orderId]
+  commerce.wms.outbound-shipped.v1: [order_id, "packages[].lines[].sku_id", "packages[].lines[].quantity"]
+  commerce.wms.stock-adjusted.v1: [sku_id, quantity_delta]

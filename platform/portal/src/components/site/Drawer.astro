@@ -1,0 +1,30 @@
+---
+// 목록에서 고른 항목을 옆에서 살펴보는 자리. 넓은 화면에서만 열리고, 좁은 화면에서는 링크가 그대로 페이지를 연다.
+// 내용은 pages/summary/가 만든다. 동작은 client/drawer.ts에 있다.
+import Icon from '@/components/ui/Icon.astro';
+import { iconButton } from '@/styles/classes';
+const { t } = Astro.locals;
+---
+
+<aside
+  class="sticky top-0 h-screen w-96 shrink-0 self-start overflow-y-auto border-l border-border max-lg:hidden"
+  aria-label={t('drawer.title')}
+  hidden
+  data-drawer
+>
+  <div class="sticky top-0 z-1 h-0 text-right">
+    <button
+      class:list={[iconButton, 'mt-4 mr-3 bg-card']}
+      type="button"
+      aria-label={t('drawer.close')}
+      title={t('drawer.close')}
+      data-close
+    >
+      <Icon name="close" />
+    </button>
+  </div>
+  <div data-content></div>
+</aside>
+<script>
+  import '@/client/drawer';
+</script>

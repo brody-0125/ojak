@@ -1,0 +1,59 @@
+---
+// API를 프로젝트에 추가하거나 이벤트를 구독하는 명령. 고른 필드를 명령에 넣는 동작은 client/add-command.ts에 있다.
+import Check from '@/components/ui/Check.astro';
+import Command from '@/components/ui/Command.astro';
+import Field from '@/components/ui/Field.astro';
+import { addApi, requestSubscription } from '@/lib/command';
+import { hint, input } from '@/styles/classes';
+type Props = { fields: string[] } & (
+  | { service: string; operation: string }
+  /** 개인정보가 있는 이벤트는 용도를 적어야 구독할 수 있다. */
+  | { event: string; needsPurpose: boolean }
+);
+const props = Astro.props;
+const { fields } = props;
+const { t } = Astro.locals;
+const isEvent = 'event' in props;
+const needsPurpose = isEvent && props.needsPurpose;
+const command = isEvent
+  ? requestSubscription(props.event, [], needsPurpose ? `<${t('event.whyYouUseIt')}>` : undefined)
+  : addApi(props.service, props.operation);
+const target = isEvent
+  ? { 'data-event': props.event }
+  : { 'data-service': props.service, 'data-operation': props.operation };
+---
+
+<ojak-add class="block" {...target}>
+  {fields.length > 0 && (
+    <fieldset class="my-3 rounded-panel border border-border px-4 pt-1 pb-3" aria-describedby="add-why">
+      <legend class="px-1 font-semibold">{t('add.fields')}</legend>
+      <p class={hint} id="add-why">
+        {t(isEvent ? 'add.whyEvent' : 'add.why')}
+      </p>
+      <div class="mt-1.5 grid max-h-96 gap-x-4 overflow-y-auto sm:grid-cols-2">
+        {fields.map((path) => (
+          <Check value={path}>
+            <code class="min-w-0 break-all">{path}</code>
+          </Check>
+        ))}
+      </div>
+    </fieldset>
+  )}
+  {needsPurpose && (
+    <Field id="purpose" label={t('event.whyYouUseIt')} hint={t('event.purposeNeeded')} required>
+      <input
+        class={input}
+        id="purpose"
+        data-purpose
+        type="text"
+        required
+        autocomplete="off"
+        aria-describedby="purpose-hint"
+      />
+    </Field>
+  )}
+  <Command text={command} />
+</ojak-add>
+<script>
+  import '@/client/add-command';
+</script>

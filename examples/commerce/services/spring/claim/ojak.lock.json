@@ -1,0 +1,109 @@
+{
+  "ojak": "1.0.0",
+  "delivery": {
+    "attempts": 5
+  },
+  "contracts": {
+    "commerce.claim.completed.v1": {
+      "version": "1",
+      "sha256": "36f3a253dde8d09e304d7554f2f12da6ebea787196b9f9bea3c86257bdd697ba"
+    },
+    "commerce.claim.refund-requested.v1": {
+      "version": "1",
+      "sha256": "f047afc5bb878ab58967e523285149bfff4c345c22218ba28de9726c9ee10be3"
+    },
+    "commerce.claim.return-approved.v1": {
+      "version": "1",
+      "sha256": "89e436c0411b38e04750d91c58e27c9994323bfb25be23eece6adc774799c126"
+    },
+    "commerce.payment.refunded.v1": {
+      "version": "1",
+      "sha256": "3d4ab8b59815a1d95a4be0a1927f7b14d5fe0e88e6cc3b1065eebe1ec6c99e50",
+      "fields": [
+        "claimId"
+      ]
+    },
+    "commerce.wms.return-inspected.v1": {
+      "version": "1",
+      "sha256": "14457a9e46869df579f59f22eaa292bd46e2075358c42d8cd38d22ca07074e53",
+      "fields": [
+        "claim_id",
+        "lines[].sku_id",
+        "lines[].quantity",
+        "lines[].grade"
+      ]
+    },
+    "order-openapi": {
+      "sha256": "475db6a67ea5b67bfcb422689a5ddbcb398a49af99c54ff28a192c3fb2cba919",
+      "operations": [
+        "getOrder",
+        "cancelOrder",
+        "holdReturn",
+        "releaseReturn"
+      ],
+      "fields": {
+        "getOrder": [
+          "memberId",
+          "status",
+          "lines[].orderLineId",
+          "lines[].skuId",
+          "lines[].quantity",
+          "lines[].cancelledQuantity",
+          "lines[].unitPrice",
+          "lines[].discount",
+          "amounts.paid"
+        ],
+        "cancelOrder": [
+          "refunded.payment"
+        ]
+      }
+    },
+    "wms-openapi": {
+      "sha256": "eaeaa947c29af8694016b34bb3dbdb3d302347ac6aba248362292bfb88ef2c3b",
+      "operations": [
+        "cancelOutboundOrder"
+      ],
+      "fields": {
+        "cancelOutboundOrder": [
+          "status"
+        ]
+      }
+    }
+  },
+  "files": {
+    "events/src/main/kotlin/commerce/claim/events/generated/ClaimCompleted.kt": "8afd949e130b725826b6cb5020efa01d3487c3d92f4db8011f15e9624419917a",
+    "events/src/main/kotlin/commerce/claim/events/generated/ClaimCompletedLinesInner.kt": "d1eddfa0ba5778755b576d0b62cf0d2b494ff5ce800a372ce94e03e3a493a666",
+    "events/src/main/kotlin/commerce/claim/events/generated/ClaimRefundRequested.kt": "a9ab2dd4669da8a4945fcc9804e8d3d4bd23195a470519f8181ace1ce2e59197",
+    "events/src/main/kotlin/commerce/claim/events/generated/ClaimReturnApproved.kt": "bcd227ea6c5941325344e45989d6939662bbce22efd07511cc9b011f343495a6",
+    "events/src/main/kotlin/commerce/claim/events/generated/ClaimReturnApprovedLinesInner.kt": "c80028d3d8a9ebed07c383966fb31b2f4500dd77899bdba16106258ba56fd138",
+    "events/src/main/kotlin/commerce/claim/events/generated/PaymentRefunded.kt": "76f0d8f5ce4762413187282bfb0c6491deccdf1c0a554721e1f055bc7c2d52bc",
+    "events/src/main/kotlin/commerce/claim/events/generated/Topics.kt": "79a1151e46eb3709f087658c17456eda92a9536905e7e8bcacb0c640aecf0629",
+    "events/src/main/proto/commerce/wms/v1/return_inspected.proto": "458d6dd082ca1eecb05a2263c4bffaae9ebcb0106ccb8693856a28354ff35f0a",
+    "events/src/main/resources/ojak-events.properties": "8e0bec64e9b025dd9a40649b0163aba329199eef707d3e27c9ba21f1f772ae54",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/order/generated/CallPolicies.kt": "31b2df5d15f0d588c143270e1acffd6f45e4d8c55e567072baf45c281e78f671",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/order/generated/apis/OrderApi.kt": "386bbf229ba65ea8f7840ff1e7c5a9e9efddec88bb47416ff6d60e33dde059f8",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/order/generated/infrastructure/ApiAbstractions.kt": "f9bd2d1a08fdea8efcb1cfeb97aeb4a4b2c356deab3f685fe9e87b4613ee9a6f",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/order/generated/infrastructure/ApiClient.kt": "a2a9ba426f4f06b81180d7f558428731dbaa503ae7c81d56958ddb749eb44891",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/order/generated/infrastructure/PartConfig.kt": "33f29fcebaf6709c322d1215f88e2aedbb6a5600efa95b766decb9f6ae4aa544",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/order/generated/infrastructure/RequestConfig.kt": "4fa0ccaa208f7266024a7d73d87be8ca9579d4211aee5ce75dd5cc8d238bb5b8",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/order/generated/infrastructure/RequestMethod.kt": "1cb24ec14d0e5939b53ce9dbcdc33d37be62efa353325be686d83e5f63c67838",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/order/generated/infrastructure/Serializer.kt": "0f26ef1d4967c255851672049cb7b44ab63b4bbf36ee3354cfd012e0e9531693",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/order/generated/models/CancelOrderRefunded.kt": "f8637a4c49379cc183b542156b2d71d2b75219fea694dca4a8c866a6e0ba80b6",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/order/generated/models/CancelOrderResult.kt": "f26e8877ae49b101bb75cae4a308f75a3eee4932358496c1e0b8e2179c922d24",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/order/generated/models/CancelRequest.kt": "2b0abdc8ecf8a0e73f0d058ab8082eea01d21d5f44bccc6679349d4f00952134",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/order/generated/models/GetOrderAmounts.kt": "f901e3a8da60a863db45072d71d3ccb51f91ab33a1c87c160ffb0d094179fa38",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/order/generated/models/GetOrderOrderLine.kt": "f1ad5472fa44dd863383b04221b92819d1597e47514659331c0a429f73ac0f13",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/order/generated/models/GetOrderResult.kt": "ca3b774f696ab0da54f4444750050ebb20ffe770bc0d5c5322748b23298cf802",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/order/generated/models/Problem.kt": "5f5722ec581cd2bed5daff960a779eee0a34e8dcc2d5927a8010326b110f6efe",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/wms/generated/CallPolicies.kt": "4d0909177a3c857578a4c183a688bd1c3a5a0224bc62fa9e62793e77fb7d20a0",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/wms/generated/apis/WmsApi.kt": "9a1b4977aa16cb91117084bff0d3ef002845ac2f88c350882cf97b8d0e23477e",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/wms/generated/infrastructure/ApiAbstractions.kt": "16493a5ef4dde94ff96bd322e2c72575e1e635d5a1ae4dd7aa171c3ebe3e89be",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/wms/generated/infrastructure/ApiClient.kt": "21a1ce3f213f5a58071137e0fb69a97c0fb7f033c18baa2fab17d54d4df20cd0",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/wms/generated/infrastructure/PartConfig.kt": "0319a9fcb01ec8a0db176b015b39f4cbe030c9ff3e00d416c6d72d0cf52afae9",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/wms/generated/infrastructure/RequestConfig.kt": "98ababa99e31980bbdbc3a9806f6ffdcb2238fea5d467b11243c8ea389dac375",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/wms/generated/infrastructure/RequestMethod.kt": "3b4e25d856990b24276ce4c703f4a973504d5ec92e92c8cd46170c7e7738b01a",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/wms/generated/infrastructure/Serializer.kt": "c6f0ee3e9770bcf933e393b44291ef546a4419304fa9b46113f677db0dbe676e",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/wms/generated/models/CancelOutboundOrderResult.kt": "b52d7c41d985524df63373457ec9017166b1c211a4d4f36565308b6e77cfdcb7",
+    "infrastructure/src/main/kotlin/commerce/claim/infrastructure/client/wms/generated/models/Problem.kt": "5d11ace31bfc764d76c0a4e6213d4781cc863825f08797fefc65276c5dde3fbc"
+  }
+}

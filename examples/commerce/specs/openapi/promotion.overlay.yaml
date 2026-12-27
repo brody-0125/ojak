@@ -1,0 +1,20 @@
+overlay: 1.0.0
+info: { title: promotion 확장 필드, version: 1.0.0 }
+extends: ./promotion.yaml
+actions:
+  - target: $.paths['/quotes'].post
+    update: {x-client-policy: {idempotent: true}}
+  - target: $.paths['/coupon-holds'].post
+    update: {x-allowed-callers: [order]}
+  - target: $.paths['/coupon-holds/{holdId}'].delete
+    update: {x-allowed-callers: [order]}
+  - target: $.paths['/target-groups/{groupId}'].put
+    update: {x-allowed-callers: [backoffice]}
+  - target: $.paths['/campaigns/{campaignId}'].put
+    update: {x-allowed-callers: [backoffice]}
+  - target: $.paths['/campaigns/{campaignId}/coupons'].post
+    update: {x-allowed-callers: [backoffice], x-client-policy: {idempotent: true}}
+  - target: $.components.schemas.IssueCouponRequest.properties.memberId
+    update: {x-privacy: indirect}
+  - target: $.components.schemas.CouponHoldRequest.properties.memberId
+    update: {x-privacy: indirect}

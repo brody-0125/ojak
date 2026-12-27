@@ -1,0 +1,464 @@
+openapi: 3.1.0
+info:
+  title: Ojak portal API
+  version: 1.0.0
+  description: |
+    Read API of Kkamagwi, the portal server. Contracts and deployment records come from the registry, and service
+    information comes from platform/catalog.yaml. The server keeps a copy in memory and compares it with the registry
+    every 30 seconds. After a change it takes a few more seconds to make a new copy. /sync tells when it last checked.
+  license: { name: Apache-2.0, identifier: Apache-2.0 }
+servers:
+  - url: http://localhost:3100/api/v1
+security:
+  - session: []
+tags:
+  - { name: catalog, description: 'What the list, detail and map screens show' }
+  - { name: contracts, description: Registered contracts and their versions }
+  - { name: status, description: How fresh the data is }
+paths:
+  /services:
+    get:
+      tags: [catalog]
+      operationId: listServices
+      summary: List services
+      parameters:
+        - { $ref: '#/components/parameters/Team' }
+        - { $ref: '#/components/parameters/Domain' }
+      responses:
+        '200':
+          description: Services, sorted by ID
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ServiceSummary' } } } }
+        4XX: { $ref: '#/components/responses/Problem' }
+        5XX: { $ref: '#/components/responses/Problem' }
+  /services/{serviceId}:
+    get:
+      tags: [catalog]
+      operationId: getService
+      summary: Get a service with what it offers, calls and subscribes to
+      parameters: [{ $ref: '#/components/parameters/ServiceId' }]
+      responses:
+        '200':
+          description: The service
+          content: { application/json: { schema: { $ref: '#/components/schemas/Service' } } }
+        4XX: { $ref: '#/components/responses/Problem' }
+        5XX: { $ref: '#/components/responses/Problem' }
+  /operations:
+    get:
+      tags: [catalog]
+      operationId: listOperations
+      summary: List REST APIs and GraphQL operations
+      parameters:
+        - { $ref: '#/components/parameters/Service' }
+        - { $ref: '#/components/parameters/Team' }
+        - { $ref: '#/components/parameters/Domain' }
+        - { name: kind, in: query, schema: { type: string, enum: [rest, graphql] } }
+      responses:
+        '200':
+          description: Operations, sorted by ID
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/OperationSummary' } } } }
+        4XX: { $ref: '#/components/responses/Problem' }
+        5XX: { $ref: '#/components/responses/Problem' }
+  /operations/{operationId}:
+    get:
+      tags: [catalog]
+      operationId: getOperation
+      summary: Get an API with its parameters, body, responses and callers
+      parameters:
+        - { name: operationId, in: path, required: true, description: 'Service and operation, such as order.cancelOrder', schema: { type: string } }
+      responses:
+        '200':
+          description: The operation. kind tells which form it has
+          content:
+            application/json:
+              schema:
+                oneOf: [{ $ref: '#/components/schemas/RestOperation' }, { $ref: '#/components/schemas/GraphqlOperation' }]
+                discriminator: { propertyName: kind, mapping: { rest: '#/components/schemas/RestOperation', graphql: '#/components/schemas/GraphqlOperation' } }
+        4XX: { $ref: '#/components/responses/Problem' }
+        5XX: { $ref: '#/components/responses/Problem' }
+  /events:
+    get:
+      tags: [catalog]
+      operationId: listEvents
+      summary: List events
+      parameters:
+        - { $ref: '#/components/parameters/Service' }
+        - { $ref: '#/components/parameters/Team' }
+        - { $ref: '#/components/parameters/Domain' }
+      responses:
+        '200':
+          description: Events, sorted by topic
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/EventSummary' } } } }
+        4XX: { $ref: '#/components/responses/Problem' }
+        5XX: { $ref: '#/components/responses/Problem' }
+  /events/{topic}:
+    get:
+      tags: [catalog]
+      operationId: getEvent
+      summary: Get an event with its schema, topic settings and subscribers
+      parameters:
+        - { name: topic, in: path, required: true, description: 'Topic address, such as commerce.order.cancelled.v1', schema: { type: string } }
+      responses:
+        '200':
+          description: The event
+          content: { application/json: { schema: { $ref: '#/components/schemas/Event' } } }
+        4XX: { $ref: '#/components/responses/Problem' }
+        5XX: { $ref: '#/components/responses/Problem' }
+  /relations:
+    get:
+      tags: [catalog]
+      operationId: listRelations
+      summary: List relations between services for the map
+      description: The service that owns the API or publishes the event is the provider.
+      parameters:
+        - { $ref: '#/components/parameters/Service' }
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/RelationKind' } }
+      responses:
+        '200':
+          description: One entry for each pair of an API or event and a service that uses it
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Relation' } } } }
+        4XX: { $ref: '#/components/responses/Problem' }
+        5XX: { $ref: '#/components/responses/Problem' }
+  /search:
+    get:
+      tags: [catalog]
+      operationId: searchCatalog
+      summary: Search services, APIs, events and teams
+      description: Uses the same rules and synonyms as ojak search.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }
+        - { name: type, in: query, schema: { type: string, enum: [service, operation, event, team] } }
+        - { $ref: '#/components/parameters/Team' }
+        - { $ref: '#/components/parameters/Domain' }
+        - name: filter
+          in: query
+          description: >-
+            Conditions joined with AND or OR, as URL-encoded JSON. The search page keeps the same JSON in its address.
+            It is applied together with type, team and domain.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Filter' }
+              example:
+                operator: AND
+                conditions:
+                  - operator: OR
+                    conditions:
+                      - { field: team, comparison: EQUALS, value: orders }
+                      - { field: team, comparison: EQUALS, value: payments }
+                  - { field: access, comparison: EQUALS, value: ready }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Results, best match first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  total: { type: integer, description: Number of results before limit is applied }
+                  items: { type: array, items: { $ref: '#/components/schemas/SearchResult' } }
+        4XX: { $ref: '#/components/responses/Problem' }
+        5XX: { $ref: '#/components/responses/Problem' }
+  /contracts/{contractId}/versions:
+    get:
+      tags: [contracts]
+      operationId: listContractVersions
+      summary: List the registered versions of a contract
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200':
+          description: The newest 20 versions, newest first
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ContractVersion' } } } }
+        4XX: { $ref: '#/components/responses/Problem' }
+        5XX: { $ref: '#/components/responses/Problem' }
+  /contracts/{contractId}/versions/{version}/content:
+    get:
+      tags: [contracts]
+      operationId: getContractContent
+      summary: Get the original contract
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - { name: version, in: path, required: true, description: A version number, schema: { type: string } }
+      responses:
+        '200':
+          description: The contract as it was registered. The content of a version never changes
+          content:
+            application/yaml: { schema: { type: string } }
+            application/json: { schema: { type: object } }
+            application/graphql: { schema: { type: string } }
+            application/x-protobuf: { schema: { type: string } }
+        4XX: { $ref: '#/components/responses/Problem' }
+        5XX: { $ref: '#/components/responses/Problem' }
+  /proposals:
+    get:
+      tags: [contracts]
+      operationId: listProposals
+      summary: List proposed specs
+      parameters: [{ $ref: '#/components/parameters/Service' }]
+      responses:
+        '200':
+          description: Proposals, newest first
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Proposal' } } } }
+        4XX: { $ref: '#/components/responses/Problem' }
+        5XX: { $ref: '#/components/responses/Problem' }
+  /gaps:
+    get:
+      tags: [status]
+      operationId: listGaps
+      summary: List missing information by team
+      responses:
+        '200':
+          description: What the health screen shows
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Gap' } } } }
+        4XX: { $ref: '#/components/responses/Problem' }
+        5XX: { $ref: '#/components/responses/Problem' }
+  /sync:
+    get:
+      tags: [status]
+      operationId: getSyncStatus
+      summary: Get how fresh the data is
+      responses:
+        '200':
+          description: State of the copy
+          content: { application/json: { schema: { $ref: '#/components/schemas/SyncStatus' } } }
+        4XX: { $ref: '#/components/responses/Problem' }
+        5XX: { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: __Host-ojak-session, description: 'The session of Kkachi, the authentication proxy in front of this API. Without https its name is ojak-session' }
+  parameters:
+    ServiceId: { name: serviceId, in: path, required: true, schema: { type: string } }
+    ContractId: { name: contractId, in: path, required: true, description: 'Contract in the registry, such as order-openapi', schema: { type: string } }
+    Service: { name: service, in: query, description: Only what this service owns, schema: { type: string } }
+    Team: { name: team, in: query, schema: { type: string } }
+    Domain: { name: domain, in: query, schema: { type: string } }
+  responses:
+    Problem:
+      description: |
+        400 for a wrong parameter, 401 without a login, 403 without the role, 404 for something that does not exist,
+        503 before the first copy is read or when the registry cannot be read
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+  schemas:
+    Filter:
+      description: A condition or a group. A group can hold groups, and those hold conditions only. 50 conditions at most
+      anyOf:
+        - { $ref: '#/components/schemas/FilterCondition' }
+        - type: object
+          required: [operator, conditions]
+          properties:
+            operator: { $ref: '#/components/schemas/FilterOperator' }
+            conditions:
+              type: array
+              items: { anyOf: [{ $ref: '#/components/schemas/FilterCondition' }, { $ref: '#/components/schemas/FilterGroup' }] }
+    FilterGroup:
+      type: object
+      required: [operator, conditions]
+      properties:
+        operator: { $ref: '#/components/schemas/FilterOperator' }
+        conditions: { type: array, items: { $ref: '#/components/schemas/FilterCondition' } }
+    FilterOperator: { type: string, enum: [AND, OR], description: AND needs every condition. OR needs one of them }
+    FilterCondition:
+      description: NOT_EQUALS also keeps items that have no value for the field
+      type: object
+      required: [field, comparison, value]
+      properties:
+        field: { type: string, enum: [type, team, domain, access, personal] }
+        comparison: { type: string, enum: [EQUALS, NOT_EQUALS] }
+        value:
+          description: >-
+            type is api, graphql, event, service or team. access is ready, approval or draft, and only REST APIs have it.
+            personal is true or false. team and domain are names from the catalog, or none for items without one.
+          type: [string, boolean]
+    ServiceSummary:
+      type: object
+      required: [id, title, recorded]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: [string, 'null'] }
+        team: { type: string }
+        domain: { type: [string, 'null'] }
+        language: { type: string }
+        recorded: { type: boolean, description: False when the service has no production deployment record. What it calls is then unknown }
+    Service:
+      allOf: [{ $ref: '#/components/schemas/ServiceSummary' }]
+      type: object
+      required: [operations, events, calls, subscribes, contracts, links, contacts]
+      properties:
+        operations: { type: array, description: IDs of the APIs it owns, items: { type: string } }
+        events: { type: array, description: Topics of the events it publishes, items: { type: string } }
+        calls: { type: array, description: IDs of the APIs it calls, items: { type: string } }
+        subscribes: { type: array, description: Topics it subscribes to, items: { type: string } }
+        contracts: { type: array, description: IDs of its contracts in the registry, items: { type: string } }
+        links: { type: array, items: { type: object, required: [title, url], properties: { title: { type: string }, url: { type: string, format: uri } } } }
+        contacts: { type: array, description: People to ask about the service. When the service names nobody these are the contacts of its team, items: { $ref: '#/components/schemas/Contact' } }
+    Contact:
+      oneOf:
+        - { type: object, required: [user, url], properties: { user: { type: string, description: GitLab user name }, url: { type: [string, 'null'], format: uri, description: GitLab profile. null when gitlabUrl is not set in catalog.yaml } } }
+        - { type: object, required: [email], properties: { email: { type: string, format: email } } }
+    VersionChange:
+      description: What changed from the version before, newest first. Only the newest 20 versions are compared
+      type: object
+      required: [version, createdAt, kind, breaking, details]
+      properties:
+        version: { type: string }
+        createdAt: { type: string, format: date-time }
+        kind: { type: string, enum: [added, changed] }
+        breaking: { type: boolean, description: True when code made from the version before may stop working }
+        details:
+          type: array
+          description: Changed fields. Empty when only a description or a condition of the API changed
+          items: { type: object, required: [part, kind, path], properties: { part: { type: string, enum: [parameter, request, response, body] }, kind: { type: string, enum: [added, changed, removed] }, path: { type: string } } }
+    OperationSummary:
+      type: object
+      required: [kind, id, service, name, summary, deprecated]
+      properties:
+        kind: { type: string, enum: [rest, graphql] }
+        id: { type: string }
+        service: { type: string }
+        name: { type: string, description: operationId of REST or the field name of GraphQL }
+        summary: { type: string }
+        team: { type: string }
+        address: { type: string, description: 'Method and path, or query, mutation or subscription' }
+        deprecated: { type: boolean }
+        personal: { type: boolean, description: 'True when the body or a response has personal data. Left out for GraphQL, which does not declare it' }
+    RestOperation:
+      allOf: [{ $ref: '#/components/schemas/OperationSummary' }]
+      type: object
+      required: [method, path, callers, parameters, responses, users, changes]
+      properties:
+        method: { type: string, enum: [GET, POST, PUT, PATCH, DELETE] }
+        path: { type: string }
+        description: { type: string }
+        callers: { type: [array, 'null'], description: Services allowed to call it. null means no limit, items: { type: string } }
+        parameters:
+          type: array
+          items: { type: object, required: [name, in, required], properties: { name: { type: string }, in: { type: string }, required: { type: boolean }, description: { type: string }, schema: { $ref: '#/components/schemas/JsonSchema' } } }
+        request: { $ref: '#/components/schemas/JsonSchema' }
+        responses:
+          type: array
+          items: { type: object, required: [status], properties: { status: { type: string }, description: { type: string }, schema: { $ref: '#/components/schemas/JsonSchema' } } }
+        users: { type: array, items: { $ref: '#/components/schemas/User' } }
+        changes: { type: array, items: { $ref: '#/components/schemas/VersionChange' } }
+    GraphqlOperation:
+      allOf: [{ $ref: '#/components/schemas/OperationSummary' }]
+      type: object
+      required: [type, returns, args, users]
+      properties:
+        type: { type: string, enum: [query, mutation, subscription] }
+        description: { type: string }
+        returns: { type: string }
+        args: { type: array, items: { type: object, required: [name, type, required], properties: { name: { type: string }, type: { type: string }, required: { type: boolean }, description: { type: string } } } }
+        users: { type: array, items: { $ref: '#/components/schemas/User' } }
+    EventSummary:
+      type: object
+      required: [id, owner, format, privacy]
+      properties:
+        id: { type: string, description: Topic address }
+        owner: { type: string, description: The service that publishes it }
+        team: { type: string }
+        purpose: { type: string }
+        format: { type: string, enum: [JSON, PROTOBUF] }
+        version: { type: [string, 'null'] }
+        privacy: { type: string, description: Highest level of personal data in the event. none when there is none }
+    Event:
+      allOf: [{ $ref: '#/components/schemas/EventSummary' }]
+      type: object
+      required: [key, partitions, retentionDays, compression, personalFields, schema, subscribers, changes]
+      properties:
+        key: { type: string }
+        partitions: { type: integer }
+        retentionDays: { type: number }
+        compression: { type: string }
+        personalFields: { type: array, items: { type: string } }
+        schema: { $ref: '#/components/schemas/JsonSchema' }
+        subscribers: { type: array, items: { $ref: '#/components/schemas/User' } }
+        changes: { type: array, items: { $ref: '#/components/schemas/VersionChange' } }
+    User:
+      description: A service that calls an API or subscribes to an event
+      type: object
+      required: [service, fields]
+      properties:
+        service: { type: string }
+        purpose: { type: string }
+        fields:
+          description: Fields the service reads. all means it declared every field, and null means it declared nothing
+          oneOf: [{ type: array, items: { type: string } }, { const: all }, { type: 'null' }]
+    RelationKind: { type: string, enum: [rest, graphql, event] }
+    Relation:
+      type: object
+      required: [kind, id, provider, consumer]
+      properties:
+        kind: { $ref: '#/components/schemas/RelationKind' }
+        id: { type: string, description: ID of the API or the topic }
+        provider: { type: string }
+        consumer: { type: string }
+        personal: { type: boolean }
+    SearchResult:
+      type: object
+      required: [type, id, name, matchedFields]
+      properties:
+        type: { type: string, enum: [service, operation, event, team] }
+        id: { type: string }
+        name: { type: string }
+        summary: { type: string }
+        service: { type: string }
+        team: { type: string }
+        matchedFields: { type: array, items: { type: string } }
+    ContractVersion:
+      type: object
+      required: [version, state, createdAt]
+      properties:
+        version: { type: string }
+        state: { type: string, enum: [ENABLED, DISABLED, DEPRECATED] }
+        createdAt: { type: string, format: date-time }
+    Proposal:
+      type: object
+      required: [name, contractId, service, revision, merged, updatedAt, readable, changes]
+      properties:
+        name: { type: string }
+        contractId: { type: string }
+        service: { type: string }
+        revision: { type: integer }
+        merged: { type: boolean }
+        reviewUrl: { type: string, format: uri, description: The MR where people leave comments }
+        updatedAt: { type: string, format: date-time }
+        readable: { type: boolean, description: 'False when the proposed spec could not be read, so changes is empty' }
+        changes:
+          type: array
+          description: REST APIs that differ from the registered spec. Empty after the proposal is merged
+          items: { type: object, required: [kind, id, summary], properties: { kind: { type: string, enum: [added, changed, removed] }, id: { type: string, description: operationId }, summary: { type: string } } }
+        mockUrl: { type: string, format: uri, description: Address of the mock server for this proposal }
+    Gap:
+      type: object
+      required: [kind, id]
+      properties:
+        kind: { type: string, enum: [serviceWithoutTeam, serviceWithoutDescription, serviceWithoutDomain, serviceWithoutDeployment, operationWithoutCaller, eventWithoutSubscriber] }
+        id: { type: string, description: 'ID of the service, API or event' }
+        team: { type: string }
+    SyncStatus:
+      type: object
+      required: [checkedAt, changedAt, stale]
+      properties:
+        checkedAt: { type: string, format: date-time, description: When the registry was last read without an error }
+        changedAt: { type: string, format: date-time, description: When the copy last changed }
+        stale: { type: boolean, description: True when the registry could not be read and the older copy is used }
+    JsonSchema: { type: object, description: A JSON Schema with its references resolved, additionalProperties: true }
+    Problem:
+      type: object
+      required: [status, title]
+      properties: { status: { type: integer }, title: { type: string }, detail: { type: string } }

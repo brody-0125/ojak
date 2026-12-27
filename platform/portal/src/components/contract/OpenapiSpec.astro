@@ -1,0 +1,36 @@
+---
+// REST API 명세 전체 보기
+import Text from '@/components/ui/Text.astro';
+import { link } from '@/lib/catalog/links';
+import type { Api, Schema } from '@/lib/catalog/types';
+import Operation from './Operation.astro';
+interface Props {
+  doc: Schema;
+  apis: Api[];
+}
+const { doc, apis } = Astro.props;
+const { t } = Astro.locals;
+const servers: { url: string }[] = doc.servers ?? [];
+---
+
+<h2>{t('nav.apis')}</h2>
+{servers.map(({ url }) => (
+  <p>
+    <Text of="spec.address" values={{ url }} />
+  </p>
+))}
+{apis.map((a) => (
+  <details>
+    <summary>
+      <code>
+        {a.method} {a.path}
+      </code>{' '}
+      {a.summary}
+    </summary>
+    {a.description && <p>{a.description}</p>}
+    <p>
+      <a href={link.api(a.id)}>{t('spec.useOperation')}</a>
+    </p>
+    <Operation api={a} />
+  </details>
+))}

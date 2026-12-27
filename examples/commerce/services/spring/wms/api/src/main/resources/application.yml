@@ -1,0 +1,18 @@
+server.port: ${PORT:8084}
+service.key: ${SERVICE_KEY}
+# 단말의 토큰을 발급하는 인증 서버
+auth.token-url: ${AUTH_TOKEN_URL:http://localhost:8180/realms/commerce/protocol/openid-connect/token}
+clients:
+  order: ${ORDER_URL:http://localhost:8082/api/v1}
+  shipping: ${SHIPPING_URL:http://localhost:8086/api/v1}
+spring:
+  application.name: wms
+  # 앞의 것은 Kafka와 추적의 공통 설정이고, 뒤의 것은 AsyncAPI에서 만든 전달 설정이다.
+  config.import: ["classpath:gateway.properties", "classpath:ojak-events.properties"]
+  threads.virtual.enabled: true
+  datasource: { url: "${DATABASE_URL:jdbc:postgresql://localhost:5503/app}", username: "${DATABASE_USER:app}", password: "${DATABASE_PASSWORD:temp}" }
+  sql.init: { mode: always, schema-locations: "classpath:support-schema.sql,classpath:schema.sql" }
+  jackson: { default-property-inclusion: non_null }
+  data.redis.url: ${REDIS_URL:redis://localhost:6603}
+# 추적만 내보낸다. 지표를 받는 수집기는 두지 않았다.
+management.otlp.metrics.export.enabled: false

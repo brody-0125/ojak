@@ -1,0 +1,15 @@
+# Configuration of Kkachi, the authentication proxy, in the Apicurio Pod. The first matching rule from the top applies, and a request that matches none is refused.
+listen: ":9080"
+upstream: http://127.0.0.1:8080
+health: /apis/registry/v3/system/info
+origins: [http://localhost:3100]
+jwt:
+  issuer: http://localhost:8180/realms/platform
+  jwks: http://keycloak:8180/realms/platform/protocol/openid-connect/certs
+  clients: [platform-portal, ojak-cli, ojak-ci-read, ojak-ci-propose, ojak-ci, ojak-mcp, kkamagwi]
+rules:
+  # People and CI come in with a JWT. Apicurio decides read and write permission by role.
+  - { path: /apis/registry/v3/**, methods: [GET, HEAD], access: jwt }
+  # Apicurio roles cannot tell groups apart. This stops the CI account that proposes from writing outside the proposal group.
+  - { path: /apis/registry/v3/groups/commerce-proposals/artifacts, methods: [POST], access: jwt }
+  - { path: /apis/registry/v3/**, access: jwt, clients: [platform-portal, ojak-cli, ojak-ci-read, ojak-ci, ojak-mcp, kkamagwi] }

@@ -1,0 +1,38 @@
+---
+// 드로어에 보이는 API의 요약. 페이지의 틀 없이 이 부분만 답한다.
+import Access from '@/components/contract/Access.astro';
+import Summary from '@/components/site/Summary.astro';
+import ApiPath from '@/components/ui/ApiPath.astro';
+import Details from '@/components/ui/Details.astro';
+import Row from '@/components/ui/DetailsRow.astro';
+import ServiceLinks from '@/components/ui/ServiceLinks.astro';
+import { link } from '@/lib/catalog/links';
+import { apiById } from '@/lib/catalog/store';
+export const partial = true;
+const { t } = Astro.locals;
+const api = apiById(Astro.params.id!);
+if (!api) return new Response(null, { status: 404 });
+---
+
+<Summary kind={t('search.typeApi')} name={api.summary} href={link.api(api.id)} map={link.map({ focus: api.id })}>
+  <Access api={api} slot="state" />
+  <ApiPath method={api.method} path={api.path} slot="about" />
+  <Details>
+    <Row name={t('common.service')}>
+      <a href={link.service(api.service)}>{api.service}</a>
+    </Row>
+    {api.team && (
+      <Row name={t('common.team')}>
+        <a href={link.team(api.team)}>{api.team}</a>
+      </Row>
+    )}
+    <Row name={t('mapPanel.operation')}>
+      <code>{api.operation}</code>
+    </Row>
+    <Row name={t('search.personalData')}>{t(api.personal ? 'search.included' : 'search.notIncluded')}</Row>
+    <Row name={t('common.usedBy')}>
+      <ServiceLinks of={api.users.map((u) => u.service)} />
+    </Row>
+  </Details>
+  {api.description && <p>{api.description}</p>}
+</Summary>

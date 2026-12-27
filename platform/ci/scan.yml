@@ -1,0 +1,53 @@
+# For the platform repository. In scheduled pipelines (once a day) and in MRs that change deployment settings, find known vulnerabilities of the deployed images.
+# Only vulnerabilities with a fixed version are reported. Some can be fixed only when the product releases a new image, so a failure warns without blocking the pipeline.
+platform:image-scan:
+  stage: test
+  image: { name: "aquasec/trivy:0.77.0", entrypoint: [""] }
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [platform/auth/**/*]
+  allow_failure: true
+  script:
+    - |
+      FAILED=0
+      for IMAGE in $(sed -n 's/^ *image: *//p' platform/auth/k8s/registry.yaml | grep : | sort -u); do
+        trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE" || FAILED=1
+      done
+      exit $FAILED
+
+# The mock server (seopdari) and the portal server (Kkamagwi) are images we build. Check the OS packages of their runtime images (the last FROM line) and the locked dependencies.
+platform:server-scan:
+  stage: test
+  image: { name: "aquasec/trivy:0.77.0", entrypoint: [""] }
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [platform/seopdari/**/*, platform/portal/**/*, platform/package-lock.json]
+  allow_failure: true
+  script:
+    - |
+      FAILED=0
+      for IMAGE in $(for FILE in platform/seopdari/Dockerfile platform/portal/Dockerfile; do sed -n 's/^FROM *//p' "$FILE" | tail -1; done | sort -u); do
+        trivy image --pkg-types os --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE" || FAILED=1
+      done
+      for LOCK in platform/seopdari platform/portal platform/package-lock.json; do
+        trivy fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$LOCK" || FAILED=1
+      done
+      exit $FAILED
+
+# Kkachi, the authentication proxy, is an image we build, so the check above does not cover it. Find vulnerabilities that the code and the standard library actually call.
+# Keep the Go version the same as kkachi/Dockerfile. If vuln.go.dev is not reachable from your network, set another address in the CI variable GOVULNDB.
+platform:kkachi-scan:
+  stage: test
+  image: golang:1.27-alpine
+  variables:
+    GOVULNDB: https://vuln.go.dev
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [platform/kkachi/**/*]
+  allow_failure: true
+  script:
+    - cd platform/kkachi
+    - go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -db "$GOVULNDB" ./...
