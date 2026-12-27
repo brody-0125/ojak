@@ -6,6 +6,11 @@ out=$(cd "${1:-release/npm}" && pwd)
 version=$(node -p "require('./platform/package.json').version")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+tar -tzf "$out/ojak-cli-$version.tgz" > "$tmp/cli-files"
+if grep -q '^package/runtime/node/' "$tmp/cli-files"; then
+  echo 'The CLI archive contains a copy of the separately distributed Node runtime.' >&2
+  exit 1
+fi
 npm install --prefix "$tmp" --no-audit --no-fund --ignore-scripts \
   "$out/ojak-cli-$version.tgz" "$out/ojak-runtime-$version.tgz"
 cli="$tmp/node_modules/.bin/ojak"
