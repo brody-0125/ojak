@@ -1,0 +1,88 @@
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Stable v1.x.y tag for the repository and Go module
+        required: true
+        type: string
+      publish:
+        description: Create both tags and the GitHub release. Leave unchecked to test existing tags.
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+env:
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  release:
+    if: inputs.publish && github.repository == 'brody-0125/ojak' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: Check the release commit and all four main workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v1\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$(git rev-parse origin/main)" == "$GITHUB_SHA" ]]
+          python3 tools/package-runtimes.py check "${TAG#v}"
+          for workflow in ci integration packages images; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA&per_page=1" --jq '.workflow_runs[0].conclusion')
+            [[ "$result" == success ]] || { echo "$workflow still needs to pass on $GITHUB_SHA"; exit 1; }
+          done
+      - name: Publish both tags together without replacing existing tags
+        run: |
+          set -euo pipefail
+          for ref in "$TAG" "platform/runtime/go/$TAG"; do
+            if git show-ref --verify --quiet "refs/tags/$ref"; then
+              [[ "$(git rev-parse "refs/tags/$ref^{commit}")" == "$GITHUB_SHA" ]]
+            else
+              git tag "$ref" "$GITHUB_SHA"
+            fi
+          done
+          [[ "$(bash tools/resolve-release-tag.sh "$TAG")" == "$GITHUB_SHA" ]]
+          git push --atomic origin "refs/tags/$TAG" "refs/tags/platform/runtime/go/$TAG"
+      - name: Publish the source release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG"
+            gh release create "$TAG" --verify-tag --target "$GITHUB_SHA" --title "Ojak $TAG" \
+              --notes "Ojak manages API and event contracts, generates clients, and checks compatibility before deployment.
+
+          [Changelog]($url/CHANGELOG.md) · [변경 이력]($url/CHANGELOG.ko.md) · [Release guide]($url/docs/releases.md)"
+          fi
+
+  consumers:
+    needs: release
+    if: always() && !cancelled() && github.repository == 'brody-0125/ojak' && github.ref == 'refs/heads/main' && (!inputs.publish || needs.release.result == 'success')
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [go, jvm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-go@v7
+        if: matrix.runtime == 'go'
+        with: { go-version-file: platform/runtime/go/go.mod, cache: false }
+      - uses: actions/setup-java@v6
+        if: matrix.runtime == 'jvm'
+        with: { distribution: temurin, java-version: 21 }
+      - run: bash tools/test-public-runtimes.sh "$TAG" "${{ matrix.runtime }}"

@@ -10,6 +10,10 @@ on:
         type: choice
         options: [verify, npm-runtime, npm-cli, ojak_kafka, ojak_http]
         default: verify
+      initial_rust:
+        description: Register a new crate for v1.0.0 using the temporary release environment secret.
+        type: boolean
+        default: false
       tag:
         description: Existing vX.Y.Z tag on main. Omit to verify the selected ref.
         type: string
@@ -31,10 +35,14 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
           TARGET: ${{ inputs.target }}
+          INITIAL_RUST: ${{ inputs.initial_rust }}
         run: |
           set -euo pipefail
           if [[ -n "$TARGET" && "$TARGET" != verify ]]; then
             [[ "$GITHUB_REPOSITORY" == brody-0125/ojak && "$GITHUB_REF" == refs/heads/main && -n "$TAG" ]]
+          fi
+          if [[ "$INITIAL_RUST" == true ]]; then
+            [[ "$TAG" == v1.0.0 && ( "$TARGET" == ojak_http || "$TARGET" == ojak_kafka ) ]]
           fi
           if [[ -n "$TAG" ]]; then
             revision=$(bash tools/resolve-release-tag.sh "$TAG")
@@ -144,9 +152,17 @@ jobs:
           npm publish "release/npm/ojak-${TARGET#npm-}-$VERSION.tgz" --ignore-scripts --access public --provenance
       - uses: rust-lang/crates-io-auth-action@v1
         id: crates
-        if: startsWith(inputs.target, 'ojak_')
+        if: startsWith(inputs.target, 'ojak_') && !inputs.initial_rust
       - name: Publish one crate through crates.io trusted publishing
-        if: startsWith(inputs.target, 'ojak_')
+        if: startsWith(inputs.target, 'ojak_') && !inputs.initial_rust
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.crates.outputs.token }}
         run: python3 tools/package-runtimes.py rust "$VERSION" --crate "$TARGET" --publish
+      - name: Register one new crate for the first release
+        if: inputs.initial_rust && inputs.tag == 'v1.0.0' && (inputs.target == 'ojak_http' || inputs.target == 'ojak_kafka')
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_INITIAL_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${CARGO_REGISTRY_TOKEN:?Set CRATES_IO_INITIAL_TOKEN in the release environment}"
+          python3 tools/package-runtimes.py rust "$VERSION" --crate "$TARGET" --publish

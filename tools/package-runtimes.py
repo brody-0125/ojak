@@ -93,6 +93,8 @@ publish = ["crates-io"]'''
 
 
 def package_crate(path, name, args, dependencies):
+    # Keep registry credentials out of dependency builds and tests.
+    token = os.environ.pop('CARGO_REGISTRY_TOKEN', None)
     target = path.parent / 'target'
     env = {'CARGO_TARGET_DIR': str(target)}
     # Cargo updates the root name in the temporary lockfile. Preserve the dependency graph.
@@ -116,7 +118,10 @@ def package_crate(path, name, args, dependencies):
     args.out.mkdir(exist_ok=True, parents=True)
     print(shutil.copyfile(artifact, args.out / artifact.name))
     if args.publish:
-        run(path, *publish, **env)
+        if token:
+            env['CARGO_REGISTRY_TOKEN'] = token
+        # The same sources passed cargo test, publish --dry-run and package above.
+        run(path, *publish, '--no-verify', **env)
 
 
 def main():

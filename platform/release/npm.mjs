@@ -32,8 +32,8 @@ const published = {
 const tmp = mkdtempSync(join(tmpdir(), 'ojak-npm-'));
 const run = (command, args, cwd) => execFileSync(command, args, { cwd, encoding: 'utf8' }).trim();
 function stage(input, directory, name, description) {
-  const dir = join(tmp, directory);
-  mkdirSync(dir, { recursive: true });
+  // The runtime sits inside the CLI source tree. Give each archive its own staging root.
+  const dir = mkdtempSync(join(tmp, 'stage-'));
   run('tar', ['-xzf', input, '--strip-components=1', '-C', dir]);
   const manifest = join(dir, 'package.json');
   const pkg = json(manifest);

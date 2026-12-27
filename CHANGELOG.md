@@ -6,8 +6,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-27
+
 ### Added
 
+- The [release guide](docs/releases.md) covers verification and publication of the CLI and TypeScript runtime on npm, two Rust crates, the Go module, the JVM runtime on JitPack and three GHCR images.
 - CLI and MCP deployment reports include `verdict` and `allowed`. See the [decision table](docs/compatibility.md).
 - Run `bash tools/test-local.sh` to test the CLI, MCP, Seopdari, portal and packaged modules without Docker. Run `bash tools/test-integration.sh` for Docker integration tests.
 - The [distribution guide](docs/distribution.md) lists build tools, package formats and required services.
@@ -21,6 +24,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- The CLI tarball no longer includes a duplicate copy of the separately packaged TypeScript runtime.
 - A check with no integrations no longer prints a positive compatibility message.
 - Architecture tests now check hyphenated adapter names such as `example-client`.
 - Deployment checks reject malformed records. The CLI rejects blank revisions before writing deployment records.

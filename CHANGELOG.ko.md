@@ -6,8 +6,11 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-27
+
 ### 추가
 
+- [릴리스 절차](docs/releases.ko.md)에 CLI와 TypeScript 런타임의 npm 패키지, Rust 크레이트 두 개, Go 모듈, JitPack의 JVM 런타임, GHCR 이미지 세 개의 검증 및 발행 방법을 정리했습니다.
 - CLI와 MCP의 배포 검사 결과에 `verdict`와 `allowed`를 추가했습니다. [판정 기준](docs/compatibility.ko.md)을 참고하세요.
 - `bash tools/test-local.sh`로 Docker 없이 CLI, MCP, 섶다리, 포털과 패키지를 검사합니다. Docker 통합 테스트는 `bash tools/test-integration.sh`로 실행합니다.
 - [배포 가이드](docs/distribution.ko.md)에 빌드 도구, 패키지 형식, 필요한 서비스를 정리했습니다.
@@ -21,6 +24,7 @@
 
 ### 수정
 
+- CLI 압축 파일에 별도 배포하는 TypeScript 런타임이 중복으로 들어가던 문제를 수정했습니다.
 - 비교 대상이 없을 때 CLI가 호환성을 확인한 것처럼 안내하던 문제를 수정했습니다.
 - 아키텍처 테스트가 `example-client`처럼 하이픈을 포함한 어댑터 이름도 검사합니다.
 - 배포 검사에서 형식이 잘못된 기록을 거부합니다. CLI는 배포 기록을 저장하기 전에 빈 리비전을 거부합니다.

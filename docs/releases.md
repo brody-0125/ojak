@@ -2,7 +2,7 @@
 
 [한국어](releases.ko.md)
 
-Use the [distribution guide](distribution.md) for the local commerce workspace and private GitLab packages. This guide covers public release candidates. The version below is an example. Confirm that each artifact exists before recommending it to consumers.
+Use the [distribution guide](distribution.md) for the local commerce workspace and private GitLab packages. The steps below use `v1.0.0` for the first public release. Verify that each package and image is available before recommending it to consumers.
 
 ## Public coordinates
 
@@ -34,16 +34,46 @@ bash tools/test-images.sh
 
 Inspect the two tarballs in `release/npm` and the two crates in `release/rust`. The JVM check resolves the published POM in a separate consumer project using a temporary local Maven repository. The Go check tests an isolated module and four consumers. The image check runs three entrypoints on a private Docker network, checks their health responses, then removes the test containers.
 
-## Configure publishing once
+## Prepare the release
 
-1. Verify control of the npm scope and both crate names. Complete the first publication for each registry when required. Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) and [crates.io trusted publishing](https://crates.io/docs/trusted-publishing) for `brody-0125/ojak`, workflow `packages.yml`, environment `release`. Grant direct npm publication if you intend to use this workflow.
-2. Create the `release` environment in GitHub, restrict it to `main` and configure required reviewers if you need a separate approval. A workflow reference alone does not require review.
-3. Allow the repository to write its packages on GHCR. After first publication, verify the visibility of each image and test unauthenticated pulls before announcing public access.
+1. Align the versions in the package manifests, runtime policy, crate lockfiles and documentation. Verify access to the `@ojak` npm scope and the two crate names.
+2. Create the `release` environment in GitHub. Restrict deployments to `main` and configure required reviewers if you want an approval step. Allow this repository to publish its packages to GHCR.
+3. Merge the release changes. On the latest commit of `main`, wait for successful push runs of CI, Contract integration, Packages and Images. The Release workflow checks all four results. Review any connected GitLab pipelines before publishing the Go tag.
 
-## Publish one version
+## Create the tags and GitHub release
 
-1. Merge the version changes after CI, contract integration, package and image checks pass. Update the package manifests, runtime policy, crate lockfiles and version examples together.
-2. To release the Go and JVM packages, tag the same commit at the tip of `main` with both `v1.0.0` and `platform/runtime/go/v1.0.0`. The second tag is required by the Go module path. Verify both resolutions in fresh consumer projects. Review any connected GitLab pipelines before pushing the Go tag.
-3. In GitHub Actions, run **Packages** from `main` with `tag=v1.0.0` and `target=verify`. For publication, run once per target. Publish `npm-runtime`, `ojak_kafka` and `ojak_http` before `npm-cli`. The npm job checks that the workflow commit matches the tag for provenance. The default target only verifies.
-4. Run **Images** from `main` with the same tag. Set `publish=true` only for publication. The workflow rechecks the tag and loads the tested images. It stops if a target tag already exists.
-5. Check the registry versions and digests, then install the CLI and each runtime in a clean project. If a partial publication fails, inspect the registry first. Retry missing packages individually. Use a new version to correct an existing artifact.
+Run [Release](../.github/workflows/release.yml) manually from `main` with `tag=v1.0.0` and `publish=true`. The workflow pushes `v1.0.0` and `platform/runtime/go/v1.0.0` together in one atomic operation. It then creates the GitHub release. The Go module needs the second tag because it lives in a subdirectory.
+
+The workflow tests both tags in fresh projects using the public Go module proxy and JitPack. If a check fails, the tags and GitHub release remain in place. Run Release again with the default `publish=false` to test the existing tags without creating anything.
+
+Run [Packages](../.github/workflows/packages.yml) from `main` with `tag=v1.0.0` and the default `target=verify`. Check that the tagged packages pass before publishing any of them.
+
+## Publish the first packages
+
+### Register the Rust crates
+
+1. Verify your email on crates.io. Create a short-lived [API token](https://crates.io/settings/tokens) with permission to publish new crates. Store it as the `CRATES_IO_INITIAL_TOKEN` secret in the GitHub `release` environment.
+2. Run Packages twice from `main` with `tag=v1.0.0` and `initial_rust=true`. Select `target=ojak_http` for one run and `target=ojak_kafka` for the other. The workflow accepts this option only for these two targets at `v1.0.0`.
+3. Confirm both versions on crates.io. Revoke the token and delete the GitHub environment secret.
+
+### Publish the npm tarballs
+
+Extract the `npm-candidates` artifact from the successful Packages run into `release/npm`. Sign in to the public npm registry with the npm CLI using an account with publish access to `@ojak`. From the repository root, verify the account and publish the tested runtime before the CLI.
+
+```sh
+npm whoami --registry=https://registry.npmjs.org/
+npm publish ./release/npm/ojak-runtime-1.0.0.tgz --ignore-scripts --access public
+npm publish ./release/npm/ojak-cli-1.0.0.tgz --ignore-scripts --access public
+```
+
+Confirm both versions on npm. Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for each package and [crates.io trusted publishing](https://crates.io/docs/trusted-publishing) for each crate. Use repository `brody-0125/ojak`, workflow `packages.yml` and environment `release`. Grant the workflow direct publishing access on npm.
+
+## Publish subsequent package versions
+
+After the new tags pass verification, run Packages once per target on `main` with the new `tag`. Leave `initial_rust=false` so the workflow uses OpenID Connect (OIDC). Publish `npm-runtime`, `ojak_kafka` and `ojak_http` before `npm-cli`. For npm provenance, the workflow commit must match the tagged commit.
+
+## Publish and verify the images
+
+Run [Images](../.github/workflows/images.yml) from `main` with the release tag and `publish=true`. It verifies the tag, loads the tested images and stops if any target tag already exists. Check the three digests in the workflow summary. After first publication, verify image visibility and test anonymous pulls before announcing public access.
+
+Install the CLI and each runtime in a clean project. If publication stops partway through, inspect the registries and retry only missing packages. Release a new version to correct a published artifact.

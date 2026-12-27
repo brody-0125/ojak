@@ -2,7 +2,7 @@
 
 [English](releases.md)
 
-커머스 예시와 GitLab 비공개 패키지 설정은 [배포 가이드](distribution.ko.md)를 참고하세요. 이 문서는 공개 발행 후보를 만드는 방법을 설명합니다. 아래 버전은 예시입니다. 설치 방법을 안내하기 전에 각 저장소에 해당 버전이 있는지 확인하세요.
+커머스 예시와 GitLab 비공개 패키지 설정은 [배포 가이드](distribution.ko.md)를 참고하세요. 첫 공개 버전인 `v1.0.0`을 기준으로 릴리스 절차를 설명합니다. 설치 방법을 안내하기 전에 각 레지스트리에서 해당 버전의 패키지와 이미지를 받을 수 있는지 확인하세요.
 
 ## 공개 패키지와 이미지 이름
 
@@ -34,16 +34,46 @@ bash tools/test-images.sh
 
 `release/npm`의 압축 파일 두 개와 `release/rust`의 크레이트 두 개를 확인하세요. JVM 검사는 임시 Maven 저장소에 게시한 POM을 별도 프로젝트에서 읽어 의존성을 확인합니다. Go 검사는 모듈을 별도 폴더에 복사해 테스트한 다음 소비 서비스 네 개를 검사합니다. 이미지 검사는 격리된 Docker 네트워크에서 세 서버를 실행하고 상태 확인 요청의 응답을 검사한 뒤 테스트 컨테이너를 정리합니다.
 
-## 최초 발행 설정
+## 릴리스 준비
 
-1. npm 스코프와 크레이트 두 개의 이름을 사용할 권한을 확인합니다. 레지스트리가 최초 수동 발행을 요구하면 먼저 해당 절차를 마칩니다. [npm](https://docs.npmjs.com/trusted-publishers/)과 [crates.io](https://crates.io/docs/trusted-publishing)에서 신뢰할 수 있는 게시자로 저장소 `brody-0125/ojak`, 워크플로 `packages.yml`, 환경 `release`를 지정합니다. 이 워크플로로 npm에 직접 발행하려면 해당 권한을 부여합니다.
-2. GitHub에서 `release` 환경을 만들고 배포 브랜치를 `main`으로 제한합니다. 별도 승인이 필요하면 필수 검토자를 지정합니다. 워크플로에서 환경을 참조해도 필수 검토자를 별도로 지정해야 승인 절차가 적용됩니다.
-3. 저장소가 GHCR에 패키지를 게시할 수 있게 설정합니다. 첫 발행 후 이미지별 공개 범위를 확인하고 로그인 없이 이미지를 내려받을 수 있는지 검증한 다음 사용자에게 알립니다.
+1. 패키지 명세, 런타임 정책, 크레이트 잠금 파일과 문서의 버전을 맞춥니다. npm의 `@ojak` 스코프와 크레이트 이름 두 개를 사용할 권한이 있는지 확인합니다.
+2. GitHub에 `release` 환경을 만들고 배포 브랜치를 `main`으로 제한합니다. 별도 승인이 필요하면 필수 검토자를 지정합니다. 이 저장소에 GHCR 패키지 발행 권한을 부여합니다.
+3. 릴리스 변경 사항을 병합합니다. `main`의 최신 커밋을 푸시할 때 실행된 CI, Contract integration, Packages, Images가 모두 통과할 때까지 기다립니다. Release 워크플로는 이 네 가지 결과를 확인합니다. Go 태그를 푸시하기 전에 연결된 GitLab 파이프라인도 확인합니다.
 
-## 버전별 발행
+## 태그와 GitHub 릴리스 생성
 
-1. 패키지 명세, 런타임 정책, 크레이트 잠금 파일, 문서의 버전 예시를 함께 수정합니다. CI와 계약 통합 테스트, 패키지 및 이미지 검사를 통과하면 병합합니다.
-2. Go와 JVM 릴리스를 공개할 시점에 `main`의 최신 커밋에 `v1.0.0`과 `platform/runtime/go/v1.0.0` 태그를 함께 붙입니다. Go 모듈 경로에 하위 디렉터리가 있어 두 번째 태그가 필요합니다. 두 패키지를 새 소비 프로젝트에서 각각 받아 봅니다. Go 태그를 푸시하기 전에 연결된 GitLab 파이프라인도 확인합니다.
-3. GitHub Actions에서 **Packages**를 선택하고 `main`에서 `tag=v1.0.0`, `target=verify`로 검증합니다. 발행할 때는 대상별로 한 번씩 실행합니다. `npm-runtime`, `ojak_kafka`, `ojak_http`를 먼저 발행하고 마지막에 `npm-cli`를 발행합니다. npm 작업은 빌드 출처를 확인하기 위해 워크플로의 커밋과 태그가 일치하는지 검사합니다. 기본값으로 실행하면 검증만 합니다.
-4. 같은 태그로 `main`에서 **Images**를 실행합니다. 발행할 때만 `publish=true`를 지정합니다. 태그를 재확인하고 검증한 이미지를 불러옵니다. 대상 태그가 이미 존재하면 중단합니다.
-5. 레지스트리에서 버전과 다이제스트를 확인하고 새 프로젝트에 CLI와 각 런타임을 설치합니다. 일부 발행이 실패하면 레지스트리를 먼저 확인합니다. 빠진 패키지만 개별적으로 재시도합니다. 이미 발행한 산출물을 고칠 때는 새 버전을 사용합니다.
+GitHub Actions에서 `main`을 선택하고 `tag=v1.0.0`, `publish=true`로 [Release](../.github/workflows/release.yml)를 수동 실행합니다. 워크플로는 `v1.0.0`과 `platform/runtime/go/v1.0.0` 태그를 한 번에 푸시합니다. 둘 중 하나라도 실패하면 두 태그 모두 변경하지 않습니다. 푸시가 성공하면 GitHub 릴리스를 만듭니다. Go 모듈이 하위 디렉터리에 있어 두 번째 태그가 필요합니다.
+
+이어서 워크플로는 새 프로젝트에서 공개 Go 모듈 프록시와 JitPack을 통해 각 런타임을 받아 테스트합니다. 테스트가 실패해도 태그와 GitHub 릴리스는 그대로 남습니다. 기존 태그만 다시 검사하려면 `publish=false` 기본값으로 Release를 실행합니다.
+
+`main`에서 `tag=v1.0.0`과 기본값 `target=verify`로 [Packages](../.github/workflows/packages.yml)를 실행합니다. 태그에 해당하는 패키지가 검증을 통과하면 발행합니다.
+
+## 패키지 최초 발행
+
+### Rust 크레이트 등록
+
+1. crates.io에서 이메일 인증을 마칩니다. 새 크레이트를 발행할 권한이 있는 단기 [API 토큰](https://crates.io/settings/tokens)을 만듭니다. GitHub의 `release` 환경에 `CRATES_IO_INITIAL_TOKEN`이라는 이름으로 시크릿을 등록합니다.
+2. `main`에서 `tag=v1.0.0`, `initial_rust=true`로 Packages를 두 번 실행합니다. 한 번은 `target=ojak_http`를, 다른 한 번은 `target=ojak_kafka`를 선택합니다. 이 옵션은 `v1.0.0`의 두 크레이트를 발행할 때만 사용할 수 있습니다.
+3. crates.io에서 두 크레이트의 버전을 확인합니다. 토큰을 폐기하고 GitHub 환경에서 시크릿을 삭제합니다.
+
+### npm 압축 파일 발행
+
+Packages 검증이 성공하면 해당 실행의 `npm-candidates`를 내려받아 `release/npm`에 압축을 풉니다. npm CLI로 공개 npm 레지스트리에 로그인합니다. `@ojak`에 발행할 권한이 있는 계정을 사용합니다. 저장소 루트에서 계정을 확인한 뒤 검증한 런타임과 CLI를 차례로 발행합니다.
+
+```sh
+npm whoami --registry=https://registry.npmjs.org/
+npm publish ./release/npm/ojak-runtime-1.0.0.tgz --ignore-scripts --access public
+npm publish ./release/npm/ojak-cli-1.0.0.tgz --ignore-scripts --access public
+```
+
+npm에서 두 패키지의 버전을 확인합니다. [npm 패키지](https://docs.npmjs.com/trusted-publishers/)와 [crates.io 크레이트](https://crates.io/docs/trusted-publishing)마다 신뢰할 수 있는 게시자를 설정합니다. 저장소는 `brody-0125/ojak`, 워크플로는 `packages.yml`, 환경은 `release`로 지정합니다. npm에서는 워크플로에 직접 발행 권한을 부여합니다.
+
+## 후속 버전 발행
+
+새 태그가 검증을 통과하면 `main`에서 `tag`에 새 버전의 태그를 지정하고 대상별로 Packages를 한 번씩 실행합니다. `initial_rust=false`를 유지하면 워크플로가 OpenID Connect(OIDC)로 인증합니다. `npm-runtime`, `ojak_kafka`, `ojak_http`를 먼저 발행하고 마지막에 `npm-cli`를 발행합니다. npm이 빌드 출처를 확인할 수 있도록 워크플로의 커밋과 태그가 가리키는 커밋이 일치해야 합니다.
+
+## 이미지 발행과 검증
+
+`main`에서 릴리스 태그와 `publish=true`를 지정하고 [Images](../.github/workflows/images.yml)를 실행합니다. 워크플로는 태그를 재확인하고 검증한 이미지를 불러옵니다. 대상 태그가 하나라도 이미 있으면 발행을 중단합니다. 워크플로 요약에서 다이제스트 세 개를 확인합니다. 처음 발행한 뒤에는 이미지별 공개 범위를 확인하고 로그인 없이 내려받을 수 있는지 테스트한 다음 사용자에게 알립니다.
+
+새 프로젝트에 CLI와 각 런타임을 설치합니다. 발행이 도중에 멈추면 레지스트리를 확인하고 빠진 패키지만 다시 발행합니다. 이미 발행한 파일을 수정하려면 새 버전을 사용합니다.
