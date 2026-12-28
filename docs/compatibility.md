@@ -17,6 +17,8 @@ For request bodies and parameters restricted to integers, Ojak compares the effe
 
 For strict request checks, `oneOf` requires exactly one matching branch and `anyOf` requires at least one. Ojak checks every value in supported finite `enum` and `const` domains, including values that are covered by different branches. It blocks a changed request when a checked old-valid value fails the new schema. If potentially overlapping branches cannot be resolved and the ordinary comparison has no findings, Ojak emits a warning to check exclusivity. This is a bounded check, not a proof for arbitrary composed schemas, recursive or flattened references, patterns or formats. Generated response and event decoding retain their existing behavior.
 
+For OpenAPI 3.1 request Schema Objects, supported bounds and field constraints next to `$ref` apply together with the reference. The check preserves local recursive-edge constraints and reports unsupported adjacent assertions for review. See the [supported scope](../platform/docs/compatibility.md#what-ojak-compares-itself); this does not establish compatibility for arbitrary JSON Schema compositions.
+
 ## Handle errors in CI
 
 A completed CLI check exits with code 0 if the policy permits deployment and 1 if it denies deployment. An unknown environment or malformed deployment record can also cause failure. Require a valid report and check `allowed` before deploying. If your workflow needs proof of compatibility, also require `verdict` to be `COMPATIBLE`.
