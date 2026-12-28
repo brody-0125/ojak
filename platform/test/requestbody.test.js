@@ -53,3 +53,37 @@ test('call_mock은 요청을 보내기 전에 본문의 문제와 스펙의 예�
   await assert.rejects(call({ items: [{ skuId: 'a', qty: 1 }] }), /body differs from the spec: items\[0\]\.qty is not in the spec; .*A body with the examples in the spec: \{"items":\[\{"skuId":"SKU-10023"/);
   await assert.rejects(call(), /it is required/);
 });
+
+test('Request diagnostics preserve decoded keys and typed path segments', () => {
+  const number = { type: 'integer' };
+  const object = (properties) => ({ type: 'object', properties });
+  const schema = object({
+    'region/zone': number, 'display~name': number, '~1': number,
+    'a.b': number, a: object({ b: number }),
+    attributes: object({ '0': number }), rows: { type: 'array', items: object({ count: number }) },
+    'rows[0]': number, '': number,
+  });
+  const invalid = {
+    'region/zone': 'x', 'display~name': 'x', '~1': 'x',
+    'a.b': 'x', a: { b: 'x' }, attributes: { '0': 'x' }, rows: [{ count: 'x' }],
+    'rows[0]': 'x', '': 'x',
+  };
+  const expected = ['["region/zone"]', '["display~name"]', '["~1"]', '["a.b"]', 'a.b',
+    'attributes["0"]', 'rows[0].count', '["rows[0]"]', '[""]'].map((p) => p + ' must be integer');
+  assert.deepEqual(bodyProblems({}, op(schema), invalid).sort(), expected.sort());
+  assert.deepEqual(bodyProblems({}, op(schema), {
+    'region/zone': 1, 'display~name': 1, '~1': 1, 'a.b': 1, a: { b: 1 },
+    attributes: { '0': 1 }, rows: [{ count: 1 }], 'rows[0]': 1, '': 1,
+  }), []);
+});
+
+test('Unknown field diagnostics distinguish literal and nested members', () => {
+  const schema = { type: 'object', properties: {
+    a: { type: 'object', properties: { known: { type: 'integer' } } },
+    attributes: { type: 'object', properties: { known: { type: 'integer' } } },
+    rows: { type: 'array', items: { type: 'object', properties: { known: { type: 'integer' } } } },
+  } };
+  const payload = { 'a.b': 1, a: { b: 1 }, attributes: { '0': 1 }, rows: [{ 'x/y': 1 }], '': 1 };
+  assert.deepEqual(bodyProblems({}, op(schema), payload).sort(),
+    ['["a.b"]', 'a.b', 'attributes["0"]', 'rows[0]["x/y"]', '[""]'].map((p) => p + ' is not in the spec').sort());
+});

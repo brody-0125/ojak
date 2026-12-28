@@ -322,3 +322,30 @@ test('CLI and MCP retain reachable bounded tuple request checks', async (t) => {
     assert.deepEqual(report.contracts.map(({ id, service, problems }) => [id, service, problems.map(({ path, level }) => [path, level])]), path ? [['provider-openapi', 'consumer', [[path, 'block']]]] : []);
   }
 });
+
+test('MCP mock diagnostics identify distinct literal and nested request fields without contacting a mock', async (t) => {
+  const { home, env, calls, address } = await fixture(t);
+  mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+  mkdirSync(join(home, 'platform'));
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: provider\nlanguage: typescript\noutput: src\n');
+  const num = { type: 'integer' };
+  const spec = { openapi: '3.0.3', info: { title: 'Fixture', version: '1.0.0' },
+    paths: { '/x': { post: { operationId: 'x', requestBody: { required: true, content: { 'application/json': {
+      schema: { type: 'object', properties: { 'a.b': num, a: { type: 'object', properties: { b: num } }, 'region/zone': num } },
+    } } }, responses: { 204: { description: 'No content' } } } } } };
+  writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify(spec));
+  const client = new Client({ name: 'mock-path-integration', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'],
+    env: { ...env, MOCK_SERVER_URL: address }, cwd: home }));
+  t.after(() => client.close());
+  const result = await client.callTool({ name: 'call_mock', arguments: { id: 'provider-openapi', operation: 'x',
+    body: { 'a.b': 'x', a: { b: 'x' }, 'region/zone': 'x' } } });
+  assert.equal(result.isError, true, JSON.stringify(result));
+  const message = result.content[0].text;
+  assert.match(message, /body differs from the spec/);
+  assert.ok(message.includes('["a.b"] must be integer'), message);
+  assert.ok(message.includes('a.b must be integer'), message);
+  assert.ok(message.includes('["region/zone"] must be integer'), message);
+  assert.deepEqual(calls, []);
+});
