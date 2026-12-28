@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { Client } from '@modelcontextprotocol/client';
 import { buildSchema, validateSchema } from 'graphql';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
@@ -31,8 +32,12 @@ async function fixture(t) {
     if (state.graphql && url.pathname.endsWith('/artifacts/example-graphql/versions/1/content')) return res.writeHead(200, { 'content-type': 'text/plain' }).end(state.graphql);
     if (state.contract && url.pathname.endsWith('/artifacts/provider-openapi')) return json({ artifactType: 'OPENAPI', labels: { owner: 'provider' } });
     if (state.contract && url.pathname.endsWith('/artifacts/provider-openapi/versions/1/content')) return json(state.contract);
-    if (url.pathname.endsWith('/search/versions')) return json({ versions: [], count: 0 });
+    if (url.pathname.endsWith('/search/versions')) {
+      if (state.publishedContract && url.searchParams.get('groupId') === 'local-tests') return json({ versions: [{ artifactId: 'provider-openapi', version: '1', globalId: 1, state: 'ENABLED', createdOn: '2026-01-01T00:00:00Z' }], count: 1 });
+      return json({ versions: [], count: 0 });
+    }
     if (url.pathname.endsWith('/search/artifacts')) {
+      if (state.publishedContract && url.searchParams.get('groupId') === 'local-tests') return json({ artifacts: [{ artifactId: 'provider-openapi', artifactType: 'OPENAPI', labels: { owner: 'provider' } }], count: 1 });
       return json(url.searchParams.has('labels') ? state.artifacts : { artifacts: [], count: 0 });
     }
     return json({ error: 'unexpected request' }, 400);
@@ -394,3 +399,62 @@ test('MCP mock diagnostics identify distinct literal and nested request fields w
   assert.ok(message.includes('["region/zone"] must be integer'), message);
   assert.deepEqual(calls, []);
 });
+
+// Read only synthetic registry records through the same catalog and JSON route as the portal.
+for (const published of [false, true]) {
+  test(`Portal combines active REST field declarations (${published ? 'external' : 'local'})`, async (t) => {
+    const { home, env, state, calls } = await fixture(t);
+    mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+    mkdirSync(join(home, 'platform'));
+    writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+    const op = (operationId) => ({ get: { operationId, responses: { 200: { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: { name: { type: 'string' }, price: { type: 'integer' } } } } } } } } });
+    state.contract = { openapi: '3.1.0', info: { title: 'Fixture', version: '1.0.0' }, paths: { '/product': op('getProduct'), '/other': op('getOther') } };
+    writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify(state.contract));
+    state.publishedContract = published;
+    state.artifacts = { artifacts: [{ artifactId: 'prod.consumer' }], count: 1 };
+    const record = (revision, fields, operations = ['getProduct']) => ({ service: 'consumer', env: 'prod', revision, consumes: { 'provider-openapi': '1' }, provides: {}, uses: { apis: [{ id: 'provider-openapi', service: 'provider', operations, ...(fields === undefined ? {} : { fields }) }], events: {}, queries: [] } });
+    const read = async (running, local) => {
+      state.record = { service: 'consumer', env: 'prod', running };
+      if (!published) writeFileSync(join(home, 'ojak.yaml'), `service: consumer\nuses:\n  provider:\n    apis:\n      getProduct: ${JSON.stringify(local)}\n`);
+      const source = `import { openEverything } from ${JSON.stringify(new URL('../lib/catalog.js', import.meta.url).href)};
+        import { portalData } from ${JSON.stringify(new URL('../lib/portal.js', import.meta.url).href)};
+        import { answer } from ${JSON.stringify(new URL('../lib/portal-api.js', import.meta.url).href)};
+        const data = portalData(await openEverything('prod', { published: ${published} }));
+        const snapshot = data.apis.map(({ id, users }) => [id, users]);
+        const api = await Promise.all(data.apis.map(async ({ id }) => {
+          const response = await answer(data, {}, '/operations/' + id, new URLSearchParams());
+          return [id, response.status, JSON.parse(response.body).users];
+        }));
+        console.log(JSON.stringify({ snapshot, api }));`;
+      const out = await new Promise((resolve, reject) => execFile(process.execPath, ['--input-type=module', '-e', source], { cwd: home, env: { ...env, OJAK_ROOT: home }, timeout: 20000 }, (error, stdout, stderr) => error ? reject(new Error(stderr, { cause: error })) : resolve(JSON.parse(stdout))));
+      assert.deepEqual(out.api, out.snapshot.map(([id, users]) => [id, 200, users]));
+      const fieldsOf = (id) => out.snapshot.find(([name]) => name === 'provider.' + id)[1].find(u => u.service === 'consumer')?.fields;
+      const normal = (fields) => Array.isArray(fields) ? [...fields].sort() : fields;
+      return [normal(fieldsOf('getProduct')), normal(fieldsOf('getOther'))];
+    };
+    const old = record('v1', { getProduct: ['name'], getOther: ['name'] }, ['getProduct', 'getOther']);
+    const next = record('v2', { getProduct: ['price'] });
+    const cases = [
+      ['two revisions', [old, next], ['price'], [['name', 'price'], ['name']]],
+      ['reversed', [next, old], ['price'], [['name', 'price'], ['name']]],
+      ['duplicate fields', [record('v1', { getProduct: ['price', 'name'] }), next], ['price'], [['name', 'price'], undefined]],
+      ['all', [record('v1', { getProduct: 'all' }), next], ['price'], ['all', undefined]],
+      ['unknown operation fields', [record('v1', {}), next], ['price'], [null, undefined]],
+      ['unknown field map', [record('v1', undefined), next], ['price'], [null, undefined]],
+      ['operation absent', [record('v1', { getOther: ['name'] }, ['getOther']), next], ['price'], [['price'], ['name']]],
+      ['retired old revision', [next], ['price'], [['price'], undefined]],
+      ['unknown latest', [old, record('v2', {})], ['price'], [null, ['name']]],
+      ['all latest', [old, record('v2', { getProduct: 'all' })], ['price'], ['all', ['name']]],
+      ['unknown and all', [record('v1', {}), record('v2', { getProduct: 'all' })], ['price'], [null, undefined]],
+      ['single unknown field map', [record('v1', undefined)], ['price'], [null, undefined]],
+      ...(!published ? [['current local declaration', [old], ['price'], [['name', 'price'], ['name']]]] : []),
+    ];
+    const results = [];
+    for (const [name, running, local, expected] of cases) {
+      const actual = await read(running, local);
+      results.push({ name, expected, actual });
+    }
+    assert.deepEqual(results.filter(({ expected, actual }) => !isDeepStrictEqual(expected, actual)), [], JSON.stringify(results));
+    assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token')));
+  });
+}

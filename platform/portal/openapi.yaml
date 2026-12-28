@@ -396,7 +396,7 @@ components:
         service: { type: string }
         purpose: { type: string }
         fields:
-          description: Fields the service reads. all means it declared every field, and null means it declared nothing
+          description: Declared fields the service reads. all means it declared every field, and null means field usage is unknown
           oneOf: [{ type: array, items: { type: string } }, { const: all }, { type: 'null' }]
     RelationKind: { type: string, enum: [rest, graphql, event] }
     Relation:

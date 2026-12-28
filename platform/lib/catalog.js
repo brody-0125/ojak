@@ -75,7 +75,17 @@ const stillUsed = (apis, running) => {
   const merged = new Map(apis.map((a) => [a.id, a]));
   for (const old of running.flatMap((r) => r.uses?.apis ?? [])) {
     const now = merged.get(old.id) ?? { ...old, operations: [], fields: {} };
-    merged.set(old.id, { ...now, operations: [...new Set([...now.operations, ...old.operations])], fields: { ...old.fields, ...now.fields } });
+    const operations = [...new Set([...now.operations, ...old.operations])];
+    const fields = Object.fromEntries(operations.map((id) => {
+      const current = now.fields?.[id], previous = old.fields?.[id];
+      if (!now.operations.includes(id)) return [id, previous];
+      if (!old.operations.includes(id)) return [id, current];
+      // No declaration is unknown, not an empty list of fields.
+      if (current == null || previous == null) return [id, undefined];
+      if (current === 'all' || previous === 'all') return [id, 'all'];
+      return [id, [...new Set([...current, ...previous])]];
+    }));
+    merged.set(old.id, { ...now, operations, fields });
   }
   return [...merged.values()];
 };

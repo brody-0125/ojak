@@ -12,6 +12,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- The portal preserves REST response fields declared by all active consumer revisions, including unknown declarations during rolling deployment.
 - GraphQL contract inspection distinguishes same-named query and mutation root fields; use `RootType.field` to select one when a bare name is ambiguous.
 - Mock request body diagnostics preserve literal JSON property names, including escaped characters and numeric object keys, while distinguishing array indices.
 - Strict request compatibility checks no longer report a break solely because identical primitive tuple assertions in a bounded `allOf` change order.
