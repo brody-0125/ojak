@@ -166,18 +166,24 @@ async function read(open, { id, operation, version }) {
     await known(restItems(doc).map((o) => o.name));
     return { ...base, operations: restItems(doc).filter((o) => o.name === operation), format: 'openapi', content: stringify(subset(doc, [operation]), { aliasDuplicateObjects: false, lineWidth: 0 }) };
   }
-  if (c.type === 'GRAPHQL' && !operation) return { ...base, operations: graphqlItems(c.content) };
-  if (c.type === 'GRAPHQL') await known(graphqlItems(c.content).map((o) => o.name));
-  if (c.type === 'GRAPHQL') return { ...base, operations: graphqlItems(c.content).filter((o) => o.name === operation), format: 'graphql', content: graphqlPart(c.content, operation) };
+  if (c.type === 'GRAPHQL') {
+    const available = graphqlItems(c.content);
+    if (!operation) return { ...base, operations: available };
+    const qualified = (item) => item.address.split(':', 1)[0];
+    const matches = available.filter((item) => item.name === operation || qualified(item) === operation);
+    if (!matches.length) await known([...new Set(available.flatMap((item) => [item.name, qualified(item)]))]);
+    if (matches.length > 1) fail(`Ambiguous GraphQL field ${shortened(operation)}. Use one of: ${matches.map(qualified).join(', ')}`);
+    const [match] = matches, [rootName] = qualified(match).split('.');
+    return { ...base, operations: [match], format: 'graphql', content: graphqlPart(c.content, rootName, match.name) };
+  }
   // 검색 결과는 이벤트의 이름을 ID로 적으므로 같은 값은 받는다.
   if (operation && operation !== id) fail(`${id} is an event contract and has no operation ${shortened(operation)}. Leave out the operation`);
   const topic = (await open()).topics.get(id);
   return { ...base, operations: [], publisher: topic?.owner, subscribers: topic?.subscribers ?? [], format: { PROTOBUF: 'protobuf', ASYNCAPI: 'asyncapi' }[c.type] ?? 'json-schema', content: c.content };
 }
 
-function graphqlPart(content, name) {
-  const schema = buildSchema(content), roots = [schema.getQueryType(), schema.getMutationType()].filter(Boolean);
-  const root = roots.find((t) => t.getFields()[name]), field = root.getFields()[name];
+function graphqlPart(content, rootName, name) {
+  const schema = buildSchema(content), root = schema.getType(rootName), field = root.getFields()[name];
   const reached = new Map(), named = (t) => { while (t.ofType) t = t.ofType; return t; };
   const walk = (type) => {
     const t = named(type);

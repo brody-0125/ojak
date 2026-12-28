@@ -55,6 +55,8 @@ The same name has the same meaning in every command and tool.
 | `ojak proposals --json` | `list_proposals` |
 | `ojak lint --json`, `ojak status --json`, `ojak show --versions --json` | None |
 
+For GraphQL contract inspection (`ojak show` and `get_contract`), use `RootType.field` to select a root field when its bare name is ambiguous, for example `Query.status` or `Mutation.status`. Use the root type name declared in the schema. A unique bare field name still works.
+
 - `safe` indicates that the check found no blocking issue. For `can_i_deploy`, read `verdict` for coverage and `allowed` for the environment policy.
 - `problems` lists what differs, each with `path`, `message` and `level`. `block` makes `safe` `false`, and `warn` does not.
 - `problems` of a contract in `ojak impact --json` lists the changes that break code generated from the published version. It does not change `safe`, because no service may use those places. `problemsWhenDeployed` of a service that is not deployed lists what its code must handle before it is deployed.
