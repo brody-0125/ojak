@@ -31,11 +31,11 @@ const recursive = (title, parent) => ({ type: 'object', title, [EXPAND]: () => p
 const LIMITS = { length: ['minLength', 'maxLength'], 'item count': ['minItems', 'maxItems'], 'property count': ['minProperties', 'maxProperties'], value: ['minimum', 'maximum'] };
 /** 범위와 정규식 조건을 한 모양으로 맞춘다. 경계를 뺀 범위는 3.0에서는 exclusiveMaximum: true, 3.1에서는 숫자로 적는다. */
 function conditions(schema) {
-  const whole = [schema.type].flat().includes('integer'), limits = {};
+  const limits = {};
   for (const [name, [least, most]] of Object.entries(LIMITS)) {
     const bound = (key, exclusiveKey, sign) => {
       const exclusive = name === 'value' ? schema[exclusiveKey] : undefined, found = [];
-      const add = (value, open) => found.push(whole && open ? { value: value - sign, open: false } : { value, open });
+      const add = (value, open) => found.push({ value, open });
       if (typeof schema[key] === 'number') add(schema[key], exclusive === true);
       if (typeof exclusive === 'number') add(exclusive, true);
       return found.reduce((a, b) => narrower(a, b, sign), undefined);
@@ -131,14 +131,27 @@ function both(a, b) {
     nullable: (typed.length > 0 && typed.every((x) => x.nullable)) || [a, b].some((x) => !typed.includes(x) && x.nullable) };
 }
 
+// Compare bounds on the integer lattice only after types and allOf constraints
+// have been resolved. The writer's domain determines which values matter.
+function discreteBound(bound, sign) {
+  if (!bound) return bound;
+  const { value, open } = bound;
+  const endpoint = sign < 0
+    ? (open ? Math.floor(value) + 1 : Math.ceil(value))
+    : (open ? Math.ceil(value) - 1 : Math.floor(value));
+  return Number.isSafeInteger(endpoint) ? { value: endpoint, open: false } : bound;
+}
+
 /** reader가 writer보다 엄격한 조건. writer가 보낼 수 있는 값을 reader가 거절한다. */
 function stricter(w, r, path) {
   const found = [], text = (b) => `${b.value}${b.open ? ' exclusive' : ''}`;
   // 보낼 값이 정해져 있으면 그 값이 조건에 맞는지만 본다.
   const rejected = (allowed) => (w.enum ? w.enum.some((v) => !allowed(v)) : true);
   const measure = { length: (v) => (typeof v === 'string' ? [...v].length : undefined), value: (v) => (typeof v === 'number' ? v : undefined) };
+  const whole = w.types.length === 1 && w.types[0] === 'integer';
   for (const name of Object.keys(LIMITS)) for (const [i, label, sign] of [[0, 'minimum', -1], [1, 'maximum', 1]]) {
-    const now = r.limits[name][i], own = w.limits[name][i] ?? (i === 0 && name !== 'value' ? { value: 0, open: false } : undefined);
+    const normalize = (bound) => whole && name === 'value' ? discreteBound(bound, sign) : bound;
+    const now = normalize(r.limits[name][i]), own = normalize(w.limits[name][i]) ?? (i === 0 && name !== 'value' ? { value: 0, open: false } : undefined);
     if (!now || (own && narrower(own, now, sign) === own) || (own && own.value === now.value && own.open === now.open)) continue;
     const inside = (v) => { const size = measure[name]?.(v); return size === undefined || (size - now.value) * sign < 0 || (size === now.value && !now.open); };
     if (rejected(inside)) found.push(problem(path, w.limits[name][i] ? `${label} ${name} became stricter: was ${text(own)}, now ${text(now)}` : `new ${label} ${name}: ${text(now)}`));

@@ -25,6 +25,9 @@ async function fixture(t) {
     if (url.pathname.endsWith('/.well-known/openid-configuration')) return json({});
     if (url.pathname.endsWith('/protocol/openid-connect/token')) return json({ access_token: 'local-fixture', expires_in: 300 });
     if (state.unavailable) return res.writeHead(500, { 'content-type': 'text/html' }).end('<html>io.apicurio.registry.SecretStackTrace</html>');
+    if (state.record && url.pathname.endsWith('/artifacts/prod.consumer/versions/branch=latest/content')) return json(state.record);
+    if (state.contract && url.pathname.endsWith('/artifacts/provider-openapi')) return json({ artifactType: 'OPENAPI', labels: { owner: 'provider' } });
+    if (state.contract && url.pathname.endsWith('/artifacts/provider-openapi/versions/1/content')) return json(state.contract);
     if (url.pathname.endsWith('/search/versions')) return json({ versions: [], count: 0 });
     if (url.pathname.endsWith('/search/artifacts')) {
       return json(url.searchParams.has('labels') ? state.artifacts : { artifacts: [], count: 0 });
@@ -137,4 +140,37 @@ test('registry failures only include the upstream HTML body in debug mode', asyn
   const debug = await run(home, 'search', 'x');
   assert.equal(debug.code, 2);
   assert.match(debug.out + debug.stderr, /SecretStackTrace/);
+});
+
+test('CLI and MCP compare the deployed consumer against fractional integer bounds', async (t) => {
+  const { run, home, env, state } = await fixture(t);
+  mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+  mkdirSync(join(home, 'platform'));
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: provider\nlanguage: typescript\noutput: src\n');
+  const api = (schema) => ({
+    openapi: '3.1.0', info: { title: 'Fixture', version: '1.0.0' },
+    paths: { '/x': { post: { operationId: 'x', requestBody: { required: true, content: { 'application/json': { schema } } }, responses: { 204: { description: 'No content' } } } } },
+  });
+  const old = api({ type: 'integer', exclusiveMaximum: 2.5 });
+  state.contract = old;
+  state.artifacts = { artifacts: [{ artifactId: 'prod.consumer' }], count: 1 };
+  state.record = { service: 'consumer', env: 'prod', running: [
+    { service: 'consumer', env: 'prod', revision: 'v1', consumes: { 'provider-openapi': '1' }, provides: {},
+      uses: { apis: [{ id: 'provider-openapi', operations: ['x'] }], events: {}, queries: [] } },
+  ] };
+  const client = new Client({ name: 'integer-bounds-integration', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], env, cwd: home }));
+  t.after(() => client.close());
+  for (const [maximum, verdict, allowed] of [[1.8, 'INCOMPATIBLE', false], [2, 'COMPATIBLE', true]]) {
+    writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify(api({ type: 'integer', maximum })));
+    const cliResult = await run(home, 'can-i-deploy', 'provider', '--env', 'prod', '--json');
+    const mcpResult = await client.callTool({ name: 'can_i_deploy', arguments: { service: 'provider', env: 'prod' } });
+    const report = JSON.parse(cliResult.out);
+    assert.equal(report.checked, 1);
+    assert.deepEqual(mcpResult.structuredContent, report, JSON.stringify(mcpResult.content));
+    assert.deepEqual([report.verdict, report.allowed, cliResult.code], [verdict, allowed, allowed ? 0 : 1]);
+    if (!allowed) assert.deepEqual(report.contracts.map(({ id, service, problems }) => [id, service, problems.map(({ path, level }) => [path, level])]), [['provider-openapi', 'consumer', [['x request', 'block']]]]);
+    else assert.deepEqual(report.contracts, []);
+  }
 });

@@ -6,6 +6,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Fixed
+
+- Deployment checks compare fractional inclusive and exclusive bounds on integer requests using the accepted integer endpoints. Real-valued request bounds retain their open or closed semantics.
+
 ## [1.0.0] - 2026-12-27
 
 ### Added
