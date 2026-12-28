@@ -169,7 +169,17 @@ function stricter(w, r, path) {
 }
 
 /** 자리마다 타입을 적은 배열(prefixItems)의 같은 자리에 있는 두 스키마. 한쪽만 자리를 적었으면 다른 쪽은 items로 본다. */
-const places = (a, b) => Array.from({ length: Math.max(a.prefixItems?.length ?? 0, b.prefixItems?.length ?? 0) }, (_, i) => [a.prefixItems?.[i] ?? a.items, b.prefixItems?.[i] ?? b.items, i]);
+const prefixLength = (a, b) => Math.max(a.prefixItems?.length ?? 0, b.prefixItems?.length ?? 0);
+const places = (a, b, limit = Infinity) => Array.from({ length: Math.min(prefixLength(a, b), limit) }, (_, i) => [a.prefixItems?.[i] ?? a.items, b.prefixItems?.[i] ?? b.items, i]);
+
+// Only a strict request's proven writer length can make a tuple position unreachable.
+// Beyond both prefixes, the two tail schemas apply to the same positions.
+function arrayReads(w, r, path, next, strict) {
+  const upper = w.limits['item count'][1]?.value;
+  const limit = strict && prefixLength(w, r) > 0 && Number.isSafeInteger(upper) && upper >= 0 ? upper : Infinity;
+  const tail = limit > prefixLength(w, r) ? canRead(w.items, r.items, `${path}[]`, next, strict) : [];
+  return [...tail, ...places(w, r, limit).flatMap(([a, b, i]) => canRead(a, b, `${path}[${i}]`, next, strict))];
+}
 
 /**
  * writer가 만든 데이터를 reader가 읽을 때 생기는 문제를 돌려준다.
@@ -223,7 +233,7 @@ export function canRead(writer, reader, path = '', seen = [], strict = false) {
     if (!w.enum) found.push(problem(path, strict ? `now accepts only: ${r.enum.join(', ')}` : 'the list of allowed values was removed'));
   }
   if (strict) found.push(...stricter(w, r, path));
-  if (r.types.includes('array')) found.push(...canRead(w.items, r.items, `${path}[]`, next, strict), ...places(w, r).flatMap(([a, b, i]) => canRead(a, b, `${path}[${i}]`, next, strict)));
+  if (r.types.includes('array')) found.push(...arrayReads(w, r, path, next, strict));
   if (r.types.includes('object')) found.push(...fieldsRead(w, r, path, next, strict));
   return found;
 }

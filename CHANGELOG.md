@@ -12,6 +12,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Strict request compatibility checks ignore tuple positions beyond a proven maximum length of the previous request. Reachable items and tightened lengths are still compared.
 - Strict OpenAPI 3.1 request comparisons preserve supported bounds, required fields and property constraints adjacent to schema references, including recursive uses. Unsupported adjacent assertions are reported for manual review.
 - Strict request checks distinguish `oneOf` from `anyOf` for supported finite enums and concrete validation witnesses. When exclusivity is not established, the check can report an unresolved condition instead of treating the alternatives as interchangeable.
 - Deployment checks compare fractional inclusive and exclusive bounds on integer requests using the accepted integer endpoints. Real-valued request bounds retain their open or closed semantics.
