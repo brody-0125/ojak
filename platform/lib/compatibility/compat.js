@@ -1,6 +1,7 @@
 // 배포된 제공자와 사용자 한 쌍이 서로 읽을 수 있는지 본다.
 // Apicurio의 규칙은 한 계약의 버전끼리 비교하고, 여기서는 실제로 쓰는 API와 이벤트만 비교한다.
 import protobuf from 'protobufjs';
+import { exclusiveEvidence } from './exclusive.js';
 import { parsed as parse } from '../yamldoc.js';
 import { keep, under } from '../contracts/fields.js';
 import { queryProblems, schemaTypeChanges } from '../contracts/graphql.js';
@@ -22,7 +23,7 @@ const REQUIRED = Symbol('required');
 const CONFIRM = Symbol('confirm');
 const confirm = (path, message) => ({ ...problem(path, message, 'warn'), [CONFIRM]: true });
 /** 형식만 달라 알려만 주는 항목. 여러 종류 가운데 하나를 고를 때는 문제로 세지 않는다. */
-const FORMAT = Symbol('format');
+const FORMAT = Symbol('format'), EXCLUSIVITY = Symbol('oneOf exclusivity');
 const range = (path, message) => ({ ...confirm(path, message), [FORMAT]: true });
 /** 자기 자신을 참조한 자리에 두는 표시. type과 title만 보인다. */
 const recursive = (title, parent) => ({ type: 'object', title, [EXPAND]: () => parent.value });
@@ -186,6 +187,17 @@ export function canRead(writer, reader, path = '', seen = [], strict = false) {
   if (strict && r[CLOSED] && w[CLOSED] === undefined) found.push(...canRead(writer, r[CLOSED], path, next, strict));
   if (w.nullable && !r.nullable) found.push(problem(path, 'the value can be null but the reader does not accept null'));
   found.push(...kindsRead(w[KINDS], r[KINDS], path, next, strict));
+  if (strict) {
+    const evidence = exclusiveEvidence(pair[0], pair[1]);
+    if (evidence?.exact) return found;
+    if (evidence && Object.hasOwn(evidence, 'witness')) return [...found, problem(path, 'the new request alternatives reject a value accepted by the previous schema')];
+    if (w.variants || r.variants) {
+      const comparisons = [...found, ...variants(w, r, path, next, strict)];
+      return evidence?.unresolved && !comparisons.length
+        ? [{ ...confirm(path, 'oneOf exclusivity could not be established. Check that every previously accepted request matches exactly one branch'), [EXCLUSIVITY]: true }]
+        : comparisons;
+    }
+  }
   if (w.variants || r.variants) return [...found, ...variants(w, r, path, next, strict)];
   const unreadable = w.types.filter((t) => !r.types.includes(t) && !(t === 'integer' && r.types.includes('number')));
   if (r.types.length && (unreadable.length || !w.types.length)) return [...found, problem(path, `${w.types.length ? `type ${w.types.join(', ')}` : 'an unspecified type'} is read as ${r.types.join(', ')}`)];
@@ -256,7 +268,7 @@ function variants(w, r, path, seen, strict) {
     if (same) return canRead(one, same, path, seen, strict);
     const answers = readers.map((x) => ({ x, problems: canRead(one, x, path, seen, strict) }));
     // 타입이 맞는 종류가 있으면 그 종류로 읽는다. 범위처럼 직접 확인할 것이 있으면 그것만 알린다.
-    const fits = answers.map(({ problems }) => problems).filter((problems) => problems.every((p) => p[FORMAT])).toSorted((x, y) => x.length - y.length)[0];
+    const fits = answers.map(({ problems }) => problems).filter((problems) => problems.every((p) => p[FORMAT] || p[EXCLUSIVITY])).toSorted((x, y) => x.length - y.length)[0];
     if (fits) return fits;
     // 이름이 없는 종류의 선택 필드만 바뀐 경우. 필수 필드를 모두 아는 종류가 있으면 그 종류로 읽고 주의만 준다.
     const known = one.required?.length ? one.required : Object.keys(one.properties ?? {});
