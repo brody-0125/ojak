@@ -23,7 +23,7 @@ const REQUIRED = Symbol('required');
 const CONFIRM = Symbol('confirm');
 const confirm = (path, message) => ({ ...problem(path, message, 'warn'), [CONFIRM]: true });
 /** 형식만 달라 알려만 주는 항목. 여러 종류 가운데 하나를 고를 때는 문제로 세지 않는다. */
-const FORMAT = Symbol('format'), EXCLUSIVITY = Symbol('oneOf exclusivity');
+const FORMAT = Symbol('format'), EXCLUSIVITY = Symbol('oneOf exclusivity'), REF_REVIEW = Symbol('reference review');
 const range = (path, message) => ({ ...confirm(path, message), [FORMAT]: true });
 /** 자기 자신을 참조한 자리에 두는 표시. type과 title만 보인다. */
 const recursive = (title, parent) => ({ type: 'object', title, [EXPAND]: () => parent.value });
@@ -188,6 +188,8 @@ export function canRead(writer, reader, path = '', seen = [], strict = false) {
   if (w.nullable && !r.nullable) found.push(problem(path, 'the value can be null but the reader does not accept null'));
   found.push(...kindsRead(w[KINDS], r[KINDS], path, next, strict));
   if (strict) {
+    const review = [...new Set([writer, reader, w, r].flatMap((schema) => schema[REF_REVIEW] ?? []))];
+    if (review.length) found.push({ ...confirm(path, `adjacent reference constraints require manual review: ${review.join(', ')}`), [FORMAT]: true });
     const evidence = exclusiveEvidence(pair[0], pair[1]);
     if (evidence?.exact) return found;
     if (evidence && Object.hasOwn(evidence, 'witness')) return [...found, problem(path, 'the new request alternatives reject a value accepted by the previous schema')];
@@ -327,24 +329,50 @@ function fieldsRead(w, r, path, seen, strict) {
 /** 새 스키마에서 필수가 된 필드. 토픽에 남은 이전 메시지에는 이 필드가 없을 수 있다. */
 export const newlyRequired = (before, after) => canRead(eventSchema(before), eventSchema(after)).filter((p) => p[REQUIRED]).map((p) => p.path);
 
+// OpenAPI 3.1 Schema Objects apply local assertions in addition to the reference.
+// Only compose assertions the ordinary request comparator can represent. Keep
+// annotations at the use site and report the unsupported assertions separately.
+const refAnnotations = new Set(['title', 'description', 'default', 'example', 'examples', 'deprecated', 'readOnly', 'writeOnly', '$comment']);
+const refBounds = { integer: ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'], number: ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'], string: ['minLength', 'maxLength'], array: ['minItems', 'maxItems', 'uniqueItems'], object: ['minProperties', 'maxProperties', 'properties', 'required'] };
+function requestRef(schema, root) {
+  const { $ref, ...siblings } = schema, annotations = {}, assertions = {}, unknown = [];
+  // A direct, single-type reference permits these independent assertions. A
+  // local overlay is a separate node so it does not leak to recursive uses.
+  const base = pointed(root, $ref), allowed = typeof base?.type === 'string' && !base.$ref && Object.hasOwn(refBounds, base.type) ? refBounds[base.type] : [];
+  for (const [key, value] of Object.entries(siblings)) {
+    if (refAnnotations.has(key) || key.startsWith('x-')) annotations[key] = value;
+    else if (allowed.includes(key) && !base.oneOf && !base.anyOf && !base.allOf && !base.discriminator &&
+      (!['exclusiveMinimum', 'exclusiveMaximum'].includes(key) || typeof value === 'number') &&
+      (key !== 'required' || (Array.isArray(value) && value.every((name) => Object.hasOwn(base.properties ?? {}, name) || Object.hasOwn(siblings.properties ?? {}, name))))) assertions[key] = value;
+    else unknown.push(key);
+  }
+  if (!Object.keys(assertions).length && !unknown.length) return undefined;
+  return { ...annotations, allOf: [{ $ref }, assertions], ...(unknown.length && { [REF_REVIEW]: unknown }) };
+}
+const requestSchema = (schema, doc) => resolve(schema, doc, [], { left: MAX_REFS }, /^3\.1(?:\.|$)/.test(doc.openapi ?? ''));
+
 const MAX_REFS = 50_000;
 
 /** $ref를 풀어 JSON Schema 한 덩어리로 만든다. 자기 자신을 참조하는 자리는 이름만 남기고, 비교할 때 펼친다. */
-export function resolve(schema, root, parents = [], budget = { left: MAX_REFS }) {
+export function resolve(schema, root, parents = [], budget = { left: MAX_REFS }, request31 = false) {
   if (!schema || typeof schema !== 'object') return schema;
   if (schema.$ref) {
+    if (request31) {
+      const adjacent = requestRef(schema, root);
+      if (adjacent) return resolve(adjacent, root, parents, budget, true);
+    }
     // 갈래마다 다시 참조하는 스키마는 펼친 크기가 단계 수의 지수로 커진다.
     if ((budget.left -= 1) < 0) throw Object.assign(new Error(`The schema ${schema.$ref} expands to more than ${MAX_REFS} references. Reduce the references that repeat at each level`), { expected: true });
     const parent = parents.find((p) => p.ref === schema.$ref), name = schema.$ref.split('/').pop();
     if (parent) return recursive(name, parent);
     const here = { ref: schema.$ref }, { $ref, ...beside } = schema;
     // 3.1에서는 $ref 옆에 설명이나 null 허용을 함께 적을 수 있다.
-    const found = target(schema, root), kinds = found?.discriminator && !found.oneOf && !found.anyOf ? branches(root, found, schema.$ref).filter(([, to]) => to !== schema.$ref) : [];
+    const found = request31 ? pointed(root, schema.$ref) : target(schema, root), kinds = found?.discriminator && !found.oneOf && !found.anyOf ? branches(root, found, schema.$ref).filter(([, to]) => to !== schema.$ref) : [];
     // 부모만 가리키는 자리에는 자식도 온다. 자식마다 부모에 없는 부분을 함께 비교한다.
-    const own = (to) => { const child = pointed(root, to); return resolve({ ...child, ...(child.allOf && { allOf: child.allOf.filter((part) => part.$ref !== schema.$ref) }) }, root, [...parents, here], budget); };
-    return here.value = { ...resolve(found, root, [...parents, here], budget), ...beside, [NAME]: name, ...(kinds.length && { [KINDS]: { property: found.discriminator.propertyName, values: new Map(kinds.map(([value, to]) => [value, { name: to, schema: own(to) }])) } }) };
+    const own = (to) => { const child = pointed(root, to); return resolve({ ...child, ...(child.allOf && { allOf: child.allOf.filter((part) => part.$ref !== schema.$ref) }) }, root, [...parents, here], budget, request31); };
+    return here.value = { ...resolve(found, root, [...parents, here], budget, request31), ...beside, [NAME]: name, ...(kinds.length && { [KINDS]: { property: found.discriminator.propertyName, values: new Map(kinds.map(([value, to]) => [value, { name: to, schema: own(to) }])) } }) };
   }
-  const inside = (x) => resolve(x, root, parents, budget), next = { ...schema };
+  const inside = (x) => resolve(x, root, parents, budget, request31), next = { ...schema };
   if (schema.items) next.items = inside(schema.items);
   if (schema.prefixItems) next.prefixItems = schema.prefixItems.map(inside);
   if (schema.properties) next.properties = Object.fromEntries(Object.entries(schema.properties).map(([k, v]) => [k, inside(v)]));
@@ -439,7 +467,7 @@ function requestProblems(id, p, c, now, built) {
   if (!media) return [...found, problem(path, 'the consumer request body declares no media type')];
   const [type, mine] = media, wanted = findMedia(body.content, type) ?? (anyType(type) ? jsonMedia(body.content) : undefined);
   if (!wanted) return [...found, problem(path, `the ${type} body is not accepted. Accepted: ${listed(body.content)}`)];
-  return [...found, ...canRead(resolve(mine.schema, built) ?? { type: 'object' }, resolve(wanted[1].schema, now), path, [], true)];
+  return [...found, ...canRead(requestSchema(mine.schema, built) ?? { type: 'object' }, requestSchema(wanted[1].schema, now), path, [], true)];
 }
 
 function responseProblems(id, status, response, known, now, built, fields) {
@@ -486,7 +514,7 @@ function parameterProblems(id, p, c, now, built) {
       continue;
     }
     if (from !== to && from !== 'single' && to !== 'single') found.push(problem(at, `the way values are written changed: was ${from}, now ${to}`));
-    found.push(...canRead(resolve(parameterSchema(mine), built), resolve(parameterSchema(x), now), at, [], true));
+    found.push(...canRead(requestSchema(parameterSchema(mine), built), requestSchema(parameterSchema(x), now), at, [], true));
   }
   for (const [key, x] of sent) if (!taken.has(key)) found.push(confirm(`${id} ${x.name}`, 'this parameter is no longer accepted. Check whether you may still send it'));
   return found;

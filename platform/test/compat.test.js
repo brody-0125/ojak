@@ -348,3 +348,102 @@ test('All nonempty subsets of four enum symbols agree with Ajv for both request 
     }
   }
 });
+
+// Exercise the public request comparison against an independent JSON Schema oracle.
+test('OpenAPI 3.1 request reference siblings are conjunctive, not overrides', () => {
+  const ref = (siblings = {}) => ({ $ref: '#/components/schemas/Base', ...siblings });
+  const num = (bounds) => ({ type: 'integer', ...bounds });
+  const object = (properties, required = []) => ({ type: 'object', properties, required });
+  const cases = [
+    [num({ maximum: 5 }), ref({ maximum: 5 }), num({ maximum: 3 }), [-1, 0, 3, 4, 5, 6], true],
+    [ref({ maximum: 5 }), num({ maximum: 3 }), num({ maximum: 3 }), [-1, 0, 3, 4, 5, 6], false],
+    [num({ minimum: 0 }), ref({ minimum: 0 }), num({ minimum: 2 }), [-1, 0, 1, 2, 3], true],
+    [num({ maximum: 3 }), ref({ maximum: 5 }), num({ maximum: 3 }), [0, 3, 4], false],
+    [num({ maximum: 5 }), ref(), num({ maximum: 3 }), [0, 3, 4, 5], true],
+    [num({ maximum: 5 }), { allOf: [ref(), { maximum: 5 }] }, num({ maximum: 3 }), [0, 3, 4, 5], true],
+    [ref({ maximum: 5 }), ref({ maximum: 5 }), num({ maximum: 3 }), [0, 3, 4], false],
+    [object({ a: text, b: text }, ['a']), ref({ required: ['a'] }), object({ a: text, b: text }, ['b']), [{}, { a: 'x' }, { b: 'x' }, { a: 'x', b: 'x' }], true],
+    [object({ a: num({ maximum: 5 }) }), ref({ properties: { a: num({ maximum: 5 }) } }), object({ a: num({ maximum: 3 }) }), [{}, { a: 3 }, { a: 4 }, { a: 5 }], true],
+    [ref({ properties: { a: num({ maximum: 5 }) } }), object({ a: num({ maximum: 3 }) }), object({ a: num({ maximum: 3 }) }), [{}, { a: 3 }, { a: 4 }], false],
+  ];
+  const doc = (schema, base, parameter, version = '3.1.0') => ({ type: 'OPENAPI', content: JSON.stringify({ openapi: version, components: { schemas: { Base: base } }, paths: { '/x': { post: { operationId: 'x', ...(parameter ? { parameters: [{ name: 'q', in: 'query', schema }] } : { requestBody: body(schema) }), responses: { 204: {} } } } } }) });
+  const check = (schema, base) => new Ajv2020({ strict: false }).compile({ ...schema, components: { schemas: { Base: base } } });
+  for (const [before, after, base, sample, expected] of cases) {
+    const old = check(before, base), now = check(after, base);
+    assert.equal(sample.some((x) => old(x) && !now(x)), expected, JSON.stringify([before, after]));
+    for (const parameter of [false, true]) {
+      assert.equal(blocks(doc(after, base, parameter), doc(before, base, parameter)).length > 0, expected, JSON.stringify([before, after, parameter]));
+    }
+  }
+  // The existing 3.0 reference interpretation and generated response path are unchanged.
+  assert.deepEqual(blocks(doc(ref({ maximum: 5 }), num({ maximum: 3 }), false, '3.0.3'), doc(num({ maximum: 5 }), num({ maximum: 3 }), false, '3.0.3')), []);
+  assert.deepEqual(blocks(response(ref({ maximum: 3 }), { schemas: { Base: num({ maximum: 5 }) } }), response(num({ maximum: 5 }))), []);
+});
+
+test('OpenAPI 3.1 recursive edge constraints are checked without constraining the root', () => {
+  const ref = (siblings = {}) => ({ $ref: '#/components/schemas/Node', ...siblings });
+  const node = (edge) => ({ type: 'object', properties: { label: text, next: ref(edge) } });
+  const doc = (edge) => ({ type: 'OPENAPI', content: JSON.stringify({ openapi: '3.1.0', components: { schemas: { Node: node(edge) } }, paths: { '/x': { post: { operationId: 'x', requestBody: body(ref()), responses: { 204: {} } } } } }) });
+  const old = new Ajv2020({ strict: false }).compile({ ...ref(), components: { schemas: { Node: node({}) } } });
+  const now = new Ajv2020({ strict: false }).compile({ ...ref(), components: { schemas: { Node: node({ required: ['label'] }) } } });
+  for (const [value, valid] of [[{}, true], [{ next: {} }, false], [{ next: { label: 'ok' } }, true], [{ next: { label: 'ok', next: {} } }, false]]) {
+    assert.equal(old(value), true); assert.equal(now(value), valid);
+  }
+  const before = doc({}), after = doc({ required: ['label'] });
+  assert.ok(blocks(after, before).includes('x request.next.label'));
+  assert.deepEqual(blocks(before, after), []);
+  assert.deepEqual(pairProblems(after, after, use), []);
+  const rootOnly = (schema) => {
+    const value = JSON.parse(before.content);
+    value.paths['/x'].post.requestBody = body(schema);
+    return { ...before, content: JSON.stringify(value) };
+  };
+  const root = ref({ required: ['label'] });
+  const rootOracle = new Ajv2020({ strict: false }).compile({ ...root, components: { schemas: { Node: node({}) } } });
+  assert.equal(rootOracle({ label: 'ok', next: {} }), true);
+  assert.deepEqual(blocks(rootOnly(root), before), ['x request.label']);
+  assert.deepEqual(blocks(before, rootOnly(root)), []);
+  assert.deepEqual(pairProblems(rootOnly(root), rootOnly(root), use), []);
+});
+
+test('Unsupported adjacent assertions are visible without claiming a general schema proof', () => {
+  const base = { type: 'object', properties: { label: text } };
+  const ref = (siblings = {}) => ({ $ref: '#/components/schemas/Base', ...siblings });
+  const contract = (schema, schemas = { Base: base }) => ({ type: 'OPENAPI', content: JSON.stringify({ openapi: '3.1.0', components: { schemas }, paths: { '/x': { post: { operationId: 'x', requestBody: body(schema), responses: { 204: {} } } } } }) });
+  const before = contract(ref()), after = contract(ref({ unevaluatedProperties: false }));
+  const oracle = new Ajv2020({ strict: false }).compile({ ...ref({ unevaluatedProperties: false }), components: { schemas: { Base: base } } });
+  // The referenced property is evaluated, so moving the keyword inside an
+  // independent allOf branch would change its semantics.
+  assert.equal(oracle({ label: 'x' }), true);
+  assert.equal(oracle({ other: 'x' }), false);
+  assert.deepEqual(pairProblems(after, before, use).map(({ level, path, message }) => [level, path, message]), [['warn', 'x request', 'adjacent reference constraints require manual review: unevaluatedProperties']]);
+  assert.deepEqual(pairProblems(contract(ref({ description: 'new description' })), before, use), []);
+  const old = contract(ref(), { Base: { $ref: '#/components/schemas/Numeric' }, Numeric: { type: 'integer', maximum: 5 } });
+  const now = contract(ref(), { Base: { $ref: '#/components/schemas/Numeric', maximum: 3 }, Numeric: { type: 'integer', maximum: 5 } });
+  assert.deepEqual(blocks(now, old), ['x request']);
+});
+
+test('Adjacent integer bounds match Ajv across inclusive and exclusive endpoints in both directions', () => {
+  const ajv = new Ajv2020({ strict: false }), domain = Array.from({ length: 15 }, (_, i) => i - 7);
+  const contract = (schema, base, parameter) => ({ type: 'OPENAPI', content: JSON.stringify({
+    openapi: '3.1.0', components: { schemas: { Base: base } }, paths: { '/x': { post: { operationId: 'x',
+      ...(parameter ? { parameters: [{ name: 'q', in: 'query', schema }] } : { requestBody: body(schema) }), responses: { 204: {} } } } },
+  }) });
+  let checked = 0;
+  for (const direction of ['Minimum', 'Maximum']) {
+    const key = direction.toLowerCase(), exclusive = `exclusive${direction}`;
+    const bounds = [{ [key]: -2 }, { [key]: 0 }, { [key]: 2 }, { [exclusive]: -1.5 }, { [exclusive]: 0 }, { [exclusive]: 1.5 }];
+    for (const first of bounds) for (const middle of bounds) for (const last of bounds) {
+      const base = { type: 'integer', ...middle }, plain = { type: 'integer', ...first }, ref = { $ref: '#/components/schemas/Base', ...last };
+      const check = (schema) => ajv.compile({ ...schema, components: { schemas: { Base: base } } });
+      const x = check(plain), y = check(ref);
+      for (const [old, now, expected] of [[plain, ref, domain.some((v) => x(v) && !y(v))], [ref, plain, domain.some((v) => y(v) && !x(v))]]) {
+        for (const parameter of [false, true]) {
+          assert.equal(blocks(contract(now, base, parameter), contract(old, base, parameter)).length > 0, expected, JSON.stringify([old, now, base, parameter]));
+          checked++;
+        }
+      }
+    }
+  }
+  assert.equal(checked, 1728);
+});
