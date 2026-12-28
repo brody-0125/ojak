@@ -12,6 +12,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Mock request body diagnostics preserve literal JSON property names, including escaped characters and numeric object keys, while distinguishing array indices.
 - Strict request compatibility checks no longer report a break solely because identical primitive tuple assertions in a bounded `allOf` change order.
 - Strict request compatibility checks ignore tuple positions beyond a proven maximum length of the previous request. Reachable items and tightened lengths are still compared.
 - Strict OpenAPI 3.1 request comparisons preserve supported bounds, required fields and property constraints adjacent to schema references, including recursive uses. Unsupported adjacent assertions are reported for manual review.

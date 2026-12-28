@@ -15,12 +15,29 @@ function forRequest(schema) {
   if (Array.isArray(required)) out.required = required.filter((name) => !properties?.[name]?.readOnly);
   return out;
 }
+// Render literal names separately from array indices. Ajv uses JSON Pointer
+// (RFC 6901); the parent value determines whether a token is an array index.
+function fieldPath(at, name, array = false) {
+  if (array) return `${at}[${name}]`;
+  return /^[\p{L}_$][\p{L}\p{N}_$-]*$/u.test(name)
+    ? (at ? `${at}.${name}` : name) : `${at}[${JSON.stringify(name)}]`;
+}
+function pointerPath(pointer, body) {
+  let at = '', value = body;
+  for (const token of pointer.split('/').slice(1)) {
+    const name = token.replaceAll('~1', '/').replaceAll('~0', '~');
+    at = fieldPath(at, name, Array.isArray(value));
+    value = value && typeof value === 'object' && Object.hasOwn(value, name) ? value[name] : undefined;
+  }
+  return at || 'the body';
+}
+
 /** 스펙에 없는 필드. 보내도 되지만 대개 이름을 잘못 적은 것이다. 합친 스키마는 이름을 모두 알 수 없어 보지 않는다. */
 function unknownFields(doc, node, value, at = '') {
   const schema = target(node, doc);
-  if (Array.isArray(value)) return value.flatMap((v, i) => unknownFields(doc, schema?.items, v, `${at}[${i}]`));
+  if (Array.isArray(value)) return value.flatMap((v, i) => unknownFields(doc, schema?.items, v, fieldPath(at, i, true)));
   if (!schema?.properties || schema.allOf || schema.oneOf || schema.anyOf || schema.additionalProperties || !value || typeof value !== 'object') return [];
-  return Object.entries(value).flatMap(([name, v]) => { const path = at ? `${at}.${name}` : name; return Object.hasOwn(schema.properties, name) ? unknownFields(doc, schema.properties[name], v, path) : [`${path} is not in the spec`]; });
+  return Object.entries(value).flatMap(([name, v]) => { const path = fieldPath(at, name); return Object.hasOwn(schema.properties, name) ? unknownFields(doc, schema.properties[name], v, path) : [`${path} is not in the spec`]; });
 }
 
 /** 본문이 스펙과 다른 점. 비어 있으면 맞다. JSON 본문을 받지 않는 API는 확인하지 않는다. */
@@ -37,6 +54,6 @@ export function bodyProblems(doc, op, body) {
   let validate;
   // 여기서 읽지 못하는 스키마는 ojak lint가 알린다. 모의 호출까지 막지 않는다.
   try { validate = ajv.compile(schema); } catch { return []; }
-  const wrong = validate(body) ? [] : validate.errors.map((e) => `${e.instancePath.replace(/\/(\d+)(?=\/|$)/g, '[$1]').replaceAll('/', '.').replace(/^\./, '') || 'the body'} ${e.message}${e.params.allowedValues ? `: ${e.params.allowedValues.join(', ')}` : ''}`);
+  const wrong = validate(body) ? [] : validate.errors.map((e) => `${pointerPath(e.instancePath, body)} ${e.message}${e.params.allowedValues ? `: ${e.params.allowedValues.join(', ')}` : ''}`);
   return [...new Set([...unknownFields(doc, json, body), ...wrong])];
 }
