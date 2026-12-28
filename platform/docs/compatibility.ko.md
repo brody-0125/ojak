@@ -72,13 +72,13 @@ OpenAPI 3.1 요청 본문과 파라미터에서는 Schema Object의 `$ref`가 �
 
 `impact`는 판정과 별도로, 바꾼 계약에서 타입이나 형식, null 허용이 달라진 곳을 `Changed types`에 적습니다. 쓰는 서비스가 없는 필드도 적습니다. `--json` 출력에서는 `typeChanges` 필드입니다. `ojak impact --json`은 MCP 도구 `check_impact`와 같은 객체(`env`, `safe`, `contracts`)를 출력합니다.
 
-아래 내용은 비교하지 않습니다.
+아래 내용은 호환성을 판정하지 않습니다. 요청 본문과 파라미터에서 `not`, `if`/`then`/`else`, `patternProperties`, `propertyNames`, `dependentRequired`, `dependentSchemas`, `contains`, `minContains`/`maxContains`, `unevaluatedProperties`/`unevaluatedItems` 선언이 바뀌면 해당 스키마 경로에 직접 확인할 경고를 표시합니다. 점이나 탐색 기호를 포함한 속성 이름은 따옴표로 감싸 `body["a.b"]`와 `body.a.b`처럼 구분합니다. 조건의 변경 여부를 탐지할 뿐 검증 조건이 강화됐는지 완화됐는지는 판정하지 않습니다. 변경되지 않은 조건에는 새로운 변경 경고를 표시하지 않으며, 지원하지 않는 참조 인접 조건의 별도 경고는 유지합니다. 응답 및 이벤트 역직렬화 동작은 바뀌지 않습니다.
 
 - 오류 응답(4xx, 5xx)의 본문
 - 서버 주소(`servers`), 기본값(`default`), 쿠키 응답, `links`, `callbacks`, `webhooks`
 - 응답과 이벤트에서 길이, 범위, `pattern`이 느슨해진 변경. 생성 코드는 이 조건을 검사하지 않습니다.
 - 파라미터의 `allowReserved`와 `allowEmptyValue`
-- JSON Schema의 `not`, `if`/`then`/`else`, `patternProperties`, `propertyNames`, `dependentRequired`, `contains`, `unevaluatedProperties`
+- 위에 나열한 JSON Schema 조건의 검증 의미
 - OAuth의 토큰 발급 주소와 OpenID Connect 설정 주소
 
 ## Apicurio의 Java 직렬화기를 쓸 때

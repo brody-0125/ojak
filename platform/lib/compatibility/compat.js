@@ -1,6 +1,7 @@
 // 배포된 제공자와 사용자 한 쌍이 서로 읽을 수 있는지 본다.
 // Apicurio의 규칙은 한 계약의 버전끼리 비교하고, 여기서는 실제로 쓰는 API와 이벤트만 비교한다.
 import protobuf from 'protobufjs';
+import { isDeepStrictEqual as equal } from 'node:util';
 import { exclusiveEvidence } from './exclusive.js';
 import { parsed as parse } from '../yamldoc.js';
 import { keep, under } from '../contracts/fields.js';
@@ -23,7 +24,7 @@ const REQUIRED = Symbol('required');
 const CONFIRM = Symbol('confirm');
 const confirm = (path, message) => ({ ...problem(path, message, 'warn'), [CONFIRM]: true });
 /** 형식만 달라 알려만 주는 항목. 여러 종류 가운데 하나를 고를 때는 문제로 세지 않는다. */
-const FORMAT = Symbol('format'), EXCLUSIVITY = Symbol('oneOf exclusivity'), REF_REVIEW = Symbol('reference review');
+const FORMAT = Symbol('format'), EXCLUSIVITY = Symbol('oneOf exclusivity'), REF_REVIEW = Symbol('reference review'), REF_COMPOSED = Symbol('reference composition');
 const range = (path, message) => ({ ...confirm(path, message), [FORMAT]: true });
 /** 자기 자신을 참조한 자리에 두는 표시. type과 title만 보인다. */
 const recursive = (title, parent) => ({ type: 'object', title, [EXPAND]: () => parent.value });
@@ -347,11 +348,80 @@ function requestRef(schema, root) {
     else unknown.push(key);
   }
   if (!Object.keys(assertions).length && !unknown.length) return undefined;
-  return { ...annotations, allOf: [{ $ref }, assertions], ...(unknown.length && { [REF_REVIEW]: unknown }) };
+  return { ...annotations, allOf: [{ $ref }, assertions], [REF_COMPOSED]: true, ...(unknown.length && { [REF_REVIEW]: unknown }) };
 }
 const requestSchema = (schema, doc) => resolve(schema, doc, [], { left: MAX_REFS }, /^3\.1(?:\.|$)/.test(doc.openapi ?? ''));
 
 const MAX_REFS = 50_000;
+
+// These assertions are not covered by the structural inclusion comparator.
+// Compare their declarations independently before canRead can return early.
+const unsupportedRequest = ['not', 'if', 'then', 'else', 'patternProperties', 'propertyNames', 'dependentRequired', 'dependentSchemas', 'contains', 'minContains', 'maxContains', 'unevaluatedProperties', 'unevaluatedItems'];
+const schemaMaps = ['properties', 'patternProperties', 'dependentSchemas', '$defs', 'definitions'];
+const schemaLists = ['allOf', 'oneOf', 'anyOf', 'prefixItems'];
+const schemaValues = ['items', 'additionalProperties', 'not', 'if', 'then', 'else', 'propertyNames', 'contains', 'unevaluatedProperties', 'unevaluatedItems'];
+// Strip annotations only at schema positions, not in literal values or field names.
+function assertionShape(value, doc, parents = [], budget = { left: MAX_REFS }) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  if (--budget.left < 0) throw Object.assign(new Error('Request assertion expands to too many schemas for review'), { expected: true });
+  const child = (x) => assertionShape(x, doc, parents, budget);
+  const shape = Object.fromEntries(Object.entries(value).filter(([key]) => !refAnnotations.has(key)).map(([key, x]) => [key,
+    schemaMaps.includes(key) && x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([n, v]) => [n, child(v)])) :
+      schemaLists.includes(key) && Array.isArray(x) ? x.map(child) : schemaValues.includes(key) ? child(x) : x]));
+  // An unchanged reference can have a changed target. Preserve local target
+  // declarations without following cycles or accessing remote schemas.
+  if (typeof value.$ref === 'string' && !parents.includes(value.$ref)) {
+    const target = pointed(doc, value.$ref);
+    if (target !== undefined) return [shape, assertionShape(target, doc, [...parents, value.$ref], budget)];
+  }
+  return shape;
+}
+// Keep typed path segments as identity; render a readable path only for a finding.
+// Literal property names can contain dots, brackets, or traversal-like text.
+const simplePathName = (name) => /^[\p{L}_$][\p{L}\p{N}_$-]*$/u.test(name);
+function requestAssertionPath(root, segments) {
+  return root + segments.map(([kind, value]) => {
+    if (kind === 'property') return simplePathName(value) && !['allOf', 'oneOf', 'anyOf', 'variant'].includes(value) ? `.${value}` : `[${JSON.stringify(value)}]`;
+    if (kind === 'items') return '[]';
+    if (kind === 'additionalProperties') return '{}';
+    if (kind === 'prefixItems') return `[${value}]`;
+    if (kind === 'variant') return `.variant[${simplePathName(value) ? value : JSON.stringify(value)}]`;
+    return `.${kind}[${value}]`;
+  }).join('');
+}
+function requestAssertions(schema, doc, path = [], found = new Map()) {
+  if (!schema || typeof schema !== 'object' || schema[EXPAND] || schema.readOnly === true) return found;
+  const identity = JSON.stringify(path), assertions = found.get(identity) ?? new Map();
+  for (const key of unsupportedRequest) if (Object.hasOwn(schema, key)) {
+    const x = schema[key];
+    const shape = schemaMaps.includes(key) ? Object.fromEntries(Object.entries(x ?? {}).map(([n, v]) => [n, assertionShape(v, doc)])) :
+      schemaValues.includes(key) ? assertionShape(x, doc) : x;
+    const values = assertions.get(key) ?? [];
+    if (!values.some((v) => equal(v, shape))) assertions.set(key, [...values, shape]);
+  }
+  if (assertions.size) found.set(identity, assertions);
+  // The resolved reference graph has explicit recursive edge markers. The
+  // target was already visited, and adjacent assertions have their own warning.
+  for (const [name, child] of Object.entries(schema.properties ?? {})) requestAssertions(child, doc, [...path, ['property', name]], found);
+  requestAssertions(schema.items, doc, [...path, ['items']], found);
+  requestAssertions(schema.additionalProperties, doc, [...path, ['additionalProperties']], found);
+  for (const [i, child] of (schema.prefixItems ?? []).entries()) requestAssertions(child, doc, [...path, ['prefixItems', i]], found);
+  for (const key of ['allOf', 'oneOf', 'anyOf']) for (const [i, child] of (schema[key] ?? []).entries()) requestAssertions(child, doc, schema[REF_COMPOSED] && key === 'allOf' ? path : [...path, [key, i]], found);
+  if (!schema.oneOf && !schema.anyOf) for (const [value, { schema: child }] of schema[KINDS]?.values ?? []) requestAssertions(child, doc, [...path, ['variant', value]], found);
+  return found;
+}
+function compareRequest(was, is, built, now, path) {
+  const writer = requestSchema(was, built), reader = requestSchema(is, now);
+  const before = requestAssertions(writer, built), after = requestAssertions(reader, now);
+  const review = [...new Set([...before.keys(), ...after.keys()])].flatMap((at) => {
+    const old = before.get(at), next = after.get(at);
+    const changed = unsupportedRequest.filter((key) => !equal(old?.get(key), next?.get(key)) || Boolean(old?.has(key)) !== Boolean(next?.has(key)));
+    return changed.length ? [confirm(requestAssertionPath(path, JSON.parse(at)), `unsupported request assertions changed: ${changed.join(', ')}. Check compatibility manually`)] : [];
+  });
+  return [...canRead(writer, reader, path, [], true), ...review];
+}
+
+
 
 /** $ref를 풀어 JSON Schema 한 덩어리로 만든다. 자기 자신을 참조하는 자리는 이름만 남기고, 비교할 때 펼친다. */
 export function resolve(schema, root, parents = [], budget = { left: MAX_REFS }, request31 = false) {
@@ -467,7 +537,7 @@ function requestProblems(id, p, c, now, built) {
   if (!media) return [...found, problem(path, 'the consumer request body declares no media type')];
   const [type, mine] = media, wanted = findMedia(body.content, type) ?? (anyType(type) ? jsonMedia(body.content) : undefined);
   if (!wanted) return [...found, problem(path, `the ${type} body is not accepted. Accepted: ${listed(body.content)}`)];
-  return [...found, ...canRead(requestSchema(mine.schema, built) ?? { type: 'object' }, requestSchema(wanted[1].schema, now), path, [], true)];
+  return [...found, ...compareRequest(mine.schema ?? { type: 'object' }, wanted[1].schema, built, now, path)];
 }
 
 function responseProblems(id, status, response, known, now, built, fields) {
@@ -514,7 +584,7 @@ function parameterProblems(id, p, c, now, built) {
       continue;
     }
     if (from !== to && from !== 'single' && to !== 'single') found.push(problem(at, `the way values are written changed: was ${from}, now ${to}`));
-    found.push(...canRead(requestSchema(parameterSchema(mine), built), requestSchema(parameterSchema(x), now), at, [], true));
+    found.push(...compareRequest(parameterSchema(mine), parameterSchema(x), built, now, at));
   }
   for (const [key, x] of sent) if (!taken.has(key)) found.push(confirm(`${id} ${x.name}`, 'this parameter is no longer accepted. Check whether you may still send it'));
   return found;

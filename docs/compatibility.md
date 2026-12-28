@@ -21,7 +21,7 @@ For OpenAPI 3.1 request Schema Objects, supported bounds and field constraints n
 
 ## Handle errors in CI
 
-A completed CLI check exits with code 0 if the policy permits deployment and 1 if it denies deployment. An unknown environment or malformed deployment record can also cause failure. Require a valid report and check `allowed` before deploying. If your workflow needs proof of compatibility, also require `verdict` to be `COMPATIBLE`.
+A completed CLI check exits with code 0 if the policy permits deployment and 1 if it denies deployment. An unknown environment or malformed deployment record can also cause failure. Require a valid report and check `allowed` before deploying. A `COMPATIBLE` verdict means at least one integration was compared and no blocking finding was reported under the supported comparison model. It does not prove that all previously valid requests remain valid. Review warnings, including changed unsupported assertions, and validate any unexamined constraints independently.
 
 In a GitLab default-branch pipeline, the CLI exits with code 75 if a newer commit exists and the current contracts have yet to be published. Skip this deployment. See the [deployment template](../platform/ci/deploy.yml).
 

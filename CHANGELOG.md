@@ -6,6 +6,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Added
+
+- Strict request comparisons report changed unsupported JSON Schema assertions for manual review, without changing the default deployment policy.
+
 ### Fixed
 
 - Strict OpenAPI 3.1 request comparisons preserve supported bounds, required fields and property constraints adjacent to schema references, including recursive uses. Unsupported adjacent assertions are reported for manual review.
