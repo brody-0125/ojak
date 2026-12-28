@@ -299,12 +299,14 @@ test('CLI and MCP retain reachable bounded tuple request checks', async (t) => {
   const int = { type: 'integer' }, text = { type: 'string' };
   const a = { type: 'array', prefixItems: [int, text], items: int, maxItems: 2 };
   const b = { ...a, prefixItems: [int], items: text };
+  const ordered = { type: 'array', maxItems: 2, allOf: [{ prefixItems: [{ type: 'number' }] }, { prefixItems: [int] }] };
+  const reversed = { ...ordered, allOf: [...ordered.allOf].reverse() };
   state.artifacts = { artifacts: [{ artifactId: 'prod.consumer' }], count: 1 };
   state.record = { service: 'consumer', env: 'prod', running: [
     { service: 'consumer', env: 'prod', revision: 'v1', consumes: { 'provider-openapi': '1' }, provides: {},
       uses: { apis: [{ id: 'provider-openapi', operations: ['x'] }], events: {}, queries: [] } },
   ] };
-  for (const [old, now, path] of [[a, b, null], [b, a, null], [a, { ...b, items: int }, 'x request[1]'], [b, { ...b, items: int }, 'x request[]'], [a, { ...a, maxItems: 1 }, 'x request']]) {
+  for (const [old, now, path] of [[a, b, null], [b, a, null], [a, { ...b, items: int }, 'x request[1]'], [b, { ...b, items: int }, 'x request[]'], [a, { ...a, maxItems: 1 }, 'x request'], [ordered, reversed, null], [reversed, ordered, null]]) {
     state.contract = api(old);
     writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify(api(now)));
     const cliResult = await run(home, 'can-i-deploy', 'provider', '--env', 'prod', '--json');

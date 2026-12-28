@@ -181,12 +181,42 @@ function arrayReads(w, r, path, next, strict) {
   return [...tail, ...places(w, r, limit).flatMap(([a, b, i]) => canRead(a, b, `${path}[${i}]`, next, strict))];
 }
 
+// A permutation of identical, simple tuple assertions preserves their
+// conjunction. Align only that proven order-only edit before the structural
+// comparison; do not infer equivalence for changed or unsupported schemas.
+function alignTupleOrder(writer, reader) {
+  if (writer.type !== 'array' || reader.type !== 'array' ||
+      !Number.isSafeInteger(writer.maxItems) || writer.maxItems < 0 ||
+      !Array.isArray(writer.allOf) || !Array.isArray(reader.allOf) ||
+      writer.allOf.length !== reader.allOf.length || writer.allOf.length < 2 ||
+      equal(writer.allOf, reader.allOf)) return reader;
+  const plain = (schema, keys) => schema && typeof schema === 'object' &&
+    !Array.isArray(schema) && Reflect.ownKeys(schema).every((key) => keys.includes(key));
+  const scalar = (schema) => plain(schema, ['type', 'enum']) &&
+    ['integer', 'number', 'string', 'boolean'].includes(schema.type) &&
+    (schema.enum === undefined || (Array.isArray(schema.enum) && schema.enum.every((v) =>
+      v === null || ['string', 'number', 'boolean'].includes(typeof v))));
+  const part = (schema) => plain(schema, ['prefixItems']) &&
+    Array.isArray(schema.prefixItems) && schema.prefixItems.every(scalar);
+  const { allOf: old, ...own } = writer, { allOf: next, ...other } = reader;
+  if (!plain(own, ['type', 'maxItems', 'minItems']) || !equal(own, other) ||
+      !old.every(part) || !next.every(part)) return reader;
+  const remaining = [...next], aligned = [];
+  for (const branch of old) {
+    const index = remaining.findIndex((candidate) => equal(branch, candidate));
+    if (index < 0) return reader;
+    aligned.push(remaining.splice(index, 1)[0]);
+  }
+  return { ...reader, allOf: aligned };
+}
+
 /**
  * writer가 만든 데이터를 reader가 읽을 때 생기는 문제를 돌려준다.
  * strict는 요청을 비교할 때 켠다. 서버는 길이나 정규식 같은 조건도 검사하지만, 응답과 이벤트를 읽는 생성 코드는 타입만 확인한다.
  */
 export function canRead(writer, reader, path = '', seen = [], strict = false) {
   if (!writer || !reader || typeof writer !== 'object' || typeof reader !== 'object') return [];
+  if (strict) reader = alignTupleOrder(writer, reader);
   // 자기 자신을 참조하는 타입은 같은 짝을 다시 만나면 멈춘다.
   const pair = [writer, reader].map((x) => x[EXPAND]?.() ?? x);
   if (seen.some(([w, r]) => w === pair[0] && r === pair[1])) return [];

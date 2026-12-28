@@ -72,6 +72,8 @@ OpenAPI 3.1 요청 본문과 파라미터에서는 Schema Object의 `$ref`가 �
 
 튜플(`prefixItems`) 요청의 호환성을 검사할 때 이전 스키마의 최대 배열 길이가 JavaScript의 안전한 정수 범위 안에서 0 이상의 값으로 확인되면 그 길이를 넘는 위치는 비교하지 않습니다. 실제로 존재할 수 있는 각 위치는 양쪽 스키마에서 해당하는 `prefixItems` 또는 `items` 조건으로 비교하며, 새 길이 제한은 별도로 비교합니다. 응답과 이벤트는 기존 구조 비교를 유지합니다.
 
+길이 상한이 있는 튜플 요청에서 각 `allOf` 분기가 기본 타입과 선택적인 스칼라 enum으로 구성된 `prefixItems`만 포함한다면, 동일한 분기의 순서 변경을 호환성 위반으로 판단하지 않습니다. 분기 내용이 바뀌면 기존 비교를 수행하고 지원하지 않는 조건은 계속 직접 확인하도록 안내합니다.
+
 `impact`는 판정과 별도로, 바꾼 계약에서 타입이나 형식, null 허용이 달라진 곳을 `Changed types`에 적습니다. 쓰는 서비스가 없는 필드도 적습니다. `--json` 출력에서는 `typeChanges` 필드입니다. `ojak impact --json`은 MCP 도구 `check_impact`와 같은 객체(`env`, `safe`, `contracts`)를 출력합니다.
 
 아래 내용은 호환성을 판정하지 않습니다. 요청 본문과 파라미터에서 `not`, `if`/`then`/`else`, `patternProperties`, `propertyNames`, `dependentRequired`, `dependentSchemas`, `contains`, `minContains`/`maxContains`, `unevaluatedProperties`/`unevaluatedItems` 선언이 바뀌면 해당 스키마 경로에 직접 확인할 경고를 표시합니다. 점이나 탐색 기호를 포함한 속성 이름은 따옴표로 감싸 `body["a.b"]`와 `body.a.b`처럼 구분합니다. 조건의 변경 여부를 탐지할 뿐 검증 조건이 강화됐는지 완화됐는지는 판정하지 않습니다. 변경되지 않은 조건에는 새로운 변경 경고를 표시하지 않으며, 지원하지 않는 참조 인접 조건의 별도 경고는 유지합니다. 응답 및 이벤트 역직렬화 동작은 바뀌지 않습니다.
