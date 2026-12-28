@@ -563,3 +563,38 @@ test('Unsupported assertion paths distinguish literal property names from schema
     }
   }
 });
+
+test('Strict request tuple comparisons ignore unreachable positions but retain reachable ones', () => {
+  const tuple = (prefixItems, items, maxItems = 2) => ({ type: 'array', prefixItems, items, maxItems });
+  const a = tuple([integer, text], integer), b = tuple([integer], text);
+  const c = tuple([integer], integer), d = { ...a, maxItems: 1 };
+  const cases = [
+    [a, tuple([integer, text], text), false],
+    [tuple([integer, text], text), a, false],
+    [tuple([integer, text, integer], text), tuple([integer, text, text], text), false],
+    [tuple([integer, text, text], text), tuple([integer, text, integer], text), false],
+    [a, b, false], [b, a, false], [a, a, false],
+    [a, c, true], [b, c, true], [a, d, true],
+    [a, tuple([integer, integer], integer), true],
+    [tuple([integer, text], integer, 3), tuple([integer, text], text, 3), true],
+    [a, tuple([integer, text], text, 3), false],
+    [{ allOf: [tuple([integer, text], integer, 3), { maxItems: 2 }] }, b, false],
+    [tuple([integer], integer, 0), tuple([text], text, 0), false],
+  ];
+  const data = [[]], values = [0, 1, 'a', 'b', null, true];
+  for (let n = 1; n <= 4; n++) for (const row of data.filter((x) => x.length === n - 1)) for (const value of values) data.push([...row, value]);
+  const ajv = new Ajv2020({ strict: false });
+  const contract = (schema, parameter) => ({ type: 'OPENAPI', content: JSON.stringify({ openapi: '3.1.0', paths: { '/x': { post: { operationId: 'x', ...(parameter ? { parameters: [{ name: 'q', in: 'query', schema }] } : { requestBody: body(schema) }), responses: { 204: {} } } } } }) });
+  const mismatches = [];
+  for (const [index, [before, after, block]] of cases.entries()) {
+    const acceptsBefore = ajv.compile(before), acceptsAfter = ajv.compile(after);
+    assert.equal(data.some((x) => acceptsBefore(x) && !acceptsAfter(x)), block, `reference case ${index}`);
+    for (const parameter of [false, true]) {
+      const findings = pairProblems(contract(after, parameter), contract(before, parameter), use);
+      if (findings.some((p) => p.level === 'block') !== block) mismatches.push({ index, parameter, findings });
+    }
+  }
+  assert.deepEqual(mismatches, []);
+  // The comparison of generated response and event readers remains structural.
+  assert.deepEqual(levels(a, tuple([integer, text], text)), ['block []']);
+});

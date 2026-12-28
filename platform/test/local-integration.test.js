@@ -285,3 +285,38 @@ test('CLI and MCP retain changed unsupported assertions alongside structural req
     assert.deepEqual(report.contracts.map(({ id, service, problems }) => [id, service, problems.map(({ path, level }) => [path, level])]), findings.length ? [['provider-openapi', 'consumer', findings]] : []);
   }
 });
+
+test('CLI and MCP retain reachable bounded tuple request checks', async (t) => {
+  const { run, home, env, state } = await fixture(t);
+  mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+  mkdirSync(join(home, 'platform'));
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: provider\nlanguage: typescript\noutput: src\n');
+  const api = (schema) => ({
+    openapi: '3.1.0', info: { title: 'Fixture', version: '1.0.0' },
+    paths: { '/x': { post: { operationId: 'x', requestBody: { required: true, content: { 'application/json': { schema } } }, responses: { 204: { description: 'No content' } } } } },
+  });
+  const int = { type: 'integer' }, text = { type: 'string' };
+  const a = { type: 'array', prefixItems: [int, text], items: int, maxItems: 2 };
+  const b = { ...a, prefixItems: [int], items: text };
+  state.artifacts = { artifacts: [{ artifactId: 'prod.consumer' }], count: 1 };
+  state.record = { service: 'consumer', env: 'prod', running: [
+    { service: 'consumer', env: 'prod', revision: 'v1', consumes: { 'provider-openapi': '1' }, provides: {},
+      uses: { apis: [{ id: 'provider-openapi', operations: ['x'] }], events: {}, queries: [] } },
+  ] };
+  for (const [old, now, path] of [[a, b, null], [b, a, null], [a, { ...b, items: int }, 'x request[1]'], [b, { ...b, items: int }, 'x request[]'], [a, { ...a, maxItems: 1 }, 'x request']]) {
+    state.contract = api(old);
+    writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify(api(now)));
+    const cliResult = await run(home, 'can-i-deploy', 'provider', '--env', 'prod', '--json');
+    // Each scenario represents an independent deployed version; a fresh MCP
+    // session avoids reusing previously cached registry content for version 1.
+    const client = new Client({ name: 'tuple-positions-integration', version: '1' });
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], env, cwd: home }));
+    const mcpResult = await client.callTool({ name: 'can_i_deploy', arguments: { service: 'provider', env: 'prod' } }).finally(() => client.close());
+    const report = JSON.parse(cliResult.out);
+    assert.equal(report.checked, 1);
+    assert.deepEqual(mcpResult.structuredContent, report, JSON.stringify(mcpResult.content));
+    assert.deepEqual([report.verdict, report.allowed, cliResult.code], path ? ['INCOMPATIBLE', false, 1] : ['COMPATIBLE', true, 0]);
+    assert.deepEqual(report.contracts.map(({ id, service, problems }) => [id, service, problems.map(({ path, level }) => [path, level])]), path ? [['provider-openapi', 'consumer', [[path, 'block']]]] : []);
+  }
+});
