@@ -13,6 +13,8 @@ Run `ojak can-i-deploy <service> --env prod --json` or call the MCP tool `can_i_
 
 The legacy `safe` flag is true for the first two rows. `checked` counts integration results, including missing providers. Review warnings and meaning changes separately, and check whether missing consumer records limit coverage. Use [deployment records](../platform/docs/lifecycle.md) to track versions during rollouts.
 
+For request bodies and parameters restricted to integers, Ojak compares the effective inclusive integer endpoints of fractional limits when the endpoints are safe JavaScript integers (for example, `exclusiveMaximum: 2.5` permits 2, but `maximum: 1.8` does not). Ojak compares the original bounds without rounding for other numeric domains and endpoints outside that range. This bound comparison is not a general schema satisfiability proof.
+
 ## Handle errors in CI
 
 A completed CLI check exits with code 0 if the policy permits deployment and 1 if it denies deployment. An unknown environment or malformed deployment record can also cause failure. Require a valid report and check `allowed` before deploying. If your workflow needs proof of compatibility, also require `verdict` to be `COMPATIBLE`.

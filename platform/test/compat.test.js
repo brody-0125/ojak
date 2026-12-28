@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import Ajv2020 from 'ajv/dist/2020.js';
 import { apiChanges, canRead, newlyRequired, pairProblems, protoSchema, responseSchema, typeChanges } from '../lib/compatibility/compat.js';
 
 const event = (properties, required = []) => ({ type: 'object', properties, required });
@@ -253,4 +254,41 @@ test('API: empty media maps produce a blocking result instead of a TypeError', (
   const param = (content) => takes(text, { parameters: [{ in: 'query', name: 'q', content }] });
   assert.deepEqual(blocks(param({}), param(body(text).content)), ['x q']);
   assert.deepEqual(blocks(param(body(text).content), param({})), ['x q']);
+});
+
+test('Integer request bounds agree with the JSON Schema oracle for fractional and integral limits', () => {
+  const ajv = new Ajv2020({ strict: false });
+  const values = Array.from({ length: 13 }, (_, i) => i - 6);
+  const param = (schema) => takes(one(text), { parameters: [{ name: 'q', in: 'query', schema }] });
+  // Only compare bounds on the same side. The finite sample includes a witness
+  // for every distinct endpoint in this range and tests both directions.
+  for (const keys of [['minimum', 'exclusiveMinimum'], ['maximum', 'exclusiveMaximum']]) {
+    const samples = keys.flatMap((key) => [-2.5, -2, -1.5, 0, 1, 1.5, 2, 2.5].map((value) => {
+      const schema = { type: 'integer', [key]: value };
+      return { schema, accepts: ajv.compile(schema) };
+    }));
+    for (const before of samples) for (const after of samples) {
+      const rejected = values.some((v) => before.accepts(v) && !after.accepts(v));
+      const why = JSON.stringify([before.schema, after.schema]);
+      assert.deepEqual(all(takes(one(after.schema)), takes(one(before.schema))), rejected ? ['block x request.a'] : [], why);
+      assert.deepEqual(all(param(after.schema), param(before.schema)), rejected ? ['block x q'] : [], why);
+    }
+  }
+});
+
+test('Integer bounds are normalized after allOf and only for the writer numeric domain', () => {
+  const compare = (before, after) => all(takes(one(after)), takes(one(before)));
+  const int = { type: 'integer' }, num = { type: 'number' }, mixed = { type: ['integer', 'number'] };
+  const composed = { allOf: [int, { exclusiveMaximum: 2.5 }] };
+  assert.deepEqual(compare(composed, { ...int, maximum: 1.8 }), ['block x request.a']);
+  assert.deepEqual(compare(composed, { ...int, maximum: 2 }), []);
+  assert.deepEqual(compare({ ...int, maximum: 1 }, { ...num, exclusiveMaximum: 1.5 }), []);
+  assert.deepEqual(compare({ ...num, maximum: 1.8 }, { ...num, maximum: 1.1 }), ['block x request.a']);
+  assert.deepEqual(compare({ ...mixed, maximum: 1.8 }, { ...mixed, maximum: 1.1 }), ['block x request.a']);
+  assert.deepEqual(compare({ type: ['integer', 'null'], maximum: 1.8 }, { type: ['integer', 'null'], maximum: 1.1 }), []);
+  assert.deepEqual(compare({ ...int, maximum: 1.8, exclusiveMaximum: 2.5 }, { ...int, maximum: 1 }), []);
+  // OpenAPI 3.0's boolean-exclusive syntax denotes the same open bound.
+  const v30 = (schema) => ({ ...takes(one(schema)), content: takes(one(schema)).content.replace('3.1.0', '3.0.3') });
+  assert.deepEqual(all(v30({ ...int, maximum: 1.8 }), v30({ ...int, maximum: 2.5, exclusiveMaximum: true })), ['block x request.a']);
+  assert.deepEqual(all(v30({ ...int, minimum: -1.5, exclusiveMinimum: true }), v30({ ...int, minimum: -1 })), []);
 });
