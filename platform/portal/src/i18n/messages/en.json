@@ -184,7 +184,7 @@
     "useGraphql": "How to use it",
     "useGraphqlHow": "Write your queries in files and list their path under <code>uses.{service}.graphql</code> in <code>ojak.yaml</code>. <code>ojak check</code> then compares the queries with the schema, and <code>ojak impact</code> checks them when the schema changes. Client code is not generated.",
     "pullSchema": "If you use a code generator of your own, save the schema to a file.",
-    "queries": "Queries and mutations",
+    "queries": "Queries, mutations and subscriptions",
     "returns": "Returns <code>{type}</code>",
     "argument": "Argument"
   },

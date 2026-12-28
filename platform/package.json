@@ -13,7 +13,7 @@
     "prepack": "node pack-notices.mjs",
     "test:integration": "node --test --test-concurrency=3 test/local-integration.test.js test/approval.test.js test/mockexamples.test.js test/samples.test.js test/sendevent.test.js test/examples.test.js",
     "test:portal": "node --test test/accessibility.test.js",
-    "test:unit": "node --test --test-concurrency=3 test/architecture.test.js test/compat.test.js test/policy.test.js test/login.test.js test/ci.test.js test/compat-random.test.js test/deploy-report.test.js test/portal-image.test.js test/theme.test.js test/workspace.test.js test/filter.test.js test/settings.test.js test/i18n.test.js test/graphql.test.js test/requestbody.test.js test/unions.test.js test/overlay.test.js test/rule-messages.test.js test/map.test.js test/lint.test.js test/protobuf.test.js test/readable.test.js test/usage.test.js",
+    "test:unit": "node --test --test-concurrency=3 test/architecture.test.js test/compat.test.js test/policy.test.js test/login.test.js test/ci.test.js test/compat-random.test.js test/deploy-report.test.js test/portal-image.test.js test/portal.test.js test/theme.test.js test/workspace.test.js test/filter.test.js test/settings.test.js test/i18n.test.js test/graphql.test.js test/requestbody.test.js test/unions.test.js test/overlay.test.js test/rule-messages.test.js test/map.test.js test/lint.test.js test/protobuf.test.js test/readable.test.js test/usage.test.js",
     "test": "node --test --test-reporter=spec 'test/*.test.js'"
   },
   "dependencies": {

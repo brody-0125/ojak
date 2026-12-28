@@ -180,7 +180,7 @@
     "useGraphql": "사용 방법",
     "useGraphqlHow": "쿼리를 파일에 적고, 그 경로를 <code>ojak.yaml</code>의 <code>uses.{service}.graphql</code>에 적으세요. 그러면 <code>ojak check</code>가 쿼리와 스키마를 비교하고, 스키마가 바뀔 때 <code>ojak impact</code>가 영향을 확인합니다. 호출 코드는 생성하지 않습니다.",
     "pullSchema": "코드 생성기를 따로 쓴다면 스키마를 파일로 저장하세요.",
-    "queries": "쿼리와 뮤테이션",
+    "queries": "쿼리, 뮤테이션, 구독",
     "returns": "반환 타입 <code>{type}</code>",
     "argument": "인자"
   },

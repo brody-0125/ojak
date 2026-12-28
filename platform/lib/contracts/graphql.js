@@ -198,32 +198,32 @@ export function rootFields(content) {
 }
 
 /** 쿼리 파일이 부르는 항목과, 항목마다 고른 필드의 경로. 별칭이 아니라 스키마의 이름으로 적고, 목록 안의 필드는 items[].id로 적는다. */
-export function selectedFields(content, document) {
+export function selectedFields(content, document, qualified = false) {
   const schema = buildSchema(content), found = new Map();
   const fragments = new Map(document.definitions.filter((d) => d.kind === g().Kind.FRAGMENT_DEFINITION).map((d) => [d.name.value, d]));
-  const walk = (set, type, at, out, open) => {
+  const walk = (set, type, at, out, open, kind) => {
     for (const node of set.selections) {
       if (node.kind !== g().Kind.FIELD) {
         const spread = node.kind === g().Kind.FRAGMENT_SPREAD, part = spread ? fragments.get(node.name.value) : node;
         // 자기 자신을 부르는 조각은 잘못된 쿼리지만, 여기서 끝없이 돌면 안 된다.
-        if (part && !open.includes(part)) walk(part.selectionSet, part.typeCondition ? schema.getType(part.typeCondition.name.value) : type, at, out, [...open, part]);
+        if (part && !open.includes(part)) walk(part.selectionSet, part.typeCondition ? schema.getType(part.typeCondition.name.value) : type, at, out, [...open, part], kind);
         continue;
       }
       const name = node.name.value, field = type?.getFields?.()[name];
       // 없어진 필드는 이름만 안다.
       if (name.startsWith('__')) continue;
-      const list = field && isListType(isNonNullType(field.type) ? field.type.ofType : field.type), path = at === null ? '' : `${at}${name}`, root = at === null ? name : null;
+      const list = field && isListType(isNonNullType(field.type) ? field.type.ofType : field.type), path = at === null ? '' : `${at}${name}`, root = at === null ? (qualified ? `${kind}.${name}` : name) : null;
       const into = root === null ? out : found.get(root) ?? found.set(root, new Set()).get(root);
-      if (node.selectionSet) walk(node.selectionSet, field && getNamedType(field.type), root === null ? `${path}${list ? '[]' : ''}.` : '', into, open); else if (path) into.add(path);
+      if (node.selectionSet) walk(node.selectionSet, field && getNamedType(field.type), root === null ? `${path}${list ? '[]' : ''}.` : '', into, open, kind); else if (path) into.add(path);
     }
   };
-  for (const operation of document.definitions.filter((d) => d.kind === g().Kind.OPERATION_DEFINITION)) walk(operation.selectionSet, schema.getRootType(operation.operation), null, null, []);
+  for (const operation of document.definitions.filter((d) => d.kind === g().Kind.OPERATION_DEFINITION)) walk(operation.selectionSet, schema.getRootType(operation.operation), null, null, [], operation.operation);
   return new Map([...found].map(([name, fields]) => [name, [...fields]]));
 }
 
 /** 쿼리 파일들이 부르는 조회마다 고른 필드. 읽을 수 없는 쿼리는 건너뛴다. */
-export function selections(content, queries) {
+export function selections(content, queries, qualified = false) {
   const found = new Map();
-  for (const { document } of documents(queries)) for (const [name, fields] of document ? selectedFields(content, document) : []) found.set(name, [...new Set([...(found.get(name) ?? []), ...fields])]);
+  for (const { document } of documents(queries)) for (const [name, fields] of document ? selectedFields(content, document, qualified) : []) found.set(name, [...new Set([...(found.get(name) ?? []), ...fields])]);
   return found;
 }

@@ -4,6 +4,8 @@ import type { Query } from './types';
 
 const encode = encodeURIComponent;
 
+export const queryAnchor = (q: Query) => q.id.slice(q.service.length + 1);
+
 export const link = {
   service: (id: string) => `/services/${encode(id)}/`,
   api: (id: string) => `/apis/${encode(id)}/`,
@@ -21,7 +23,7 @@ export const link = {
   map: (chosen: Record<string, string>) => `/map/?${new URLSearchParams(chosen)}`,
   spec: (service: string, type: string) => `/services/${encode(service)}/${type}/`,
   specFile: (file: string) => `/specs/${file}`,
-  query: (q: Query) => `/services/${encode(q.service)}/graphql/#${encode(q.operation)}`,
+  query: (q: Query) => `/services/${encode(q.service)}/graphql/#${encode(queryAnchor(q))}`,
   /** REST API나 GraphQL 항목. 둘은 ID의 모양이 같다. */
   operation: (id: string) => {
     const query = queryById(id);
