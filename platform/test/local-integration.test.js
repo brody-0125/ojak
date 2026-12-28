@@ -250,10 +250,12 @@ test('CLI and MCP retain changed unsupported assertions alongside structural req
   mkdirSync(join(home, 'platform'));
   writeFileSync(join(home, 'platform/policy.yaml'), '{}');
   writeFileSync(join(home, 'ojak.yaml'), 'service: provider\nlanguage: typescript\noutput: src\n');
-  const api = (maximum, assertion = {}) => ({
+  const api = (maximum, assertion = {}, moved = false) => ({
     openapi: '3.1.0', info: { title: 'Fixture', version: '1.0.0' }, paths: { '/x': { post: {
       operationId: 'x', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: {
         bound: { type: 'integer', maximum }, value: { type: 'string', enum: ['A', 'B'], ...assertion },
+        'a.b': { type: 'string', ...(!moved && { not: { const: 'B' } }) },
+        a: { type: 'object', properties: { b: { type: 'string', ...(moved && { not: { const: 'B' } }) } } },
       } } } } }, responses: { 204: { description: 'No content' } },
     } } },
   });
@@ -266,12 +268,14 @@ test('CLI and MCP retain changed unsupported assertions alongside structural req
   const client = new Client({ name: 'assertion-review-integration', version: '1' });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], env, cwd: home }));
   t.after(() => client.close());
-  for (const [maximum, assertion, verdict, allowed, findings] of [
+  for (const [maximum, assertion, verdict, allowed, findings, moved] of [
     [5, {}, 'COMPATIBLE', true, []],
     [5, { not: { const: 'B' } }, 'COMPATIBLE', true, [['x request.value', 'warn']]],
     [3, { not: { const: 'B' } }, 'INCOMPATIBLE', false, [['x request.bound', 'block'], ['x request.value', 'warn']]],
+    [5, {}, 'COMPATIBLE', true, [['x request["a.b"]', 'warn'], ['x request.a.b', 'warn']], true],
+    [3, { not: { const: 'B' } }, 'INCOMPATIBLE', false, [['x request.bound', 'block'], ['x request["a.b"]', 'warn'], ['x request.value', 'warn'], ['x request.a.b', 'warn']], true],
   ]) {
-    writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify(api(maximum, assertion)));
+    writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify(api(maximum, assertion, moved)));
     const cliResult = await run(home, 'can-i-deploy', 'provider', '--env', 'prod', '--json');
     const mcpResult = await client.callTool({ name: 'can_i_deploy', arguments: { service: 'provider', env: 'prod' } });
     const report = JSON.parse(cliResult.out);

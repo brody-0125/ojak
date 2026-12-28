@@ -376,9 +376,22 @@ function assertionShape(value, doc, parents = [], budget = { left: MAX_REFS }) {
   }
   return shape;
 }
-function requestAssertions(schema, doc, path, found = new Map()) {
+// Keep typed path segments as identity; render a readable path only for a finding.
+// Literal property names can contain dots, brackets, or traversal-like text.
+const simplePathName = (name) => /^[\p{L}_$][\p{L}\p{N}_$-]*$/u.test(name);
+function requestAssertionPath(root, segments) {
+  return root + segments.map(([kind, value]) => {
+    if (kind === 'property') return simplePathName(value) && !['allOf', 'oneOf', 'anyOf', 'variant'].includes(value) ? `.${value}` : `[${JSON.stringify(value)}]`;
+    if (kind === 'items') return '[]';
+    if (kind === 'additionalProperties') return '{}';
+    if (kind === 'prefixItems') return `[${value}]`;
+    if (kind === 'variant') return `.variant[${simplePathName(value) ? value : JSON.stringify(value)}]`;
+    return `.${kind}[${value}]`;
+  }).join('');
+}
+function requestAssertions(schema, doc, path = [], found = new Map()) {
   if (!schema || typeof schema !== 'object' || schema[EXPAND] || schema.readOnly === true) return found;
-  const assertions = found.get(path) ?? new Map();
+  const identity = JSON.stringify(path), assertions = found.get(identity) ?? new Map();
   for (const key of unsupportedRequest) if (Object.hasOwn(schema, key)) {
     const x = schema[key];
     const shape = schemaMaps.includes(key) ? Object.fromEntries(Object.entries(x ?? {}).map(([n, v]) => [n, assertionShape(v, doc)])) :
@@ -386,24 +399,24 @@ function requestAssertions(schema, doc, path, found = new Map()) {
     const values = assertions.get(key) ?? [];
     if (!values.some((v) => equal(v, shape))) assertions.set(key, [...values, shape]);
   }
-  if (assertions.size) found.set(path, assertions);
+  if (assertions.size) found.set(identity, assertions);
   // The resolved reference graph has explicit recursive edge markers. The
   // target was already visited, and adjacent assertions have their own warning.
-  for (const [name, child] of Object.entries(schema.properties ?? {})) requestAssertions(child, doc, `${path}.${name}`, found);
-  requestAssertions(schema.items, doc, `${path}[]`, found);
-  requestAssertions(schema.additionalProperties, doc, `${path}{}`, found);
-  for (const [i, child] of (schema.prefixItems ?? []).entries()) requestAssertions(child, doc, `${path}[${i}]`, found);
-  for (const key of ['allOf', 'oneOf', 'anyOf']) for (const [i, child] of (schema[key] ?? []).entries()) requestAssertions(child, doc, schema[REF_COMPOSED] && key === 'allOf' ? path : `${path}.${key}[${i}]`, found);
-  if (!schema.oneOf && !schema.anyOf) for (const [value, { schema: child }] of schema[KINDS]?.values ?? []) requestAssertions(child, doc, `${path}.variant[${value}]`, found);
+  for (const [name, child] of Object.entries(schema.properties ?? {})) requestAssertions(child, doc, [...path, ['property', name]], found);
+  requestAssertions(schema.items, doc, [...path, ['items']], found);
+  requestAssertions(schema.additionalProperties, doc, [...path, ['additionalProperties']], found);
+  for (const [i, child] of (schema.prefixItems ?? []).entries()) requestAssertions(child, doc, [...path, ['prefixItems', i]], found);
+  for (const key of ['allOf', 'oneOf', 'anyOf']) for (const [i, child] of (schema[key] ?? []).entries()) requestAssertions(child, doc, schema[REF_COMPOSED] && key === 'allOf' ? path : [...path, [key, i]], found);
+  if (!schema.oneOf && !schema.anyOf) for (const [value, { schema: child }] of schema[KINDS]?.values ?? []) requestAssertions(child, doc, [...path, ['variant', value]], found);
   return found;
 }
 function compareRequest(was, is, built, now, path) {
   const writer = requestSchema(was, built), reader = requestSchema(is, now);
-  const before = requestAssertions(writer, built, path), after = requestAssertions(reader, now, path);
+  const before = requestAssertions(writer, built), after = requestAssertions(reader, now);
   const review = [...new Set([...before.keys(), ...after.keys()])].flatMap((at) => {
     const old = before.get(at), next = after.get(at);
     const changed = unsupportedRequest.filter((key) => !equal(old?.get(key), next?.get(key)) || Boolean(old?.has(key)) !== Boolean(next?.has(key)));
-    return changed.length ? [confirm(at, `unsupported request assertions changed: ${changed.join(', ')}. Check compatibility manually`)] : [];
+    return changed.length ? [confirm(requestAssertionPath(path, JSON.parse(at)), `unsupported request assertions changed: ${changed.join(', ')}. Check compatibility manually`)] : [];
   });
   return [...canRead(writer, reader, path, [], true), ...review];
 }

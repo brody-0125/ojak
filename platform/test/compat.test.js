@@ -508,3 +508,58 @@ test('Changed unsupported request assertions are review warnings, not proof or a
   assert.deepEqual(pairProblems(response(now), response(old), use), []);
   assert.deepEqual(canRead(now, old), []);
 });
+
+
+test('Unsupported assertion paths distinguish literal property names from schema traversal', () => {
+  const restricted = { ...text, not: { const: 'B' } };
+  const object = (properties) => ({ type: 'object', properties });
+  const cases = [
+    ['a.b', 'a', (child) => object({ b: child }), { 'a.b': 'A', a: { b: 'B' } }, { 'a.b': 'B', a: { b: 'A' } }, '.a.b'],
+    ['rows[]', 'rows', (child) => ({ type: 'array', items: child }), { 'rows[]': 'A', rows: ['B'] }, { 'rows[]': 'B', rows: ['A'] }, '.rows[]'],
+    ['rows[0]', 'rows', (child) => ({ type: 'array', prefixItems: [child] }), { 'rows[0]': 'A', rows: ['B'] }, { 'rows[0]': 'B', rows: ['A'] }, '.rows[0]'],
+    ['map{}', 'map', (child) => ({ type: 'object', additionalProperties: child }), { 'map{}': 'A', map: { item: 'B' } }, { 'map{}': 'B', map: { item: 'A' } }, '.map{}'],
+  ];
+  const contract = (schema, parameter) => ({ type: 'OPENAPI', content: JSON.stringify({ openapi: '3.1.0', paths: { '/x': { post: { operationId: 'x', ...(parameter ? { parameters: [{ name: 'q', in: 'query', schema }] } : { requestBody: body(schema) }), responses: { 204: {} } } } } }) });
+  const ajv = new Ajv2020({ strict: false });
+  for (const [literal, parent, inner, forward, reverse, nestedPath] of cases) {
+    const old = object({ [literal]: restricted, [parent]: inner(text) });
+    const now = object({ [literal]: text, [parent]: inner(restricted) });
+    const acceptsOld = ajv.compile(old), acceptsNow = ajv.compile(now);
+    assert.deepEqual([acceptsOld(forward), acceptsNow(forward), acceptsNow(reverse), acceptsOld(reverse)], [true, false, true, false]);
+    for (const parameter of [false, true]) {
+      const root = parameter ? 'x q' : 'x request';
+      const expected = [`${root}[${JSON.stringify(literal)}]`, root + nestedPath].sort();
+      const compare = (a, b) => pairProblems(contract(a, parameter), contract(b, parameter), use);
+      for (const [a, b] of [[now, old], [old, now]]) {
+        const found = compare(a, b);
+        assert.ok(found.every((p) => p.level === 'warn'));
+        assert.deepEqual(found.map((p) => p.path).sort(), expected);
+      }
+      assert.deepEqual(compare(old, old), []);
+      assert.deepEqual(compare({ ...now, description: 'annotation only' }, now), []);
+    }
+  }
+  // A schema branch and a literal property that looks like it are distinct.
+  const compositional = (old) => ({ ...object({ 'allOf[0].item': old ? restricted : text, item: text }), allOf: [object({ item: old ? text : restricted })] });
+  // A real property named allOf followed by a tuple position would otherwise
+  // render exactly like a schema allOf branch, despite distinct identities.
+  const nestedObject = { type: 'object' }, guarded = { ...nestedObject, not: { required: ['a'] } };
+  const composition = (old) => ({ ...object({ allOf: { type: 'array', prefixItems: [old ? guarded : nestedObject] }, a: text }), allOf: [old ? nestedObject : guarded] });
+  for (const [make, forward, reverse, paths] of [
+    [compositional, { 'allOf[0].item': 'A', item: 'B' }, { 'allOf[0].item': 'B', item: 'A' }, ['.allOf[0].item', '["allOf[0].item"]']],
+    [composition, { allOf: [{}], a: 'A' }, { allOf: [{ a: 'A' }] }, ['.allOf[0]', '["allOf"][0]']],
+  ]) {
+    const old = make(true), now = make(false), acceptsOld = ajv.compile(old), acceptsNow = ajv.compile(now);
+    assert.deepEqual([acceptsOld(forward), acceptsNow(forward), acceptsNow(reverse), acceptsOld(reverse)], [true, false, true, false]);
+    for (const parameter of [false, true]) {
+      const root = parameter ? 'x q' : 'x request';
+      const compare = (a, b) => pairProblems(contract(a, parameter), contract(b, parameter), use);
+      for (const [a, b] of [[now, old], [old, now]]) {
+        const found = compare(a, b);
+        assert.ok(found.every((p) => p.level === 'warn'));
+        assert.deepEqual(found.map((p) => p.path).sort(), paths.map((p) => root + p).sort());
+      }
+      assert.deepEqual(compare(now, now), []);
+    }
+  }
+});
