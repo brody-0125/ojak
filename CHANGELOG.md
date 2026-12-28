@@ -8,6 +8,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Strict request checks distinguish `oneOf` from `anyOf` for supported finite enums and concrete validation witnesses. When exclusivity is not established, the check can report an unresolved condition instead of treating the alternatives as interchangeable.
 - Deployment checks compare fractional inclusive and exclusive bounds on integer requests using the accepted integer endpoints. Real-valued request bounds retain their open or closed semantics.
 
 ## [1.0.0] - 2026-12-27

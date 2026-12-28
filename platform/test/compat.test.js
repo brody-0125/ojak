@@ -292,3 +292,59 @@ test('Integer bounds are normalized after allOf and only for the writer numeric 
   assert.deepEqual(all(v30({ ...int, maximum: 1.8 }), v30({ ...int, maximum: 2.5, exclusiveMaximum: true })), ['block x request.a']);
   assert.deepEqual(all(v30({ ...int, minimum: -1.5, exclusiveMinimum: true }), v30({ ...int, minimum: -1 })), []);
 });
+
+test('Strict request oneOf uses exact-one semantics, including split enum coverage', () => {
+  const int = { type: 'integer' }, num = { type: 'number' }, strings = (...values) => ({ type: 'string', enum: values });
+  const a = event({ a: text }, ['a']), b = event({ a: text, b: text }, ['a']);
+  const branches = [strings('A', 'C'), strings('B', 'C')];
+  const cases = [
+    [int, { oneOf: [int, num] }, 1, true],
+    [strings('A', 'B'), { oneOf: [strings('A', 'B'), strings('B', 'C')] }, 'B', true],
+    [a, { oneOf: [a, b] }, { a: 'a' }, true],
+    [int, { anyOf: [int, num] }, 1, false],
+    [int, { oneOf: [int, text] }, 1, false],
+    [{ oneOf: [int, num] }, { oneOf: [int, num] }, 0.5, false],
+    [strings('A', 'B'), { oneOf: branches }, 'A', false],
+    [strings('A', 'B', 'C'), { oneOf: branches }, 'C', true],
+    [strings('A', 'B', 'D'), { oneOf: branches }, 'D', true],
+    [strings('A', 'B', 'C'), { anyOf: branches }, 'C', false],
+    [strings('A', 'B'), { oneOf: [...branches].reverse() }, 'B', false],
+    [{ type: ['integer', 'null'] }, { oneOf: [int, { type: 'null' }, { type: ['string', 'null'] }] }, null, true],
+    [int, { allOf: [{ minimum: 0 }, { oneOf: [num, int] }] }, 1, true],
+    [pay('card', {}), { oneOf: [pay('card', {}), pay('point', {})], discriminator: { propertyName: 'kind' } }, { kind: 'card' }, false],
+    [a, { oneOf: [a, b], discriminator: { propertyName: 'a' } }, { a: 'a' }, true],
+  ];
+  const ajv = new Ajv2020({ strict: false });
+  for (const [before, after, witness, block] of cases) {
+    assert.ok(ajv.compile(before)(witness), JSON.stringify(before));
+    assert.equal(ajv.compile(after)(witness), !block, JSON.stringify(after));
+    const problems = all(takes(after), takes(before));
+    assert.equal(problems.some((p) => p.startsWith('block')), block, JSON.stringify({ before, after, problems }));
+  }
+});
+
+test('Unproven oneOf overlap is a warning, not a block or a proof of compatibility', () => {
+  const old = { type: 'string', pattern: '^X' };
+  const next = { oneOf: [{ type: 'string' }, { type: 'string', pattern: '^Y' }] };
+  const problems = canRead(old, next, 'request', [], true);
+  assert.equal(problems.length, 1);
+  assert.equal(problems[0].level, 'warn');
+  assert.match(problems[0].message, /oneOf exclusivity could not be established/);
+  assert.deepEqual(canRead(old, next), []);
+  const nested = canRead(old, { anyOf: [next, { type: 'integer' }] }, 'request', [], true);
+  assert.equal(nested.length, 1);
+  assert.equal(nested[0].level, 'warn');
+  assert.match(nested[0].message, /oneOf exclusivity could not be established/);
+});
+
+test('All nonempty subsets of four enum symbols agree with Ajv for both request combinators', () => {
+  const ajv = new Ajv2020({ strict: false }), values = ['A', 'B', 'C', 'D'];
+  const schemas = Array.from({ length: 15 }, (_, i) => ({ type: 'string', enum: values.filter((_, k) => (i + 1) & (1 << k)) }));
+  for (const key of ['oneOf', 'anyOf']) for (const a of schemas) for (const b of schemas) {
+    const reader = { [key]: [a, b] }, validate = ajv.compile(reader);
+    for (const writer of schemas) {
+      const expected = writer.enum.some((v) => !validate(v));
+      assert.equal(canRead(writer, reader, 'request', [], true).some((p) => p.level === 'block'), expected, JSON.stringify({ writer, reader }));
+    }
+  }
+});

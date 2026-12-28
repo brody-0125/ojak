@@ -73,7 +73,9 @@ test('영향 확인: discriminator의 값과 자식의 필드가 바뀌면 알�
   assert.deepEqual(typeChanges(contract(family(MAPPING, { number: INT }), payment), contract(family(), payment)).map((t) => t.path), ['x request.number', 'x response.number']);
   // 모양이 이미 있는 종류와 같아도, 받는 쪽은 discriminator의 값을 몰라 읽지 못한다.
   const alike = { ...PETS, Puppy: obj({ kind: { type: 'string', enum: ['puppy'] }, bark: S }), Hound: PETS.Dog }, wide = { Pet: oneOf(['A', 'B'], 'kind'), A: obj({ kind: S, a: S }), B: obj({ kind: S, b: S }), C: obj({ kind: S, a: S, c: S }) };
-  assert.deepEqual(changes([{ ...wide, Pet: oneOf(['A', 'B', 'C'], 'kind') }, ref('Pet')], [wide, ref('Pet')]), ['block x response: unknown variant: C']);
+  // Adding an overlapping referenced request alternative needs confirmation;
+  // the existing response-side discriminator block remains unchanged.
+  assert.deepEqual(changes([{ ...wide, Pet: oneOf(['A', 'B', 'C'], 'kind') }, ref('Pet')], [wide, ref('Pet')]), ['warn x request: oneOf exclusivity could not be established. Check that every previously accepted request matches exactly one branch', 'block x response: unknown variant: C']);
   const mapped = (names, mapping) => oneOf(names, 'kind', mapping), DOG = { dog: ref('Dog').$ref, cat: ref('Cat').$ref };
   assert.deepEqual(changes([alike, mapped(['Hound', 'Cat'], { ...DOG, dog: ref('Hound').$ref })], [alike, mapped(['Dog', 'Cat'], DOG)]), []);
   assert.ok(!JSON.stringify(responseSchema(contract(family(), payment), 'x')).includes('kinds'));

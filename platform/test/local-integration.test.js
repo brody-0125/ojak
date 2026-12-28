@@ -174,3 +174,39 @@ test('CLI and MCP compare the deployed consumer against fractional integer bound
     else assert.deepEqual(report.contracts, []);
   }
 });
+
+test('CLI and MCP check oneOf against a recorded consumer, including split coverage', async (t) => {
+  const { run, home, env, state } = await fixture(t);
+  mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+  mkdirSync(join(home, 'platform'));
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: provider\nlanguage: typescript\noutput: src\n');
+  const api = (schema) => ({
+    openapi: '3.1.0', info: { title: 'Fixture', version: '1.0.0' },
+    paths: { '/x': { post: { operationId: 'x', requestBody: { required: true, content: { 'application/json': { schema } } }, responses: { 204: { description: 'No content' } } } } },
+  });
+  const choice = (...values) => ({ type: 'string', enum: values });
+  state.contract = api(choice('A', 'B'));
+  state.artifacts = { artifacts: [{ artifactId: 'prod.consumer' }], count: 1 };
+  state.record = { service: 'consumer', env: 'prod', running: [
+    { service: 'consumer', env: 'prod', revision: 'v1', consumes: { 'provider-openapi': '1' }, provides: {},
+      uses: { apis: [{ id: 'provider-openapi', operations: ['x'] }], events: {}, queries: [] } },
+  ] };
+  const client = new Client({ name: 'oneof-integration', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], env, cwd: home }));
+  t.after(() => client.close());
+  for (const [schema, verdict, allowed] of [
+    [{ oneOf: [choice('A', 'C'), choice('B', 'C')] }, 'COMPATIBLE', true],
+    [{ oneOf: [choice('A', 'B'), choice('B', 'C')] }, 'INCOMPATIBLE', false],
+  ]) {
+    writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify(api(schema)));
+    const cliResult = await run(home, 'can-i-deploy', 'provider', '--env', 'prod', '--json');
+    const mcpResult = await client.callTool({ name: 'can_i_deploy', arguments: { service: 'provider', env: 'prod' } });
+    const report = JSON.parse(cliResult.out);
+    assert.equal(report.checked, 1);
+    assert.deepEqual(mcpResult.structuredContent, report, JSON.stringify(mcpResult.content));
+    assert.deepEqual([report.verdict, report.allowed, cliResult.code], [verdict, allowed, allowed ? 0 : 1]);
+    if (!allowed) assert.deepEqual(report.contracts.map(({ id, service, problems }) => [id, service, problems.map(({ path, level }) => [path, level])]), [['provider-openapi', 'consumer', [['x request', 'block']]]]);
+    else assert.deepEqual(report.contracts, []);
+  }
+});
