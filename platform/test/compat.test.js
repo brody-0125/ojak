@@ -598,3 +598,37 @@ test('Strict request tuple comparisons ignore unreachable positions but retain r
   // The comparison of generated response and event readers remains structural.
   assert.deepEqual(levels(a, tuple([integer, text], text)), ['block []']);
 });
+
+test('Strict request tuple allOf branch permutations preserve compatibility', () => {
+  const number = { type: 'number' };
+  const prefix = (...prefixItems) => ({ prefixItems });
+  const tuple = (allOf, maxItems = 2) => ({ type: 'array', maxItems, allOf });
+  const rules = [
+    [prefix(number), prefix(integer)],
+    [prefix({ ...text, enum: ['a', 'b'] }), prefix({ ...text, enum: ['a'] })],
+    [prefix(number, text), prefix(integer)],
+    [prefix(integer), { maxItems: 1 }],
+    [prefix(integer), prefix(integer)],
+  ];
+  const cases = rules.flatMap((parts) => {
+    const a = tuple(parts), b = tuple([...parts].reverse());
+    return [[a, b, false], [b, a, false]];
+  });
+  // A length or scalar change is not an order-only edit.
+  cases.push([tuple([prefix(number), prefix(integer)]), tuple([prefix(number), prefix(integer)], 1), true]);
+  cases.push([tuple([prefix(number), prefix(number)]), tuple([prefix(number), prefix(integer)]), true]);
+  const values = [0, 1, 1.5, 'a', 'b', null], data = [[]];
+  for (let n = 1; n <= 3; n++) for (const row of data.filter((x) => x.length === n - 1)) for (const v of values) data.push([...row, v]);
+  const ajv = new Ajv2020({ strict: false });
+  const contract = (schema, parameter) => ({ type: 'OPENAPI', content: JSON.stringify({ openapi: '3.1.0', paths: { '/x': { post: { operationId: 'x', ...(parameter ? { parameters: [{ name: 'q', in: 'query', schema }] } : { requestBody: body(schema) }), responses: { 204: {} } } } } }) });
+  const mismatches = [];
+  for (const [index, [before, after, block]] of cases.entries()) {
+    const old = ajv.compile(before), now = ajv.compile(after);
+    assert.equal(data.some((x) => old(x) && !now(x)), block, `reference case ${index}`);
+    for (const parameter of [false, true]) {
+      const findings = pairProblems(contract(after, parameter), contract(before, parameter), use);
+      if (findings.some((p) => p.level === 'block') !== block) mismatches.push({ index, parameter, findings });
+    }
+  }
+  assert.deepEqual(mismatches, []);
+});
