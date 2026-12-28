@@ -243,3 +243,41 @@ test('CLI and MCP preserve adjacent OpenAPI 3.1 request reference constraints', 
     else assert.deepEqual(report.contracts, []);
   }
 });
+
+test('CLI and MCP retain changed unsupported assertions alongside structural request findings', async (t) => {
+  const { run, home, env, state } = await fixture(t);
+  mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+  mkdirSync(join(home, 'platform'));
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: provider\nlanguage: typescript\noutput: src\n');
+  const api = (maximum, assertion = {}) => ({
+    openapi: '3.1.0', info: { title: 'Fixture', version: '1.0.0' }, paths: { '/x': { post: {
+      operationId: 'x', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: {
+        bound: { type: 'integer', maximum }, value: { type: 'string', enum: ['A', 'B'], ...assertion },
+      } } } } }, responses: { 204: { description: 'No content' } },
+    } } },
+  });
+  state.contract = api(5);
+  state.artifacts = { artifacts: [{ artifactId: 'prod.consumer' }], count: 1 };
+  state.record = { service: 'consumer', env: 'prod', running: [
+    { service: 'consumer', env: 'prod', revision: 'v1', consumes: { 'provider-openapi': '1' }, provides: {},
+      uses: { apis: [{ id: 'provider-openapi', operations: ['x'] }], events: {}, queries: [] } },
+  ] };
+  const client = new Client({ name: 'assertion-review-integration', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], env, cwd: home }));
+  t.after(() => client.close());
+  for (const [maximum, assertion, verdict, allowed, findings] of [
+    [5, {}, 'COMPATIBLE', true, []],
+    [5, { not: { const: 'B' } }, 'COMPATIBLE', true, [['x request.value', 'warn']]],
+    [3, { not: { const: 'B' } }, 'INCOMPATIBLE', false, [['x request.bound', 'block'], ['x request.value', 'warn']]],
+  ]) {
+    writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify(api(maximum, assertion)));
+    const cliResult = await run(home, 'can-i-deploy', 'provider', '--env', 'prod', '--json');
+    const mcpResult = await client.callTool({ name: 'can_i_deploy', arguments: { service: 'provider', env: 'prod' } });
+    const report = JSON.parse(cliResult.out);
+    assert.equal(report.checked, 1);
+    assert.deepEqual(mcpResult.structuredContent, report, JSON.stringify(mcpResult.content));
+    assert.deepEqual([report.verdict, report.allowed, cliResult.code], [verdict, allowed, allowed ? 0 : 1]);
+    assert.deepEqual(report.contracts.map(({ id, service, problems }) => [id, service, problems.map(({ path, level }) => [path, level])]), findings.length ? [['provider-openapi', 'consumer', findings]] : []);
+  }
+});

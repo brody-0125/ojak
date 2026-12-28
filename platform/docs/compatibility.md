@@ -72,13 +72,13 @@ For OpenAPI 3.1 request bodies and parameters, Ojak applies supported assertions
 
 Apart from the verdict, `impact` lists places in the changed contracts where type, format or nullability differ under `Changed types`, including fields no service uses. In `--json` output this is the `typeChanges` field. `ojak impact --json` prints the same object as the MCP tool `check_impact`: `env`, `safe` and `contracts`.
 
-The following are not compared.
+The following are not compared for compatibility. In request bodies and parameters, changed declarations of `not`, `if`/`then`/`else`, `patternProperties`, `propertyNames`, `dependentRequired`, `dependentSchemas`, `contains`, `minContains`/`maxContains` and `unevaluatedProperties`/`unevaluatedItems` produce manual-review warnings at the affected schema paths. The check detects changes, not whether those assertions tighten or loosen validation. An unchanged assertion creates no new change warning; unsupported adjacent reference constraints retain their separate warning. Response and event decoding is unchanged.
 
 - Bodies of error responses (4xx, 5xx)
 - Server addresses (`servers`), defaults (`default`), cookie responses, `links`, `callbacks`, `webhooks`
 - Loosened length, range or `pattern` in responses and events. Generated code does not check these.
 - `allowReserved` and `allowEmptyValue` of parameters
-- `not`, `if`/`then`/`else`, `patternProperties`, `propertyNames`, `dependentRequired`, `contains`, `unevaluatedProperties` of JSON Schema
+- The validation semantics of the JSON Schema assertions listed above
 - OAuth token issuing addresses and OpenID Connect configuration addresses
 
 ## Using Apicurio's Java serializers

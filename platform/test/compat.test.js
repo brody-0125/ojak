@@ -447,3 +447,64 @@ test('Adjacent integer bounds match Ajv across inclusive and exclusive endpoints
   }
   assert.equal(checked, 1728);
 });
+
+
+test('Changed unsupported request assertions are review warnings, not proof or automatic blocks', () => {
+  const object = (properties) => ({ type: 'object', properties });
+  const ab = object({ a: text, b: text });
+  const strings = { type: 'string', enum: ['A', 'B'] };
+  const integers = { type: 'array', items: { type: 'integer' } };
+  const cases = [
+    [strings, { ...strings, not: { const: 'B' } }, 'B', '', 'not'],
+    [ab, { ...ab, dependentRequired: { a: ['b'] } }, { a: 'A' }, '', 'dependentRequired'],
+    [integers, { ...integers, contains: { type: 'integer', minimum: 5 } }, [1], '', 'contains'],
+    [ab, { ...ab, if: { required: ['a'] }, then: { required: ['b'] } }, { a: 'A' }, '', 'if, then'],
+    [ab, { ...ab, propertyNames: { enum: ['a'] } }, { b: 'B' }, '', 'propertyNames'],
+    [object({ payload: ab }), object({ payload: { ...ab, dependentRequired: { a: ['b'] } } }), { payload: { a: 'A' } }, '.payload', 'dependentRequired'],
+  ];
+  const contract = (schema, parameter = false, schemas = {}) => ({ type: 'OPENAPI', content: JSON.stringify({ openapi: '3.1.0', components: { schemas }, paths: { '/x': { post: { operationId: 'x', ...(parameter ? { parameters: [{ name: 'q', in: 'query', schema }] } : { requestBody: body(schema) }), responses: { 204: {} } } } } }) });
+  const ajv = new Ajv2020({ strict: false });
+  for (const [before, after, witness, suffix, keywords] of cases) {
+    assert.equal(ajv.compile(before)(witness), true);
+    assert.equal(ajv.compile(after)(witness), false);
+    for (const parameter of [false, true]) {
+      const path = (parameter ? 'x q' : 'x request') + suffix;
+      const expected = [['warn', path, `unsupported request assertions changed: ${keywords}. Check compatibility manually`]];
+      const findings = (a, b) => pairProblems(contract(a, parameter), contract(b, parameter), use).map(({ level, path, message }) => [level, path, message]);
+      assert.deepEqual(findings(after, before), expected);
+      assert.deepEqual(findings(before, after), expected);
+      assert.deepEqual(findings(after, after), []);
+      assert.deepEqual(findings({ ...after, description: 'annotation only' }, after), []);
+    }
+  }
+  const before = { ...strings, not: { const: 'B', description: 'old' } };
+  assert.deepEqual(pairProblems(contract({ ...before, not: { description: 'new', const: 'B' } }), contract(before), use), []);
+  // A known independent block must not hide a changed unsupported assertion.
+  const old = object({ bound: { type: 'integer', maximum: 5 }, value: strings });
+  const now = object({ bound: { type: 'integer', maximum: 3 }, value: { ...strings, not: { const: 'B' } } });
+  assert.deepEqual(pairProblems(contract(now), contract(old), use).map(({ level, path }) => [level, path]).sort(), [['block', 'x request.bound'], ['warn', 'x request.value']]);
+  const ref = { $ref: '#/components/schemas/Node' };
+  const node = (assertions) => object({ value: { ...strings, ...assertions }, next: ref });
+  assert.deepEqual(pairProblems(contract(ref, false, { Node: node({ not: { const: 'B' } }) }), contract(ref, false, { Node: node({}) }), use).map(({ level, path }) => [level, path]), [['warn', 'x request.value']]);
+  const warned = (a, b, schemasA = {}, schemasB = {}) => pairProblems(contract(a, false, schemasA), contract(b, false, schemasB), use).filter((p) => p.level === 'warn').map((p) => p.path);
+  const child = { ...strings, not: { const: 'B' } };
+  for (const [was, is, expected] of [
+    [{ type: 'array', items: strings }, { type: 'array', items: child }, 'x request[]'],
+    [{ type: 'array', prefixItems: [strings] }, { type: 'array', prefixItems: [child] }, 'x request[0]'],
+    [{ type: 'object', additionalProperties: strings }, { type: 'object', additionalProperties: child }, 'x request{}'],
+    [{ allOf: [strings] }, { allOf: [child] }, 'x request.allOf[0]'],
+    [{ anyOf: [strings, { type: 'integer' }] }, { anyOf: [child, { type: 'integer' }] }, 'x request.anyOf[0]'],
+  ]) assert.ok(warned(is, was).includes(expected), expected);
+  const constraint = { ...strings, not: { $ref: '#/components/schemas/Excluded' } };
+  assert.deepEqual(warned(constraint, constraint, { Excluded: { const: 'B' } }, { Excluded: { const: 'A' } }), ['x request']);
+  assert.deepEqual(warned(constraint, constraint, { Excluded: { const: 'B', description: 'new' } }, { Excluded: { const: 'B', description: 'old' } }), []);
+  const aliased = { $ref: '#/components/schemas/Alias' };
+  const baseWithAssertion = { type: 'integer', maximum: 5, not: { const: 2 } };
+  assert.deepEqual(warned({ ...aliased, maximum: 3 }, aliased, { Alias: baseWithAssertion }, { Alias: baseWithAssertion }), []);
+  const pattern = { ...ab, patternProperties: { '^description$': { type: 'string' } } };
+  assert.deepEqual(warned({ ...pattern, patternProperties: { '^description$': { type: 'integer' } } }, pattern), ['x request']);
+  // Generated reader comparisons do not inspect these validation constraints.
+  const response = (schema) => api({ responses: { 200: body(schema) } });
+  assert.deepEqual(pairProblems(response(now), response(old), use), []);
+  assert.deepEqual(canRead(now, old), []);
+});
