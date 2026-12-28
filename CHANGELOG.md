@@ -12,6 +12,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- GraphQL contract inspection distinguishes same-named query and mutation root fields; use `RootType.field` to select one when a bare name is ambiguous.
 - Mock request body diagnostics preserve literal JSON property names, including escaped characters and numeric object keys, while distinguishing array indices.
 - Strict request compatibility checks no longer report a break solely because identical primitive tuple assertions in a bounded `allOf` change order.
 - Strict request compatibility checks ignore tuple positions beyond a proven maximum length of the previous request. Reachable items and tightened lengths are still compared.

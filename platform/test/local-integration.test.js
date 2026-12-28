@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
+import { buildSchema, validateSchema } from 'graphql';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
 const cli = process.env.OJAK_TEST_CLI ?? fileURLToPath(new URL('../ojak.js', import.meta.url));
@@ -26,6 +27,8 @@ async function fixture(t) {
     if (url.pathname.endsWith('/protocol/openid-connect/token')) return json({ access_token: 'local-fixture', expires_in: 300 });
     if (state.unavailable) return res.writeHead(500, { 'content-type': 'text/html' }).end('<html>io.apicurio.registry.SecretStackTrace</html>');
     if (state.record && url.pathname.endsWith('/artifacts/prod.consumer/versions/branch=latest/content')) return json(state.record);
+    if (state.graphql && url.pathname.endsWith('/artifacts/example-graphql')) return json({ artifactType: 'GRAPHQL', labels: { owner: 'example' } });
+    if (state.graphql && url.pathname.endsWith('/artifacts/example-graphql/versions/1/content')) return res.writeHead(200, { 'content-type': 'text/plain' }).end(state.graphql);
     if (state.contract && url.pathname.endsWith('/artifacts/provider-openapi')) return json({ artifactType: 'OPENAPI', labels: { owner: 'provider' } });
     if (state.contract && url.pathname.endsWith('/artifacts/provider-openapi/versions/1/content')) return json(state.contract);
     if (url.pathname.endsWith('/search/versions')) return json({ versions: [], count: 0 });
@@ -49,6 +52,48 @@ async function fixture(t) {
     });
   });
   return { run, home, env, calls, state, address };
+}
+
+for (const [queryRoot, mutationRoot] of [['Query', 'Mutation'], ['CatalogQuery', 'CatalogMutation']]) {
+  test(`GraphQL contract inspection distinguishes root names (${queryRoot}, ${mutationRoot})`, async (t) => {
+    const { run, state, env, calls } = await fixture(t);
+    state.graphql = `schema { query: ${queryRoot}, mutation: ${mutationRoot} }
+` +
+      `type ${queryRoot} { status: String, queryOnly: Int }
+` +
+      `type ${mutationRoot} { status: Boolean, mutateOnly: Boolean }`;
+    assert.deepEqual(validateSchema(buildSchema(state.graphql)), []);
+    const client = new Client({ name: 'graphql-root-inspection', version: '1' });
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], cwd: commerce, env }));
+    t.after(() => client.close());
+    const show = (operation) => run(commerce, 'show', 'example-graphql', operation, '--version', '1', '--json');
+    const get = (operation) => client.callTool({ name: 'get_contract', arguments: { id: 'example-graphql', operation, version: '1' } });
+    const ambiguous = await show('status'), mcpError = await get('status');
+    assert.equal(ambiguous.code, 2, JSON.stringify(ambiguous));
+    assert.equal(ambiguous.out, '');
+    assert.equal(mcpError.isError, true, JSON.stringify(mcpError));
+    assert.equal(mcpError._meta['ojak/code'], 'INVALID_INPUT');
+    for (const choice of [`${queryRoot}.status`, `${mutationRoot}.status`]) {
+      assert.ok(ambiguous.stderr.includes(choice), ambiguous.stderr);
+      assert.ok(mcpError.content[0].text.includes(choice), mcpError.content[0].text);
+    }
+    for (const [operation, root, field, type] of [
+      [`${queryRoot}.status`, queryRoot, 'status', 'String'],
+      [`${mutationRoot}.status`, mutationRoot, 'status', 'Boolean'],
+      ['queryOnly', queryRoot, 'queryOnly', 'Int'],
+      ['mutateOnly', mutationRoot, 'mutateOnly', 'Boolean'],
+      [`${queryRoot}.queryOnly`, queryRoot, 'queryOnly', 'Int'],
+    ]) {
+      const result = await show(operation);
+      assert.equal(result.code, 0, result.stderr);
+      const report = JSON.parse(result.out), mcpResult = await get(operation);
+      assert.equal(mcpResult.isError ?? false, false, JSON.stringify(mcpResult));
+      assert.deepEqual(mcpResult.structuredContent, report);
+      assert.deepEqual(report.operations.map((x) => x.address), [`${root}.${field}: ${type}`]);
+      assert.equal(report.content, `type ${root} {\n  ${field}: ${type}\n}`);
+    }
+    assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token')));
+  });
 }
 
 test('contract-test --local checks the actual inventory response and rejects invalid JSON shapes', async (t) => {
