@@ -1,8 +1,9 @@
 // GraphQL 쿼리의 영향 확인. 스키마를 한 곳씩 바꾸고, 쿼리를 쓰는 서비스에 알리는 내용을 확인한다.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildSchema, parse, validate, validateSchema } from 'graphql';
+import { buildSchema, graphql, parse, validate, validateSchema } from 'graphql';
 import { pairProblems } from '../lib/compatibility/compat.js';
+import { deployReport } from '../lib/explore.js';
 import { queryProblems, selectedFields } from '../lib/contracts/graphql.js';
 
 const SCHEMA = `scalar DateTime
@@ -130,4 +131,52 @@ test('root renames preserve aliases, fragments and nested output checks', () => 
   }
   assert.deepEqual(check(renamed('String!', 'Boolean!'), 'query { item { alias: label } }'), ['block q item.alias: type Boolean! is read as String!']);
   assert.match(check('schema { query: Root } type Root { other: String }', 'query { status }')[0], /^block q: Cannot query field "status"/);
+});
+
+
+test('introducing OneOf warns at each variable path without changing the default gate', async () => {
+  const fixture = [
+    ['Filter', '', (value) => value, '$filter'],
+    ['Outer', 'input Outer { nested: Filter }', (value) => ({ nested: value }), '$filter.nested'],
+    ['Outer', 'input Outer { items: [Filter!] }', (value) => ({ items: [value] }), '$filter.items'],
+  ];
+  for (const [type, extra, wrap, path] of fixture) {
+    const schema = (oneOf) => `input Filter ${oneOf ? '@oneOf' : ''} { byId: ID byName: String } ${extra} type Query { find(filter: ${type}!): Int! }`;
+    const before = schema(false), after = schema(true), text = `query Find($filter: ${type}!) { find(filter: $filter) }`;
+    const schemas = [before, after].map((schema) => buildSchema(schema));
+    for (const built of schemas) {
+      assert.deepEqual(validateSchema(built), []);
+      assert.deepEqual(validate(built, parse(text)), []);
+    }
+    for (const [value, expected] of [[{}, false], [{ byId: '1', byName: 'a' }, false], [{ byId: null }, false], [{ byId: '1' }, true]]) {
+      for (const [index, built] of schemas.entries()) {
+        const result = await graphql({ schema: built, source: text, rootValue: { find: () => 1 }, variableValues: { filter: wrap(value) } });
+        assert.equal(!result.errors, index === 0 || expected);
+      }
+    }
+    const compare = (old, next) => pairProblems({ type: 'GRAPHQL', content: next }, { type: 'GRAPHQL', content: old }, { queries: [{ file: 'find.graphql', text }] });
+    const findings = compare(before, after);
+    assert.deepEqual(findings, [{ path: `find.graphql ${path}`, message: 'input now requires exactly one non-null field. Check the values you send', level: 'warn' }]);
+    const report = deployReport([{ contract: 'example-graphql', other: 'consumer', problems: findings }], 'example', 'prod');
+    assert.deepEqual([report.verdict, report.allowed, report.checked], ['COMPATIBLE', true, 1]);
+    assert.deepEqual(report.contracts[0].problems, findings);
+    for (const [old, next] of [[before, before], [after, after], [after, before]]) assert.deepEqual(compare(old, next), []);
+  }
+});
+
+test('OneOf comparison covers shared and recursive input paths, not unused types or equivalent single-field inputs', () => {
+  const before = 'input Filter { id: ID next: Filter } input Outer { from: Filter to: Filter } type Query { find(filter: Outer): Int ok: Boolean }';
+  const after = before.replace('input Filter {', 'input Filter @oneOf {');
+  const read = (old, next, text) => queryProblems(next, old, [{ file: 'q', text }]);
+  const found = read(before, after, 'query ($input: Outer) { find(filter: $input) }');
+  assert.deepEqual(found.map((p) => p.path).sort(), ['q $input.from', 'q $input.from.next', 'q $input.to']);
+  assert.ok(found.every((p) => p.level === 'warn'));
+  assert.deepEqual(read(before, after, '{ ok }'), []);
+  const single = 'input Filter { id: ID! } type Query { find(filter: Filter): Int }';
+  const equivalent = single.replace('Filter { id: ID!', 'Filter @oneOf { id: ID');
+  assert.deepEqual(read(single, equivalent, 'query ($input: Filter) { find(filter: $input) }'), []);
+  const plain = 'input Filter { id: ID name: String } type Query { find(filter: Filter): Int }';
+  const oneOf = plain.replace('input Filter {', 'input Filter @oneOf {');
+  assert.deepEqual(read(plain, oneOf, '{ find(filter: { id: "1" }) }'), []);
+  assert.ok(read(plain, oneOf, '{ find(filter: { id: "1", name: "a" }) }').some((p) => p.level === 'block'));
 });

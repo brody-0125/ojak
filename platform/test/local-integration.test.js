@@ -632,3 +632,37 @@ for (const [name, kinds] of [
     assert.equal(failed.out, '');
   });
 }
+
+
+test('CLI and MCP report OneOf input narrowing as a warning for a deployed GraphQL consumer', async (t) => {
+  const { run, home, env, state, calls } = await fixture(t);
+  mkdirSync(join(home, 'specs/graphql'), { recursive: true });
+  mkdirSync(join(home, 'platform'));
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: example\nlanguage: typescript\noutput: src\n');
+  const before = 'input Filter { byId: ID byName: String } type Query { find(filter: Filter!): Int! }';
+  const after = before.replace('input Filter {', 'input Filter @oneOf {');
+  const text = 'query Find($filter: Filter!) { find(filter: $filter) }';
+  state.graphql = before;
+  state.artifacts = { artifacts: [{ artifactId: 'prod.consumer' }], count: 1 };
+  state.record = { service: 'consumer', env: 'prod', running: [
+    { service: 'consumer', env: 'prod', revision: 'v1', consumes: { 'example-graphql': '1' }, provides: {},
+      uses: { apis: [], events: {}, queries: [{ id: 'example-graphql', files: [{ file: 'find.graphql', text }] }] } },
+  ] };
+  const client = new Client({ name: 'graphql-oneof-integration', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], env, cwd: home }));
+  t.after(() => client.close());
+  for (const [schema, expected] of [[before, []], [after, [{ id: 'example-graphql', service: 'consumer', problems: [
+    { path: 'find.graphql $filter', message: 'input now requires exactly one non-null field. Check the values you send', level: 'warn' },
+  ] }]]]) {
+    writeFileSync(join(home, 'specs/graphql/example.graphql'), schema);
+    const result = await run(home, 'can-i-deploy', 'example', '--env', 'prod', '--json');
+    assert.equal(result.code, 0, result.stderr);
+    const report = JSON.parse(result.out);
+    const mcp = await client.callTool({ name: 'can_i_deploy', arguments: { service: 'example', env: 'prod' } });
+    assert.deepEqual(mcp.structuredContent, report);
+    assert.deepEqual([report.verdict, report.allowed, report.checked], ['COMPATIBLE', true, 1]);
+    assert.deepEqual(report.contracts, expected);
+  }
+  assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token')));
+});
