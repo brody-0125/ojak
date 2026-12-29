@@ -104,3 +104,79 @@ test('mock HTTP requests use the effective operation-level required flag', async
     assert.deepEqual(statuses, [200, 200, 400, 200]);
   } finally { server.close(); }
 });
+
+// Each case uses the generated APIExamples document, not a hand-built response map.
+const collisionSDL = (query = 'Query', mutation = 'Mutation') => `schema { query: ${query} mutation: ${mutation} }
+type ${query} { status(code: Int): Int!, health: Boolean! }
+type ${mutation} { status(code: Int): Boolean!, reset: Int! }`;
+const getMock = (content = collisionSDL()) => graphqlMock({ owner: 'root-fixture', content });
+const example = (value, code) => ({ ...(code === undefined ? {} : { request: { body: { variables: { code } } } }), response: { body: { data: { status: value } } } });
+
+for (const [queryRoot, mutationRoot] of [['Query', 'Mutation'], ['ReadRoot', 'WriteRoot']]) {
+  test(`GraphQL mock preserves same-named fields of ${queryRoot} and ${mutationRoot}`, async () => {
+    const { answerGraphql } = await import('../seopdari/graphql.js');
+    const mock = getMock(collisionSDL(queryRoot, mutationRoot)), { operations } = parse(mock.examples);
+    const call = (query) => {
+      const answer = answerGraphql({ content: mock.schema, examples: operations }, { query });
+      return [answer.status, JSON.parse(answer.body).data];
+    };
+    assert.deepEqual([call('{ alias: status health }'), call('mutation { status reset }')], [[200, { alias: 1, health: true }], [200, { status: true, reset: 1 }]]);
+    assert.deepEqual(Object.keys(operations), [`${queryRoot}.status`, 'health', `${mutationRoot}.status`, 'reset']);
+  });
+}
+
+test('GraphQL selects default and argument-matched examples only within the current root', async () => {
+  const { answerGraphql } = await import('../seopdari/graphql.js');
+  const examples = { 'Query.status': { default: example(1), matched: example(42, 7) }, 'Mutation.status': { default: example(true), matched: example(false, 7) }, health: { default: { response: { body: { data: { health: false } } } } } };
+  const call = (query, variables) => {
+    const answer = answerGraphql({ content: collisionSDL(), examples }, { query, variables });
+    return [answer.status, answer.status === 200 ? JSON.parse(answer.body).data : answer.body];
+  };
+  assert.deepEqual([call('{ status }'), call('mutation { status }'), call('query Q($code: Int) { alias: status(code: $code) }', { code: 7 }), call('mutation { status(code: 7) }'), call('{ status(code: 99) health }')], [[200, { status: 1 }], [200, { status: true }], [200, { alias: 42 }], [200, { status: false }], [200, { status: 1, health: false }]]);
+});
+
+test('GraphQL rejects ambiguous bare examples without falling back across roots', async () => {
+  const { answerGraphql } = await import('../seopdari/graphql.js');
+  const examples = { status: { default: example(true) }, 'Mutation.status': { default: example(false) }, health: { default: { response: { body: { data: { health: true } } } } } };
+  const call = (query) => answerGraphql({ content: collisionSDL(), examples }, { query });
+  const query = call('{ status }');
+  assert.equal(query.status, 400);
+  assert.match(query.body, /Query\.status/);
+  assert.deepEqual(JSON.parse(call('mutation { status }').body).data, { status: false });
+  assert.deepEqual(JSON.parse(call('{ health }').body).data, { health: true });
+});
+
+test('GraphQL supports both unique bare and explicit qualified authored keys', async () => {
+  const { answerGraphql } = await import('../seopdari/graphql.js');
+  const content = 'type Query { status: Int!, health: Boolean! }';
+  const examples = { status: { default: example(4) }, 'Query.health': { default: { response: { body: { data: { health: true } } } } } };
+  const result = answerGraphql({ content, examples }, { query: '{ alias: status health }' });
+  assert.equal(result.status, 200);
+  assert.deepEqual(JSON.parse(result.body).data, { alias: 4, health: true });
+});
+
+for (const [queryRoot, mutationRoot] of [['Query', 'Mutation'], ['ReadRoot', 'WriteRoot']]) {
+  test(`GraphQL HTTP upload and mock serve ${queryRoot} and ${mutationRoot} independently`, async (t) => {
+    const { createApp } = await import('../seopdari/app.js');
+    const mock = getMock(collisionSDL(queryRoot, mutationRoot));
+    let record;
+    const store = {
+      saveArtifact: async (value) => { record = { ...value, examples: {} }; },
+      saveExamples: async ({ title, version, examples }) => { if (record?.title !== title || record?.version !== version) return false; record.examples = examples; return true; },
+      artifact: async (title, version) => record?.title === title && record?.version === version ? record : undefined,
+    };
+    const server = createApp({ store, verify: async () => ({ roles: ['manager'], client: 'fixture' }), origins: [] });
+    await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+    t.after(() => { server.close(); server.closeAllConnections(); });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    for (const [content, main] of [[mock.schema, true], [mock.examples, false]]) {
+      const body = new FormData(); body.set('file', new Blob([content]), 'artifact');
+      const r = await fetch(`${base}/api/artifact/upload?mainArtifact=${main}`, { method: 'POST', body });
+      assert.equal(r.status, 201, await r.text());
+    }
+    const url = `${base}/graphql/${encodeURIComponent(mock.title)}/${mock.version}`;
+    const query = await fetch(`${url}?query=${encodeURIComponent('{ alias: status health }')}`);
+    const mutation = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: 'mutation { status reset }' }) });
+    assert.deepEqual([query.status, await query.json(), mutation.status, await mutation.json()], [200, { data: { alias: 1, health: true } }, 200, { data: { status: true, reset: 1 } }]);
+  });
+}

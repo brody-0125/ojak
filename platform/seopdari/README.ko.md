@@ -21,7 +21,7 @@
 
 `POST /api/artifact/upload`에 스키마(proto3, GraphQL SDL, AsyncAPI 3)를 올린 뒤 예시(`kind: APIExamples`)를 올립니다. 올리는 방법은 `acceptance/upload.mjs`에 있습니다. GraphQL SDL에는 `# mockId: <제목> : <버전>` 줄을 적습니다. `ojak mock`은 REST, GraphQL, JSON 이벤트를 등록합니다. gRPC는 직접 올립니다.
 
-- GraphQL: `/graphql/<제목>/<버전>`
+- GraphQL: `/graphql/<제목>/<버전>`. `APIExamples.operations`에서 조회와 변경 루트에 이름이 같은 필드가 있으면 스키마에 선언한 루트 타입명을 붙여 `Query.status`, `Mutation.status` (또는 `ReadRoot.status`, `WriteRoot.status`)로 구분합니다. 응답의 `data` 키에는 필드명만 적습니다. 이름이 유일한 필드는 기존 키를 쓸 수 있으며, 루트 타입명을 명시한 키가 우선합니다. 중복된 필드명만 사용한 기존 예시는 `ojak mock`으로 다시 만들거나 루트별로 직접 분리합니다. 선택한 루트에 해당하는 키 없이 중복된 필드명만 사용한 예시가 있으면 다른 루트의 응답을 반환하지 않고 400으로 알립니다.
 - gRPC: 호스트의 9091 포트에서 unary 호출을 받습니다.
 - 이벤트: 메시지 예시를 3초마다(operation에 `x-mock-frequency`가 있으면 그 초마다) `KAFKA_BROKERS`의 `<제목>-<버전>-<operation>` 토픽에 발행합니다. 모의 토픽은 서버가 만들고 메시지는 10분만 남깁니다. `examples/commerce/tools/run-mock.sh`는 `specs/asyncapi/`의 `<서비스>events-` 토픽에만 쓰기 권한을 줍니다. 다른 제목의 AsyncAPI를 올리려면 `kafka-acls.sh`로 그 접두어의 권한을 먼저 줍니다. 권한이 없으면 업로드는 성공하지만 발행되지 않습니다. 서비스 계정에는 `specs/`에서 구독(`receive`)하는 이벤트의 모의 토픽을 읽는 권한을 줍니다. 구독 서비스는 토픽 이름을 모의 토픽 이름으로 바꿔야 모의 메시지를 받습니다. 구독 계약을 바꾸면 `examples/commerce/tools/run-mock.sh`를 다시 실행합니다.
 
