@@ -20,6 +20,14 @@
 | `add_api` | Add an API to `ojak.yaml` and generate code | Yes | |
 | `update_api` | Generate the code of a service again, also from a proposal | Yes | |
 
+For `call_mock`, use a flat `params` object when parameter names are unique, such as `{"orderId":"o-1"}`. If a name occurs in more than one supported location, group the string values by `path`, `query` and `header` instead. For example, to call `GET /items/{id}` with a separate query value:
+
+```json
+{"path":{"id":"item-1"},"query":{"id":"filter-2"}}
+```
+
+This object is the value of `params`, not the whole tool input. Omit optional values you do not want to send. Do not mix bare names and location maps. An ambiguous bare name or missing required input is reported before the mock is called. The mock still returns a response example from the spec, not data selected by the parameter values.
+
 On a developer computer the agent runs `ojak mcp`. `ojak init` creates the configuration below. Existing configuration files are not changed; you are told about them.
 
 ```json

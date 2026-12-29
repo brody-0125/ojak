@@ -387,23 +387,61 @@ const jsonOr = (text) => { try { return JSON.parse(text); } catch { return text;
 
 /** params의 값을 스펙에 적힌 자리(path, query, header)에 나눠 담는다. 스펙에 없는 이름과 빠진 필수 값은 보내기 전에 알린다. */
 function mockRequest(doc, method, path, params) {
-  const pathItem = doc.paths[path], resolve = (p) => target(p, doc);
-  const declared = new Map([...(pathItem.parameters ?? []), ...(pathItem[method.toLowerCase()].parameters ?? [])].map(resolve).map((p) => [`${p.in} ${p.name}`, p]));
+  const pathItem = doc.paths[path], resolve = (p) => target(p, doc), keyOf = (p) => `${p.in} ${p.name}`;
+  const declared = new Map([...(pathItem.parameters ?? []), ...(pathItem[method.toLowerCase()].parameters ?? [])].map(resolve).map((p) => [keyOf(p), p]));
   // 인증 값은 ojak이 넣거나 받지 않는다.
   const all = [...declared.values()].filter((p) => !['authorization', 'x-service-key'].includes(p.name.toLowerCase()) && p.in !== 'cookie');
-  const names = all.map((p) => p.name), unknown = Object.keys(params).filter((k) => !names.includes(k));
-  if (unknown.length) fail(`This parameter is not in the spec: ${unknown.map(shortened).join(', ')}.${names.length ? ` Available parameters: ${names.join(', ')}` : ' This API takes no parameters'}`);
-  const missing = all.filter((p) => (p.required || p.in === 'path') && !Object.hasOwn(params, p.name)).map((p) => p.name);
-  if (missing.length) {
-    const samples = Object.fromEntries(withExamples(doc, policy.contractTest.values).paths[path][method.toLowerCase()].parameters.filter((p) => missing.includes(p.name)).map((p) => [p.name, String(Object.values(p.examples ?? {})[0]?.value ?? '')]));
-    fail(`params needs a value for ${missing.join(', ')}. The mock server gives the same answer for any value, such as ${JSON.stringify(samples)}`);
+  const supported = new Set(all.map(keyOf));
+  const names = all.map((p) => p.name);
+  const collides = (name) => names.filter((n) => n === name).length > 1;
+  const located = Object.values(params).some((v) => typeof v !== 'string');
+  const label = (p) => located || collides(p.name) ? keyOf(p) : p.name;
+  const available = all.map(label);
+  const bindings = new Map();
+  const unknown = [];
+  const grouped = (parameters, value) => Object.fromEntries(['path', 'query', 'header']
+    .map((place) => [place, Object.fromEntries(parameters.filter((p) => p.in === place).map((p) => [p.name, value(p)]))])
+    .filter(([, values]) => Object.keys(values).length));
+  // Nested location maps are an alternative to the existing bare names.
+  if (located) {
+    for (const [place, values] of Object.entries(params)) {
+      if (!['path', 'query', 'header'].includes(place) || !values || typeof values !== 'object' || Array.isArray(values)) {
+        fail('Use either bare string values or path, query and header maps of string values');
+      }
+      for (const [name, value] of Object.entries(values)) {
+        const key = keyOf({ in: place, name });
+        if (!supported.has(key)) unknown.push(key);
+        else if (typeof value !== 'string') fail(`The parameter ${shortened(key)} needs a string value`);
+        else bindings.set(key, value);
+      }
+    }
+  } else {
+    for (const [name, value] of Object.entries(params)) {
+      const matching = all.filter((p) => p.name === name);
+      if (matching.length > 1) fail(`Ambiguous parameter ${shortened(name)} in ${matching.map((p) => p.in).join(', ')}. Group params by location, for example ${JSON.stringify(grouped(matching, () => 'example'))}`);
+      if (!matching.length) unknown.push(name);
+      else bindings.set(keyOf(matching[0]), value);
+    }
   }
-  const url = new URL(mockUrl(doc) + path.replace(/\{([^}]+)\}/g, (_, k) => (['.', '..'].includes(params[k]) ? fail(`${k} cannot be . or ..`) : encodeURIComponent(params[k]))));
+  if (unknown.length) fail(`This parameter is not in the spec: ${unknown.map(shortened).join(', ')}.${available.length ? ` Available parameters: ${available.join(', ')}` : ' This API takes no parameters'}`);
+  const missing = all.filter((p) => (p.required || p.in === 'path') && !bindings.has(keyOf(p)));
+  if (missing.length) {
+    const examples = new Map(withExamples(doc, policy.contractTest.values).paths[path][method.toLowerCase()].parameters.map((p) => [keyOf(p), String(Object.values(p.examples ?? {})[0]?.value ?? '')]));
+    const useLocations = located || missing.some((p) => collides(p.name));
+    const sample = (p) => examples.get(keyOf(p)) ?? '';
+    const samples = useLocations ? grouped(missing, sample) : Object.fromEntries(missing.map((p) => [p.name, sample(p)]));
+    fail(`params needs a value for ${missing.map(label).join(', ')}. The mock server gives the same answer for any value, such as ${JSON.stringify(samples)}`);
+  }
+  const url = new URL(mockUrl(doc) + path.replace(/\{([^}]+)\}/g, (_, k) => {
+    const value = bindings.get(keyOf({ in: 'path', name: k }));
+    return ['.', '..'].includes(value) ? fail(`${k} cannot be . or ..`) : encodeURIComponent(value);
+  }));
   const headers = {};
   for (const p of all) {
-    if (!Object.hasOwn(params, p.name)) continue;
-    if (p.in === 'query') url.searchParams.set(p.name, params[p.name]);
-    if (p.in === 'header') headers[p.name] = /^[\t\x20-\x7e\x80-\xff]*$/.test(params[p.name]) ? params[p.name] : fail(`The header ${p.name} takes printable ASCII characters only`);
+    if (!bindings.has(keyOf(p))) continue;
+    const value = bindings.get(keyOf(p));
+    if (p.in === 'query') url.searchParams.set(p.name, value);
+    if (p.in === 'header') headers[p.name] = /^[\t\x20-\x7e\x80-\xff]*$/.test(value) ? value : fail(`The header ${p.name} takes printable ASCII characters only`);
   }
   return { url, headers };
 }

@@ -12,6 +12,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- MCP mock calls now keep same-named path, query and header parameters distinct. Unique bare names still work; ambiguous names require location maps.
 - GraphQL compatibility checks compare selected output fields across root operation type renames. Compatible root-only renames remain allowed.
 - Enriched AsyncAPI portal documents preserve distinct topic messages when producer aliases collide, without overwriting authored components.
 - The portal and mock examples now honor OpenAPI operation-level parameter overrides, including local parameter references. Shared parameters in other locations remain available.
