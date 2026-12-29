@@ -93,16 +93,19 @@ function fieldProblems(old, now, path) {
 function selectionProblems(old, now, document, file) {
   const fragments = new Map(document.definitions.filter((d) => d.kind === g().Kind.FRAGMENT_DEFINITION).map((d) => [d.name.value, d]));
   const found = [];
-  const walk = (set, type, path) => {
+  const walk = (set, type, current, path) => {
     for (const node of set.selections) {
       if (node.kind !== g().Kind.FIELD) {
         const part = node.kind === g().Kind.FRAGMENT_SPREAD ? fragments.get(node.name.value) : node;
-        if (part) walk(part.selectionSet, part.typeCondition ? old.getType(part.typeCondition.name.value) : type, path);
+        if (part) {
+          const condition = part.typeCondition?.name.value;
+          walk(part.selectionSet, condition ? old.getType(condition) : type, condition ? now.getType(condition) : current, path);
+        }
         continue;
       }
       const name = node.name.value;
       if (name.startsWith('__') || !(isObjectType(type) || isInterfaceType(type))) continue;
-      const before = type.getFields()[name], current = now.getType(type.name), after = (isObjectType(current) || isInterfaceType(current)) ? current.getFields()[name] : undefined;
+      const before = type.getFields()[name], after = (isObjectType(current) || isInterfaceType(current)) ? current.getFields()[name] : undefined;
       // 없어진 필드는 쿼리 검증이 알려 준다.
       if (!before || !after) continue;
       const at = [...path, node.alias?.value ?? name], label = `${file} ${at.join('.')}`;
@@ -117,11 +120,11 @@ function selectionProblems(old, now, document, file) {
         const added = kinds(now, is).filter((kind) => !kinds(old, was).includes(kind));
         if (added.length) found.push(warn(label, `new types can be returned: ${added.join(', ')}. Check that unknown types are ignored`));
       }
-      if (node.selectionSet) walk(node.selectionSet, was, at);
+      if (node.selectionSet) walk(node.selectionSet, was, is, at);
     }
   };
   for (const operation of document.definitions.filter((d) => d.kind === g().Kind.OPERATION_DEFINITION)) {
-    walk(operation.selectionSet, old.getRootType(operation.operation), []);
+    walk(operation.selectionSet, old.getRootType(operation.operation), now.getRootType(operation.operation), []);
     for (const { variable, type } of operation.variableDefinitions ?? []) {
       let named = type;
       while (named.type) named = named.type;

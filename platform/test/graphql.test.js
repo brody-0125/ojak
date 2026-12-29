@@ -1,7 +1,8 @@
 // GraphQL 쿼리의 영향 확인. 스키마를 한 곳씩 바꾸고, 쿼리를 쓰는 서비스에 알리는 내용을 확인한다.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parse } from 'graphql';
+import { buildSchema, parse, validate, validateSchema } from 'graphql';
+import { pairProblems } from '../lib/compatibility/compat.js';
 import { queryProblems, selectedFields } from '../lib/contracts/graphql.js';
 
 const SCHEMA = `scalar DateTime
@@ -85,4 +86,48 @@ test('서로를 참조하는 입력 타입이 많아도 바뀐 곳을 쓰는 필
 test('같은 입력 타입을 두 필드에 쓰면 두 필드를 모두 알린다', () => {
   const schema = (type) => `type Query { order(input: Order!): Int }\ninput Order { from: Address, to: Address }\ninput Address { zip: ${type} }`;
   assert.deepEqual(queryProblems(schema('Int'), schema('String'), [{ file: 'q', text: 'query ($input: Order!) { order(input: $input) }' }]).map((p) => p.path), ['q $input.from.zip', 'q $input.to.zip']);
+});
+
+test('compare output types by operation kind across root renames', () => {
+  for (const kind of ['query', 'mutation', 'subscription']) {
+    const name = kind[0].toUpperCase() + kind.slice(1);
+    const schema = (root, type, extra = '') => kind === 'query'
+      ? `schema { query: ${root} } type ${root} { status: ${type} } ${extra}`
+      : `schema { query: Query ${kind}: ${root} } type Query { ok: Boolean } type ${root} { status: ${type} } ${extra}`;
+    const before = schema(name, 'String'), queries = [{ file: 'q', text: `${kind} Check { status }` }];
+    for (const [root, type, extra, expected] of [
+      [name, 'String', '', []],
+      [name, 'Boolean', '', ['block q status: type Boolean is read as String']],
+      [`New${name}`, 'String', '', []],
+      [`New${name}`, 'Boolean', '', ['block q status: type Boolean is read as String']],
+      [`New${name}`, 'Boolean', `type ${name} { status: String }`, ['block q status: type Boolean is read as String']],
+    ]) {
+      const after = schema(root, type, extra);
+      for (const content of [before, after]) {
+        const built = buildSchema(content);
+        assert.deepEqual(validateSchema(built), []);
+        assert.deepEqual(validate(built, parse(queries[0].text)), []);
+      }
+      const comparison = pairProblems({ type: 'GRAPHQL', content: after }, { type: 'GRAPHQL', content: before }, { queries });
+      assert.deepEqual(comparison.map(p => `${p.level} ${p.path}: ${p.message}`), expected, `${kind}: ${root} ${type} ${extra}`);
+    }
+  }
+});
+
+test('root renames preserve aliases, fragments and nested output checks', () => {
+  const before = 'interface Shared { status: String! } type Query implements Shared { status: String! item: Item! } type Item { label: String! }';
+  const renamed = (status, nested = 'String!') => `schema { query: Root } interface Shared { status: ${status} } type Root implements Shared { status: ${status} item: Item! } type Item { label: ${nested} }`;
+  const check = (after, text) => queryProblems(after, before, [{ file: 'q', text }]).map(p => `${p.level} ${p.path}: ${p.message}`);
+  for (const text of [
+    'query { alias: status }',
+    'query { ... @include(if: true) { alias: status } }',
+    'query { ... on Shared { alias: status } }',
+    'query { ...Status } fragment Status on Shared { alias: status }',
+  ]) {
+    assert.deepEqual(check(renamed('String!'), text), []);
+    assert.deepEqual(check(renamed('String'), text), ['block q alias: type String is read as String!']);
+    assert.deepEqual(check(renamed('[String!]!'), text), ['block q alias: type [String!]! is read as String!']);
+  }
+  assert.deepEqual(check(renamed('String!', 'Boolean!'), 'query { item { alias: label } }'), ['block q item.alias: type Boolean! is read as String!']);
+  assert.match(check('schema { query: Root } type Root { other: String }', 'query { status }')[0], /^block q: Cannot query field "status"/);
 });
