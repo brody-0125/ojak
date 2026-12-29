@@ -10,7 +10,7 @@ import { entries } from './explore.js';
 import { leaves } from './contracts/fields.js';
 import { rootFields, selections } from './contracts/graphql.js';
 import { mockUrl, URL_BASE, withExamples } from './mocks.js';
-import { jsonMedia, pointed } from './contracts/openapi.js';
+import { effectiveParameters, jsonMedia, pointed } from './contracts/openapi.js';
 import { privacyFields, privacyLevel } from './privacy.js';
 import { serverUrl } from './specs.js';
 import { fillAsyncapi } from './events/topicmodel.js';
@@ -54,7 +54,7 @@ export function portalData(catalog, { versions = new Map(), histories = new Map(
       return {
         id: `${service}.${op.operationId}`, service, operation: op.operationId, method: method.toUpperCase(), path, summary: op.summary ?? op.operationId, description: op.description, team: teamOf({ info: doc.info }),
         callers: op['x-allowed-callers'] ?? null, deprecated: Boolean(op.deprecated), draft: Boolean(op['x-draft']), serverOnly: needsServiceKey(doc, op), fields: selectable(catalog.byId.get(`${service}-openapi`), op.operationId), mock: mockProps(samples.get(service), method, path, addresses.mocks),
-        parameters: plain(doc, [...(item.parameters ?? []), ...(op.parameters ?? [])]).map(({ name, in: at, required, description, schema }) => ({ name, in: at, required: Boolean(required), description, schema })),
+        parameters: plain(doc, effectiveParameters(doc, item.parameters, op.parameters)).map(({ name, in: at, required, description, schema }) => ({ name, in: at, required: Boolean(required), description, schema })),
         request: json(plain(doc, op.requestBody)), responses: Object.entries(op.responses).map(([status, r]) => { const response = plain(doc, r); return { status, description: response.description, schema: json(response) }; }),
         users: catalog.projects.flatMap((p) => p.apis.filter((a) => a.service === service && a.operations.includes(op.operationId)).map((a) => ({ service: p.name, fields: a.fields[op.operationId] ?? null }))),
         changes: changes(`${service}-openapi`, op.operationId),

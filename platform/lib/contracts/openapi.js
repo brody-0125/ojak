@@ -12,6 +12,12 @@ export const pointed = (doc, ref) => (ref === '#' || ref.startsWith('#/') ? refK
 /** $ref를 끝까지 따라간 내용 */
 export const target = (node, root) => (node?.$ref ? target(pointed(root, node.$ref), root) : node);
 
+/** Select operation parameters, replacing matching path declarations after resolving references. */
+export function effectiveParameters(doc, shared = [], own = []) {
+  const written = own.map((p) => target(p, doc));
+  return [...shared.map((p) => target(p, doc)).filter((p) => !written.some((o) => o?.name === p?.name && o?.in === p?.in)), ...written];
+}
+
 // springdoc은 형식을 정하지 않은 응답을 */*로 적고, 서버는 JSON으로 답한다.
 export const anyType = (type) => /^\s*(\*|application)\/\*/.test(type);
 export const isJson = (type) => /json/i.test(type) || anyType(type);

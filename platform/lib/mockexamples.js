@@ -2,7 +2,7 @@
 import { STATUS_CODES } from 'node:http';
 import { buildSchema, getNullableType, GraphQLNonNull, isEnumType, isInterfaceType, isListType, isObjectType, isUnionType } from 'graphql';
 import { parse, stringify } from 'yaml';
-import { anyType, pointed } from './contracts/openapi.js';
+import { anyType, effectiveParameters, pointed } from './contracts/openapi.js';
 import { sampleOf, SAMPLES } from './sample.js';
 import { forGenerator } from './safety.js';
 
@@ -115,7 +115,7 @@ export function withExamples(source, values = {}) {
   return doc;
 
   function operation(op, shared) {
-    op.parameters = [...shared, ...(op.parameters ?? [])].map((p) => {
+    op.parameters = effectiveParameters(doc, shared, op.parameters).map((p) => {
       const { example, examples, ...rest } = at(p), schema = at(rest.schema);
       // 예시가 없는 선택 인자는 보내지 않는다. 지어낸 값을 보내면 형식 검사에서 400이 난다.
       const given = values[rest.name] ?? example ?? at(Object.values(examples ?? {})[0])?.value ?? schema?.example ?? schema?.examples?.[0];
