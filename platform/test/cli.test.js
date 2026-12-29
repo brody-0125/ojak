@@ -121,3 +121,44 @@ type WriteRoot { status: Boolean! }` });
     assert.deepEqual(await response.json(), { data });
   }
 });
+
+test('mock registers GraphQL-only and JSON-event-only catalogs in the local stack', async () => {
+  const { URL_BASE } = await import('../lib/adapters/seopdari.js');
+  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(URL_BASE).hostname), 'use a local mock server');
+  const { writeMockCatalog } = await import('./mock-catalog-fixture.js');
+  // The disposable stack already grants Seopdari access to orderevents-*.
+  // A distinct fixture version cannot overwrite the sample's registered mock.
+  for (const kinds of [{ graphql: true }, { event: true, eventOwner: 'order', eventVersion: '0.0.38' }]) {
+    const dir = mkdtempSync(`${tmpdir()}/ojak-mock-only-`);
+    try {
+      writeMockCatalog(dir, kinds);
+      const result = spawnSync(process.execPath, [`${SOURCE}platform/ojak.js`, 'mock'], {
+        cwd: dir, encoding: 'utf8', env: { ...process.env, OJAK_ROOT: dir }, timeout: 20000,
+      });
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      if (kinds.graphql) {
+        const url = URL_BASE + '/graphql/mockfixture%20GraphQL/1';
+        assert.ok(result.stdout.includes(url), result.stdout);
+        const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: '{ status }' }) });
+        assert.equal(response.status, 200);
+        assert.deepEqual(await response.json(), { data: { status: 1 } });
+      } else {
+        const topic = 'orderevents-0.0.38-publishChanged';
+        assert.match(result.stdout, /ORDER_EVENTS_TOPICS\s+orderevents-0\.0\.38-publishChanged/);
+        const { kafkaConfig, withAdmin } = await import('../lib/kafka.js');
+        assert.ok(kafkaConfig().brokers.every((broker) => ['127.0.0.1', 'localhost', '[::1]'].includes(new URL('http://' + broker).hostname)), 'use a local Kafka broker');
+        // The actual event publisher runs asynchronously after the artifact upload.
+        const published = await withAdmin(async (admin) => {
+          const deadline = Date.now() + 20000;
+          do {
+            if ((await admin.listTopics()).includes(topic) &&
+                (await admin.fetchTopicOffsets(topic)).some(({ high }) => BigInt(high) > 0n)) return true;
+            await new Promise((resolve) => setTimeout(resolve, 500));
+          } while (Date.now() < deadline);
+          return false;
+        });
+        assert.ok(published, 'Seopdari should publish the registered fixture event to Kafka');
+      }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+});

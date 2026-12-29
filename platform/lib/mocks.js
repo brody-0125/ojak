@@ -19,11 +19,10 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 /** 레지스트리의 최신 스펙에 예시를 채워 모의 서버에 올린다. 제안 이름이 있으면 그 제안의 스펙만 띄운다. */
 export async function importSpecs(catalog, values, proposal) {
   const wanted = [...catalog.docs].filter(([key]) => key.endsWith('-openapi') && (proposal ? catalog.proposed.has(key) : true));
-  // 이벤트만 바꾸는 제안은 띄울 REST API가 없다. 제안을 확인하는 CI 작업이 실패하지 않게 넘어간다.
-  if (!wanted.length && proposal) return {};
+  // Other contract kinds may have mocks even when there is no REST API.
+  if (!wanted.length) return {};
   const load = await importer();
   const urls = {};
-  if (!wanted.length) throw Object.assign(new Error('There is no REST API to serve from the mock server.'), { expected: true });
   await Promise.all(wanted.map(async ([contract, local]) => {
     const id = proposal ? `${contract}.${proposal}` : contract, version = proposal ? catalog.proposed.get(contract).version : await latest(id);
     const doc = version && !proposal ? parse((await fetchContract(id, version)).content) : structuredClone(local);
@@ -59,16 +58,19 @@ export async function mockAddresses(catalog, project, proposal) {
  * 이름은 <서비스>-graphql, <서비스>-events이고 값은 GraphQL의 주소나 발행하는 토픽이다.
  */
 export async function importExtras(catalog) {
-  const load = await importer(), out = {};
+  let load;
+  const out = {};
   for (const contract of catalog.contracts) {
     if (contract.type === 'GRAPHQL') {
       const mock = graphqlMock(contract);
+      load ??= await importer();
       await load.upload(mock.schema, true);
       await load.upload(mock.examples, false);
       out[`${mock.service}-graphql`] = load.graphqlUrl(mock.title, mock.version);
     }
     const events = contract.type === 'ASYNCAPI' && eventMock(contract, catalog.contracts);
     if (events) {
+      load ??= await importer();
       await load.upload(events.schema, true);
       out[`${events.service}-events`] = events.topics.join(',');
     }

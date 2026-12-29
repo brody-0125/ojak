@@ -12,6 +12,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- The mock CLI registers GraphQL-only and JSON-event-only catalogs without requiring an OpenAPI contract. Empty and unsupported-only catalogs report that no supported mocks exist.
+
 - GraphQL mock generation and serving distinguish same-named query and mutation fields, including custom root type names. Unique bare example keys still work; ambiguous legacy keys require root qualification.
 
 - Protobuf event code generation retains complete nested message selections when another field uses the same message type partially, regardless of declaration order.

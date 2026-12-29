@@ -473,7 +473,10 @@ const commands = {
     const urls = await importSpecs(catalog, policy.contractTest.values, options.proposal);
     if (options.proposal && !Object.keys(urls).length) console.log(`Proposal ${options.proposal} changes no REST API, so there is nothing to mock.`);
     // 제안을 띄울 때는 REST만 한다.
-    if (!options.proposal) Object.assign(urls, await importExtras(catalog));
+    if (!options.proposal) {
+      Object.assign(urls, await importExtras(catalog));
+      if (!Object.keys(urls).length) fail('There are no supported mockable contracts (REST, GraphQL or JSON events).');
+    }
     for (const [service, url] of Object.entries(urls)) console.log(`${variableOf(service, service.endsWith('-events') ? 'TOPICS' : 'URL').padEnd(20)} ${url}`);
   },
   async 'send-event'() {

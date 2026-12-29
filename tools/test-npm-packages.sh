@@ -15,6 +15,9 @@ npm install --prefix "$tmp" --no-audit --no-fund --ignore-scripts \
   "$out/ojak-cli-$version.tgz" "$out/ojak-runtime-$version.tgz"
 cli="$tmp/node_modules/.bin/ojak"
 [[ $("$cli" --version) == "$version" ]]
+# The integration harness runs the source Seopdari HTTP application as a local fixture.
+# Install its locked test dependencies here, not in the distributed CLI.
+npm --prefix platform/seopdari ci --no-audit --no-fund --ignore-scripts --include=dev
 OJAK_TEST_CLI="$cli" node --test platform/test/local-integration.test.js
 cd "$tmp"
 node --input-type=module - "$version" <<'JS'

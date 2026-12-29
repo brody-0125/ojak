@@ -61,7 +61,7 @@ Build the images named in `auth/k8s/`, then deploy to Kubernetes with `kubectl c
 
 ## Mock servers and contract tests
 
-`ojak mock` fills examples into the latest OpenAPI in the registry and uploads it to Seopdari. It also registers the GraphQL specs and the JSON events. The mock server keeps specs and test records in PostgreSQL. See [Seopdari deployment and usage](../seopdari/README.md) for its behavior and deployment.
+`ojak mock` fills examples into the latest OpenAPI in the registry and uploads it to Seopdari. It also registers GraphQL specs and JSON events, even when the catalog has no OpenAPI contract. If none of these contract kinds can be mocked, the command reports an error. Proposals still register only REST mocks. The mock server keeps specs and test records in PostgreSQL. See [Seopdari deployment and usage](../seopdari/README.md) for its behavior and deployment.
 
 On a portal API page you call the mock server, and on a service page you run contract tests and see past results. The address that `ojak contract-test` reports is also the portal. The screens are in `portal/src/components/panels`, and the browser calls the mock server with the token of the logged-in person.
 
