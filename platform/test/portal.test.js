@@ -344,3 +344,29 @@ test('portal AsyncAPI enrichment keeps each topic message under its own referenc
   assert.deepEqual(cases[0].references, { memberWithdrawn: '#/components/messages/MemberWithdrawn', catalogProductChanged: '#/components/messages/CatalogProductChanged' });
   assert.deepEqual(cases[1].references, { memberWithdrawn: '#/components/messages/memberEvent', catalogProductChanged: '#/components/messages/catalogEvent' });
 });
+
+test('portal retains every nested GraphQL list dimension and disjoint consumer fields', async () => {
+  const schema = `type Query { page: Page! rootGrid: [[Cell!]!]! }
+    type Page { grid: [[Cell!]!]! single: [Cell!]! scalar: [[String!]!]! plain: Cell }
+    type Cell { name: String! other: Int }`;
+  const original = catalog.byId.get('display-graphql'), contract = { ...original, content: schema };
+  const queries = {
+    app: 'query { page { grid { name } single { name } scalar plain { name } } rootGrid { name } }',
+    web: 'query { page { grid { other } } }',
+  };
+  const projects = catalog.projects.map((p) => ({ ...p, queries: p.queries.filter((q) => q.id !== contract.artifactId).concat(queries[p.name] ? [{ id: contract.artifactId, files: [{ file: 'page.graphql', text: queries[p.name] }] }] : []) }));
+  const fixture = { ...catalog, projects, contracts: catalog.contracts.map((c) => c === original ? contract : c), byId: new Map(catalog.byId).set(contract.artifactId, contract) };
+  const { answer } = await import('../lib/portal-api.js');
+  const snapshot = portalData(fixture);
+  for (const [operation, expected] of [
+    ['page', [['app', ['grid[][].name', 'single[].name', 'scalar', 'plain.name']], ['web', ['grid[][].other']]]],
+    ['rootGrid', [['app', ['name']]]],
+  ]) {
+    const id = 'display.' + operation, row = snapshot.graphql.find((q) => q.id === id);
+    const read = (operation) => operation.users.map((u) => [u.service, u.fields]).sort();
+    const response = await answer(snapshot, {}, '/operations/' + id, new URLSearchParams());
+    assert.equal(response.status, 200);
+    assert.deepEqual(read(row), expected);
+    assert.deepEqual(read(JSON.parse(response.body)), expected);
+  }
+});

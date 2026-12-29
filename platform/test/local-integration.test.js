@@ -666,3 +666,45 @@ test('CLI and MCP report OneOf input narrowing as a warning for a deployed Graph
   }
   assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token')));
 });
+
+test('CLI and MCP attribute nested GraphQL list paths to the recorded consumer', async (t) => {
+  const { run, state, env, home, calls } = await fixture(t);
+  mkdirSync(join(home, 'specs/graphql'), { recursive: true });
+  mkdirSync(join(home, 'platform'));
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: example\nlanguage: typescript\noutput: src\n');
+  state.graphql = `type Query { page: Page! rootGrid: [[Cell!]!]! }
+    type Page { grid: [[Cell!]!]! single: [Cell!]! scalar: [[String!]!]! plain: Cell }
+    type Cell { name: String! other: Int }`;
+  writeFileSync(join(home, 'specs/graphql/example.graphql'), state.graphql);
+  state.artifacts = { artifacts: [{ artifactId: 'prod.consumer' }], count: 1 };
+  const query = 'query { page { grid { name } single { name } scalar plain { name } } rootGrid { name } }';
+  state.record = { service: 'consumer', env: 'prod', running: [
+    { service: 'consumer', env: 'prod', revision: 'v1', consumes: { 'example-graphql': '1' }, provides: {},
+      uses: { apis: [], events: {}, queries: [{ id: 'example-graphql', files: [{ file: 'page.graphql', text: query }] }] } },
+  ] };
+  const client = new Client({ name: 'graphql-list-paths', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], env, cwd: home }));
+  t.after(() => client.close());
+  const results = [];
+  for (const [operation, field] of [
+    ['page', 'grid[][].name'], ['page', 'single[].name'], ['page', 'scalar'],
+    ['page', 'plain.name'], ['rootGrid', 'name'], ['page', 'grid[][].other'],
+  ]) {
+    const cliResult = await run(home, 'users', 'example-graphql', operation, '--fields', field, '--env', 'prod', '--json');
+    const mcpResult = await client.callTool({ name: 'find_users', arguments: { id: 'example-graphql', operation, fields: [field], env: 'prod' } });
+    assert.equal(cliResult.code, 0, cliResult.stderr);
+    const report = JSON.parse(cliResult.out);
+    assert.deepEqual(mcpResult.structuredContent, report, JSON.stringify(mcpResult.content));
+    results.push([operation, field, report.users.map((u) => [u.service, u.reads]), report.notReading]);
+  }
+  assert.deepEqual(results, [
+    ['page', 'grid[][].name', [['consumer', 'yes']], []],
+    ['page', 'single[].name', [['consumer', 'yes']], []],
+    ['page', 'scalar', [['consumer', 'yes']], []],
+    ['page', 'plain.name', [['consumer', 'yes']], []],
+    ['rootGrid', 'name', [['consumer', 'yes']], []],
+    ['page', 'grid[][].other', [], ['consumer']],
+  ]);
+  assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token')));
+});

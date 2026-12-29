@@ -180,3 +180,27 @@ test('OneOf comparison covers shared and recursive input paths, not unused types
   assert.deepEqual(read(plain, oneOf, '{ find(filter: { id: "1" }) }'), []);
   assert.ok(read(plain, oneOf, '{ find(filter: { id: "1", name: "a" }) }').some((p) => p.level === 'block'));
 });
+
+test('selected GraphQL paths preserve nested list depth, aliases and repeated fragments', async () => {
+  const { graphqlShape } = await import('../lib/contracts/shape.js');
+  const schema = `type Query { page: Page! rootGrid: [[Cell!]!]! }
+    type Page { grid: [[Cell!]!]! cube: [[[Cell]]!] single: [Cell!]! scalar: [[String!]!]! plain: Cell }
+    type Cell { name: String! other: Int }`;
+  const document = parse(`query PageQuery {
+    alias: page { grid { ...CellName } cube { ...CellName } single { ...CellName } scalar plain { ...CellName } }
+    rootGrid { ...CellName }
+  } fragment CellName on Cell { label: name }`);
+  const built = buildSchema(schema);
+  assert.deepEqual(validateSchema(built), []);
+  assert.deepEqual(validate(built, document), []);
+  const contract = { content: schema };
+  const paths = ['grid[][].name', 'cube[][][].name', 'single[].name', 'scalar', 'plain.name'];
+  for (const name of ['page', 'rootGrid']) {
+    const expected = name === 'page' ? paths : ['name'];
+    const shape = graphqlShape(contract, name).leaves;
+    assert.ok(expected.every((path) => shape.includes(path)));
+    assert.deepEqual(selectedFields(schema, document).get(name), expected);
+    assert.deepEqual(selectedFields(schema, document, true).get('query.' + name), expected);
+  }
+  assert.deepEqual(queryProblems(schema, schema, [{ file: 'page.graphql', text: 'query { page { grid { name } } }' }]), []);
+});

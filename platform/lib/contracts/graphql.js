@@ -221,9 +221,11 @@ export function selectedFields(content, document, qualified = false) {
       const name = node.name.value, field = type?.getFields?.()[name];
       // 없어진 필드는 이름만 안다.
       if (name.startsWith('__')) continue;
-      const list = field && isListType(isNonNullType(field.type) ? field.type.ofType : field.type), path = at === null ? '' : `${at}${name}`, root = at === null ? (qualified ? `${kind}.${name}` : name) : null;
+      let list = '';
+      for (let t = field?.type; t?.ofType; t = t.ofType) if (isListType(t)) list += '[]';
+      const path = at === null ? '' : `${at}${name}`, root = at === null ? (qualified ? `${kind}.${name}` : name) : null;
       const into = root === null ? out : found.get(root) ?? found.set(root, new Set()).get(root);
-      if (node.selectionSet) walk(node.selectionSet, field && getNamedType(field.type), root === null ? `${path}${list ? '[]' : ''}.` : '', into, open, kind); else if (path) into.add(path);
+      if (node.selectionSet) walk(node.selectionSet, field && getNamedType(field.type), root === null ? `${path}${list}.` : '', into, open, kind); else if (path) into.add(path);
     }
   };
   for (const operation of document.definitions.filter((d) => d.kind === g().Kind.OPERATION_DEFINITION)) walk(operation.selectionSet, schema.getRootType(operation.operation), null, null, [], operation.operation);
