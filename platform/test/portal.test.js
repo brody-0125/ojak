@@ -152,3 +152,68 @@ test('모의 서버 호출 화면은 헤더를 포함해 명세의 파라미터�
   for (const { id, mock } of data.apis)
     for (const p of mock.params) if (p.required) assert.ok(p.value, `${id}: ${p.name}`);
 });
+
+test('portal keeps same-named GraphQL root fields and consumers distinct', async () => {
+  const schema = `schema { query: ReadRoot mutation: WriteRoot subscription: WatchRoot }
+    type ReadRoot { status: ReadStatus unique: String }
+    type WriteRoot { status: WriteStatus }
+    type WatchRoot { status: WatchStatus }
+    type ReadStatus { value: String }
+    type WriteStatus { success: Boolean }
+    type WatchStatus { update: Int }`;
+  const original = catalog.byId.get('display-graphql'), contract = { ...original, content: schema };
+  const queries = {
+    app: ['query Read { alias: status { value } unique }'],
+    web: ['mutation Write { status { success } }'],
+    backoffice: ['subscription Watch { status { update } }', 'query Read { status { value } }'],
+  };
+  const projects = catalog.projects.map((p) => ({ ...p, queries: p.queries.filter((q) => q.id !== contract.artifactId).concat(queries[p.name] ? [{ id: contract.artifactId, files: queries[p.name].map((text, i) => ({ file: `${i}.graphql`, text })) }] : []) }));
+  const fixture = { ...catalog, projects, contracts: catalog.contracts.map((c) => c === original ? contract : c), byId: new Map(catalog.byId).set(contract.artifactId, contract) };
+  const { answer } = await import('../lib/portal-api.js');
+  const { validateSchema, buildSchema } = await import('graphql');
+  assert.deepEqual(validateSchema(buildSchema(schema)), []);
+  const snapshot = portalData(fixture), rows = snapshot.graphql.filter((q) => q.service === 'display');
+  const api = async (path, params = {}) => { const r = await answer(snapshot, {}, path, new URLSearchParams(params)); return [r.status, JSON.parse(r.body)]; };
+  const failures = [], check = (label, got, expected) => { try { assert.deepEqual(got, expected); } catch { failures.push({ label, got, expected }); } };
+  const expected = { query: [['app', ['value']], ['backoffice', ['value']]], mutation: [['web', ['success']]], subscription: [['backoffice', ['update']]] };
+  const ids = ['display.query.status', 'display.mutation.status', 'display.subscription.status'];
+  check('unique snapshot IDs', new Set(rows.map((q) => q.id)).size, 4);
+  const [listStatus, list] = await api('/operations', { kind: 'graphql', service: 'display' });
+  check('list status', listStatus, 200);
+  check('list IDs', list.items.map((q) => q.id).sort(), [...ids, 'display.unique'].sort());
+  for (const [i, kind] of ['query', 'mutation', 'subscription'].entries()) {
+    const q = rows.find((r) => r.type === kind && r.operation === 'status');
+    check(`${kind} ID`, q?.id, ids[i]);
+    check(`${kind} callers`, q?.users.map((u) => [u.service, u.fields]).sort(), expected[kind]);
+    const [status, detail] = await api(`/operations/${ids[i]}`);
+    check(`${kind} detail status`, status, 200);
+    check(`${kind} detail type`, detail.type, kind);
+    check(`${kind} detail callers`, detail.users?.map((u) => [u.service, u.fields]).sort(), expected[kind]);
+    const items = snapshot.search.items.filter((s) => s.ref === ids[i]);
+    check(`${kind} search entry`, items.length, 1);
+    check(`${kind} search fields`, items[0]?.fields.map(([name]) => name), [kind === 'query' ? 'value' : kind === 'mutation' ? 'success' : 'update']);
+  }
+  check('ambiguous legacy ID is rejected', (await api('/operations/display.status'))[0], 404);
+  check('unique legacy ID unchanged', (await api('/operations/display.unique'))[0], 200);
+  const [, searchResult] = await api('/search', { q: 'status', type: 'operation', limit: '100' });
+  check('search targets all roots', searchResult.items.filter((q) => q.service === 'display' && q.name === 'status').map((q) => q.id).sort(), [...ids].sort());
+  // Load the actual TypeScript navigation and index modules without the Astro bundler.
+  const moduleUrl = (file, replacements = []) => {
+    let source = stripTypeScriptTypes(readFileSync(new URL(`../portal/src/lib/catalog/${file}.ts`, import.meta.url), 'utf8'));
+    for (const [from, to] of replacements) source = source.replace(from, to);
+    return `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
+  };
+  const storeUrl = moduleUrl('store', [["'./slug'", JSON.stringify(moduleUrl('slug'))]]);
+  const { within } = await import(storeUrl);
+  const { link, queryAnchor } = await import(moduleUrl('links', [["'./store'", JSON.stringify(storeUrl)]]));
+  within(snapshot, () => {
+    for (const [i, kind] of ['query', 'mutation', 'subscription'].entries()) {
+      const row = rows.find((q) => q.type === kind && q.operation === 'status'), anchor = `${kind}.status`;
+      check(`${kind} anchor`, queryAnchor?.(row), anchor);
+      check(`${kind} link`, link.query(row), `/services/display/graphql/#${anchor}`);
+      check(`${kind} indexed operation link`, link.operation(ids[i]), `/services/display/graphql/#${anchor}`);
+    }
+    check('unique anchor unchanged', link.operation('display.unique'), '/services/display/graphql/#unique');
+  });
+  assert.equal(failures.length, 0, JSON.stringify(failures, null, 2));
+});

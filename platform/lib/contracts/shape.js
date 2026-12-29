@@ -80,11 +80,12 @@ export function eventShape(contract) {
   });
 }
 
-export function graphqlShape(contract, name) {
+export function graphqlShape(contract, name, kind) {
   const found = remember(contract, () => new Map());
-  if (found.has(name)) return found.get(name);
+  const key = kind ? `${kind}.${name}` : name;
+  if (found.has(key)) return found.get(key);
   const schema = graphql().buildSchema(contract.content);
-  for (const root of [schema.getQueryType(), schema.getMutationType()].filter(Boolean)) for (const field of Object.values(root.getFields())) {
+  for (const operation of ['query', 'mutation', 'subscription']) for (const field of Object.values(schema.getRootType(operation)?.getFields() ?? {})) {
     const out = new Map(), budget = start();
     const visit = (type, path, seen) => {
       if ((budget.steps -= 1) < 0) return;
@@ -101,7 +102,9 @@ export function graphqlShape(contract, name) {
       }
     };
     visit(field.type, '', []);
-    found.set(field.name, shape(out, new Map(), field.args.filter((a) => graphql().isNonNullType(a.type) && a.defaultValue === undefined).map((a) => `argument ${a.name}`), field.args.flatMap((a) => [a.name, a.description])));
+    const result = shape(out, new Map(), field.args.filter((a) => graphql().isNonNullType(a.type) && a.defaultValue === undefined).map((a) => `argument ${a.name}`), field.args.flatMap((a) => [a.name, a.description]));
+    found.set(`${operation}.${field.name}`, result);
+    if (operation !== "subscription") found.set(field.name, result);
   }
-  return found.get(name) ?? shape(new Map());
+  return found.get(key) ?? shape(new Map());
 }

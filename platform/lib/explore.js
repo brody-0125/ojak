@@ -34,21 +34,24 @@ const restItems = (doc) => Object.entries(doc.paths).flatMap(([path, item]) => M
   name: item[m].operationId, address: `${m.toUpperCase()} ${path}`, summary: short(item[m].summary ?? item[m].description),
   ...(item[m]['x-allowed-callers'] && { restricted: true, allowedCallers: item[m]['x-allowed-callers'] }), ...(item[m]['x-draft'] && { notImplemented: true, reviewers: item[m]['x-draft'] }), ...(item[m].deprecated && { deprecated: true }),
 })));
-const graphqlItems = (content) => {
+const graphqlItems = (content, portal = false) => {
   const schema = buildSchema(content);
-  return [schema.getQueryType(), schema.getMutationType()].filter(Boolean).flatMap((type) => Object.values(type.getFields()).map((f) => ({ name: f.name, address: `${type.name}.${f.name}: ${f.type}`, summary: short(f.description), ...(f.deprecationReason != null && { deprecated: true }) })));
+  return (portal ? ['query', 'mutation', 'subscription'] : ['query', 'mutation']).flatMap((kind) => {
+    const type = schema.getRootType(kind);
+    return Object.values(type?.getFields() ?? {}).map((f) => ({ name: f.name, address: `${type.name}.${f.name}: ${f.type}`, summary: short(f.description), ...(portal && { rootKind: kind }), ...(f.deprecationReason != null && { deprecated: true }) }));
+  });
 };
 /** 계약 하나가 담은 API, 이벤트, 조회 항목 */
-function items(catalog, c) {
+function items(catalog, c, portal = false) {
   if (c.type === 'OPENAPI') return restItems(catalog.docs.get(c.artifactId));
-  if (c.type === 'GRAPHQL') return graphqlItems(c.content);
+  if (c.type === 'GRAPHQL') return graphqlItems(c.content, portal);
   const topic = catalog.topics.get(c.artifactId);
   return [{ name: c.artifactId, address: `topic ${c.artifactId}`, summary: short(topic?.purpose ?? topic?.message?.summary) }];
 }
 
 const shapeOf = (catalog, c, item) => {
   if (c.type === 'OPENAPI') { const [method, path] = item.address.split(' '); return restShape(catalog.docs.get(c.artifactId), path, method.toLowerCase()); }
-  return c.type === 'GRAPHQL' ? graphqlShape(c, item.name) : eventShape(c);
+  return c.type === 'GRAPHQL' ? graphqlShape(c, item.name, item.rootKind) : eventShape(c);
 };
 
 /** 호출할 서비스가 이 항목을 지금 쓸 수 있는지, 이미 쓰는지 */
@@ -74,7 +77,7 @@ const keyOf = (item) => (item.id === item.name ? item.id : `${item.id} ${item.na
 const unpublished = (catalog, c) => kindOf(c.type) === 'event' && !catalog.topics.get(c.artifactId)?.owner;
 
 /** 검색할 API, 이벤트, 조회 항목. 포털의 검색 색인도 이 목록으로 만든다. */
-export const entries = (catalog, { kind, owner } = {}) => catalog.contracts.filter((c) => c.type !== 'ASYNCAPI' && !unpublished(catalog, c) && (!kind || kindOf(c.type) === kind) && (!owner || c.owner === owner)).flatMap((c) => items(catalog, c).map((item) => {
+export const entries = (catalog, { kind, owner, portal = false } = {}) => catalog.contracts.filter((c) => c.type !== 'ASYNCAPI' && !unpublished(catalog, c) && (!kind || kindOf(c.type) === kind) && (!owner || c.owner === owner)).flatMap((c) => items(catalog, c, portal).map((item) => {
   let text, shaped;
   const shape = () => (shaped ??= shapeOf(catalog, c, item)), body = () => (text ??= `${[...shape().fields, ...shape().request].flat().join(' ').toLowerCase()} ${shape().text}`);
   return entry({ id: c.artifactId, kind: kindOf(c.type), owner: c.owner, ...item }, body, { shape, c });

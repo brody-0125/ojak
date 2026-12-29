@@ -4,7 +4,7 @@ import Command from '@/components/ui/Command.astro';
 import Links from '@/components/ui/Links.astro';
 import Table from '@/components/ui/Table.astro';
 import Text from '@/components/ui/Text.astro';
-import { link } from '@/lib/catalog/links';
+import { link, queryAnchor } from '@/lib/catalog/links';
 import type { Query } from '@/lib/catalog/types';
 import { pullSchema } from '@/lib/command';
 import Users from './Users.astro';
@@ -27,7 +27,7 @@ const { t } = Astro.locals,
 )}
 <h2>{t('spec.queries')}</h2>
 {Astro.props.queries.map((q) => (
-  <section id={q.operation}>
+  <section id={queryAnchor(q)}>
     <h3>{q.operation}</h3>
     <Links>
       <li>{q.type}</li>

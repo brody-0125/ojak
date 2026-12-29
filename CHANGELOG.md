@@ -12,6 +12,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- The portal distinguishes same-named GraphQL root fields in consumer usage, operation IDs, search and navigation. Unique field IDs and links stay unchanged.
 - The portal preserves REST response fields declared by all active consumer revisions, including unknown declarations during rolling deployment.
 - GraphQL contract inspection distinguishes same-named query and mutation root fields; use `RootType.field` to select one when a bare name is ambiguous.
 - Mock request body diagnostics preserve literal JSON property names, including escaped characters and numeric object keys, while distinguishing array indices.

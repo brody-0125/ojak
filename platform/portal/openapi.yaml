@@ -68,7 +68,7 @@ paths:
       operationId: getOperation
       summary: Get an API with its parameters, body, responses and callers
       parameters:
-        - { name: operationId, in: path, required: true, description: 'Service and operation, such as order.cancelOrder', schema: { type: string } }
+        - { name: operationId, in: path, required: true, description: 'Use the operation list ID, such as order.cancelOrder or display.mutation.status for a same-named GraphQL root field', schema: { type: string } }
       responses:
         '200':
           description: The operation. kind tells which form it has

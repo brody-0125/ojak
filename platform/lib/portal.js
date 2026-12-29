@@ -64,11 +64,15 @@ export function portalData(catalog, { versions = new Map(), histories = new Map(
 
   // GraphQL은 스펙에 호출하는 서비스를 적는 곳이 없어, 서비스마다 가진 쿼리 파일에서 찾는다.
   const graphql = catalog.contracts.filter((c) => c.type === 'GRAPHQL').flatMap((c) => {
-    const users = catalog.projects.map((p) => ({ service: p.name, uses: selections(c.content, queriesOf(catalog, p, c.artifactId)) }));
-    return rootFields(c.content).map(({ name, ...f }) => ({
-      id: `${c.owner}.${name}`, service: c.owner, operation: name, ...f, team: teamOf({ info: info(c.owner) }),
-      users: users.filter((u) => u.uses.has(name)).map((u) => ({ service: u.service, fields: u.uses.get(name) })),
-    }));
+    const users = catalog.projects.map((p) => ({ service: p.name, uses: selections(c.content, queriesOf(catalog, p, c.artifactId), true) }));
+    const roots = rootFields(c.content), byName = Map.groupBy(roots, (f) => f.name);
+    return roots.map(({ name, ...f }) => {
+      const key = `${f.type}.${name}`, operationId = byName.get(name).length > 1 ? key : name;
+      return {
+        id: `${c.owner}.${operationId}`, service: c.owner, operation: name, ...f, team: teamOf({ info: info(c.owner) }),
+        users: users.filter((u) => u.uses.has(key)).map((u) => ({ service: u.service, fields: u.uses.get(key) })),
+      };
+    });
   }).sort(byId);
 
   const services = catalog.projects.map((p) => ({
@@ -106,14 +110,14 @@ function gaps({ services, apis, graphql, events, domains }) {
 
 /** 검색할 항목. CLI, MCP 서버와 같은 항목에 서비스와 팀을 더한다. ref는 포털과 포털 API에서 쓰는 ID다. */
 function searchItems(catalog, { services, apis, graphql, events, teams, domains }) {
-  const places = new Map(services.map((s) => [s.id, { team: s.team, domain: s.domain ?? undefined }])), found = { rest: new Map(apis.map((a) => [a.id, a])), graphql: new Map(graphql.map((q) => [q.id, q])), event: new Map(events.map((e) => [e.id, e])) };
+  const places = new Map(services.map((s) => [s.id, { team: s.team, domain: s.domain ?? undefined }])), found = { rest: new Map(apis.map((a) => [a.id, a])), graphql: new Map(graphql.map((q) => [`${q.service}.${q.type}.${q.operation}`, q])), event: new Map(events.map((e) => [e.id, e])) };
   const TYPE = { rest: 'API', graphql: 'GraphQL', event: 'Event' };
   return [
-    ...entries(catalog).flatMap((x) => {
-      const { item } = x, ref = item.kind === 'event' ? item.id : `${item.owner}.${item.name}`, one = found[item.kind]?.get(ref);
+    ...entries(catalog, { portal: true }).flatMap((x) => {
+      const { item } = x, key = item.kind === 'event' ? item.id : item.kind === 'graphql' ? `${item.owner}.${item.rootKind}.${item.name}` : `${item.owner}.${item.name}`, one = found[item.kind]?.get(key);
       if (!one) return [];
       const { fields, request, text } = x.shape();
-      return [{ type: TYPE[item.kind], ref, id: item.id, name: item.name, address: item.address, summary: item.summary, service: item.owner, ...places.get(item.owner), team: one.team ?? places.get(item.owner)?.team, approval: Boolean(one.callers), ...(one.draft && { draft: true }), personal: item.kind === 'event' ? one.personal.length > 0 : Boolean(one.personal), fields: [...fields, ...request], text }];
+      return [{ type: TYPE[item.kind], ref: one.id, id: item.id, name: item.name, address: item.address, summary: item.summary, service: item.owner, ...places.get(item.owner), team: one.team ?? places.get(item.owner)?.team, approval: Boolean(one.callers), ...(one.draft && { draft: true }), personal: item.kind === 'event' ? one.personal.length > 0 : Boolean(one.personal), fields: [...fields, ...request], text }];
     }),
     ...services.map((s) => ({ type: 'Service', ref: s.id, id: s.id, name: s.id, address: '', summary: s.description ?? s.title, service: s.id, ...places.get(s.id), fields: [], text: `${s.title} ${s.domain ? domains[s.domain].title : ''}`.toLowerCase() })),
     ...teams.map((t) => ({ type: 'Team', ref: t, id: t, name: t, address: '', summary: t, team: t, fields: [], text: '' })),
