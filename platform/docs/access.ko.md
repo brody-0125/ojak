@@ -61,7 +61,7 @@ Apicurio의 역할은 그룹을 구분하지 못합니다. 그래서 `ojak-ci-pr
 
 ## 모의 서버와 계약 테스트
 
-`ojak mock`은 레지스트리의 최신 OpenAPI에 예시를 채워 섶다리에 올립니다. GraphQL 스펙과 JSON 이벤트도 함께 등록합니다. 모의 서버는 스펙과 테스트 기록을 PostgreSQL에 저장합니다. 동작과 배포 방법은 [섶다리 사용 및 배포 가이드](../seopdari/README.ko.md)에 있습니다.
+`ojak mock`은 레지스트리의 최신 OpenAPI에 예시를 채워 섶다리에 올립니다. OpenAPI 계약이 없는 경우에도 GraphQL 스펙과 JSON 이벤트를 등록합니다. 모의 서버에 등록할 수 있는 계약이 하나도 없으면 오류를 알립니다. 제안은 기존과 같이 REST 계약만 등록합니다. 모의 서버는 스펙과 테스트 기록을 PostgreSQL에 저장합니다. 동작과 배포 방법은 [섶다리 사용 및 배포 가이드](../seopdari/README.ko.md)에 있습니다.
 
 포털의 API 페이지에서 모의 서버를 호출하고, 서비스 페이지에서 계약 테스트를 실행하고 지난 결과를 확인합니다. `ojak contract-test`가 알려 주는 주소도 포털입니다. 화면은 `portal/src/components/panels`에 있고, 브라우저가 로그인한 사람의 토큰으로 모의 서버를 호출합니다.
 

@@ -35,12 +35,21 @@ async function fixture(t) {
     if (url.pathname.endsWith('/.well-known/openid-configuration')) return json({});
     if (url.pathname.endsWith('/protocol/openid-connect/token')) return json({ access_token: 'local-fixture', expires_in: 300 });
     if (state.unavailable) return res.writeHead(500, { 'content-type': 'text/html' }).end('<html>io.apicurio.registry.SecretStackTrace</html>');
+    if (state.mockProposal && url.pathname.includes('/groups/local-tests-proposals/artifacts/')) {
+      const { id, type, content } = state.mockProposal;
+      if (url.pathname.endsWith(`/artifacts/${id}`)) return json({ artifactType: type, labels: { owner: 'mockfixture' } });
+      if (url.pathname.endsWith(`/artifacts/${id}/versions/proposal-fixture.1/content`)) return json(content);
+    }
+    if (state.mockCatalog && url.pathname.endsWith('/artifacts/mockfixture-openapi/versions/branch=latest')) return json({ name: 'ArtifactNotFoundException' }, 404);
     if (state.record && url.pathname.endsWith('/artifacts/prod.consumer/versions/branch=latest/content')) return json(state.record);
     if (state.graphql && url.pathname.endsWith('/artifacts/example-graphql')) return json({ artifactType: 'GRAPHQL', labels: { owner: 'example' } });
     if (state.graphql && url.pathname.endsWith('/artifacts/example-graphql/versions/1/content')) return res.writeHead(200, { 'content-type': 'text/plain' }).end(state.graphql);
     if (state.contract && url.pathname.endsWith('/artifacts/provider-openapi')) return json({ artifactType: 'OPENAPI', labels: { owner: 'provider' } });
     if (state.contract && url.pathname.endsWith('/artifacts/provider-openapi/versions/1/content')) return json(state.contract);
     if (url.pathname.endsWith('/search/versions')) {
+      if (state.mockProposal && url.searchParams.get('groupId') === 'local-tests-proposals') return json({
+        versions: [{ artifactId: state.mockProposal.id, version: 'proposal-fixture.1', globalId: 1, labels: { proposal: 'fixture' } }], count: 1,
+      });
       if (state.publishedContract && url.searchParams.get('groupId') === 'local-tests') return json({ versions: [{ artifactId: 'provider-openapi', version: '1', globalId: 1, state: 'ENABLED', createdOn: '2026-01-01T00:00:00Z' }], count: 1 });
       return json({ versions: [], count: 0 });
     }
@@ -516,5 +525,110 @@ for (const [label, operation, params, status, expected, error] of [
       assert.equal(result.structuredContent.status, status ?? 200);
       assert.equal(result.structuredContent.request, 'GET ' + address + expected.path + (Object.keys(expected.query).length ? '?' + new URLSearchParams(expected.query) : ''));
     }
+  });
+}
+
+for (const [name, kinds] of [
+  ['GraphQL only', { graphql: true }],
+  ['JSON event only', { event: true }],
+  ['REST only', { rest: true }],
+  ['mixed', { rest: true, graphql: true, event: true }],
+  ['empty', {}],
+  ['Protobuf event only', { protobuf: true }],
+]) {
+  test(`mock registers supported contract kinds: ${name}`, async (t) => {
+    const { run, home, env, state } = await fixture(t);
+    state.mockCatalog = true;
+    const { writeMockCatalog } = await import('./mock-catalog-fixture.js');
+    const { createApp } = await import('../seopdari/app.js');
+    const { messages } = await import('../seopdari/events.js');
+    writeMockCatalog(home, kinds);
+    const artifacts = new Map(), mocks = new Map(), uploads = [], registrations = [];
+    const key = (title, version) => `${title}:${version}`;
+    let refused = false;
+    const server = createApp({
+      origins: [],
+      verify: () => refused ? { status: 403, title: 'not permitted' } : { roles: ['manager', 'user'], client: 'fixture' },
+      store: {
+        saveMock: async (mock) => { registrations.push(mock.name); mocks.set(key(mock.title, mock.version), mock); return true; },
+        mock: async (title, version) => mocks.get(key(title, version)),
+        saveArtifact: async (artifact) => artifacts.set(key(artifact.title, artifact.version), artifact),
+        artifact: async (title, version) => artifacts.get(key(title, version)),
+        saveExamples: async ({ title, version, examples }) => {
+          const artifact = artifacts.get(key(title, version));
+          if (!artifact) return false;
+          artifact.examples = examples;
+          return true;
+        },
+      },
+      onArtifact: (artifact) => uploads.push(artifact),
+    });
+    let requests = 0;
+    server.on('request', () => requests++);
+    await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+    env.MOCK_SERVER_URL = 'http://127.0.0.1:' + server.address().port;
+    t.after(() => { server.close(); server.closeAllConnections(); });
+    const result = await run(home, 'mock');
+    if (!kinds.rest && !kinds.graphql && !kinds.event) {
+      assert.equal(result.code, 2, JSON.stringify(result));
+      assert.match(result.stderr, /There are no supported mockable contracts/);
+      assert.equal(requests, 0);
+      return;
+    }
+    assert.equal(result.code, 0, JSON.stringify(result));
+    assert.equal(mocks.size, kinds.rest ? 1 : 0);
+    assert.equal(uploads.length, (kinds.graphql ? 2 : 0) + (kinds.event ? 1 : 0));
+    if (kinds.graphql) {
+      const url = env.MOCK_SERVER_URL + '/graphql/mockfixture%20GraphQL/1';
+      assert.ok(result.out.includes(url), result.out);
+      const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: '{ status }' }) });
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { data: { status: 1 } });
+    }
+    if (kinds.event) {
+      const artifact = artifacts.get('mockfixture events:1.0.0');
+      assert.equal(artifact.type, 'event');
+      const [message] = messages(artifact);
+      assert.equal(message.topic, 'mockfixtureevents-1.0.0-publishChanged');
+      assert.deepEqual(message.payload, { value: 7 });
+      assert.ok(result.out.includes(message.topic), result.out);
+    }
+    if (kinds.rest) {
+      const url = env.MOCK_SERVER_URL + '/rest/Mock%20fixture%20REST/1.0.0';
+      assert.ok(result.out.includes(url), result.out);
+      const response = await fetch(url + '/status');
+      assert.equal(response.status, 200);
+      assert.equal(await response.json(), 7);
+    }
+    const before = [uploads.length, registrations.length];
+    const list = await run(home, 'mock', '--list');
+    assert.equal(list.code, 0, JSON.stringify(list));
+    assert.deepEqual([uploads.length, registrations.length], before);
+    assert.equal(mocks.size, kinds.rest ? 1 : 0);
+    if (kinds.rest && kinds.graphql && kinds.event) {
+      const writes = [uploads.length, registrations.length];
+      // A proposal without REST remains a successful no-op, even with published mockable extras.
+      state.mockProposal = { id: 'mockfixture-asyncapi', type: 'ASYNCAPI', content: {
+        asyncapi: '3.0.0', info: { title: 'Proposal events', version: '1.0.0' }, channels: {}, operations: {},
+      } };
+      const noRest = await run(home, 'mock', '--proposal', 'fixture');
+      assert.equal(noRest.code, 0, JSON.stringify(noRest));
+      assert.match(noRest.out, /Proposal fixture changes no REST API/);
+      assert.deepEqual([uploads.length, registrations.length], writes);
+      // A REST proposal registers its own version, never the regular extras.
+      state.mockProposal = { id: 'mockfixture-openapi', type: 'OPENAPI', content: mocks.get('Mock fixture REST:1.0.0').spec };
+      const restProposal = await run(home, 'mock', '--proposal', 'fixture');
+      assert.equal(restProposal.code, 0, JSON.stringify(restProposal));
+      assert.ok(restProposal.out.includes('/rest/Mock%20fixture%20REST/1.0.0-fixture'), restProposal.out);
+      assert.deepEqual([uploads.length, registrations.length], [writes[0], writes[1] + 1]);
+      assert.equal(registrations.at(-1), 'mockfixture-openapi.fixture');
+      state.mockProposal = undefined;
+    }
+    // A failed registration must not be reported as an empty or successful catalog.
+    refused = true;
+    const failed = await run(home, 'mock');
+    assert.equal(failed.code, 2, JSON.stringify(failed));
+    assert.match(failed.stderr, /cannot update the mock server/);
+    assert.equal(failed.out, '');
   });
 }
