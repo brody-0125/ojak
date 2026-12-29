@@ -80,3 +80,27 @@ test('섶다리: 경로에 넣은 값의 /는 경로를 나누지 않고 응답�
     assert.deepEqual(await get('/items/a/b'), [404, undefined]);
   } finally { server.close(); }
 });
+
+test('mock HTTP requests use the effective operation-level required flag', async () => {
+  const { withExamples } = await import('../lib/mockexamples.js');
+  const { createApp } = await import('../seopdari/app.js');
+  const response = { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'object' } } } } };
+  const shared = { name: 'limit', in: 'query', required: true, schema: { type: 'integer' }, example: 10 };
+  const source = {
+    openapi: '3.1.0', info: { title: 'parameter-test', version: '1' },
+    paths: { '/items': { parameters: [shared], get: { operationId: 'getItems', parameters: [{ ...shared, required: false, example: 20 }], responses: response }, post: { operationId: 'postItems', responses: response } } },
+  };
+  const spec = withExamples(source);
+  const server = createApp({ store: { mock: async () => ({ id: 'parameter-test:1', spec }) }, origins: [] }).listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  try {
+    const base = 'http://127.0.0.1:' + server.address().port + '/rest/parameter-test/1/items';
+    const statuses = [];
+    for (const [method, suffix] of [['GET', ''], ['GET', '?limit=20'], ['POST', ''], ['POST', '?limit=10']]) {
+      const r = await fetch(base + suffix, { method });
+      statuses.push(r.status);
+      await r.text();
+    }
+    assert.deepEqual(statuses, [200, 200, 400, 200]);
+  } finally { server.close(); }
+});

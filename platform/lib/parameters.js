@@ -1,5 +1,5 @@
 // 생성기가 스펙과 다르게 보내는 파라미터를, 같은 요청이 나가면서 언어마다 맞게 읽는 모양으로 바꾼다. 스펙 파일은 바꾸지 않는다.
-import { isJson, target } from './contracts/openapi.js';
+import { effectiveParameters, isJson, target } from './contracts/openapi.js';
 import { isNull, listOf, objectFields } from './contracts/unions.js';
 
 const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
@@ -94,7 +94,7 @@ export function parameters(doc, language) {
     const { parameters: shared = [], ...rest } = item ?? {}, own = { ...rest };
     // 경로에 함께 적은 파라미터는 메서드마다 옮겨, 메서드가 다시 정한 것과 겹치지 않게 한다.
     for (const method of METHODS) if (own[method]) {
-      const written = (own[method].parameters ?? []).map(resolve), all = [...shared.map(resolve).filter((p) => !written.some((o) => o?.name === p?.name && o?.in === p?.in)), ...written];
+      const all = effectiveParameters(doc, shared, own[method].parameters);
       own[method] = { ...own[method], ...(all.length && { parameters: change(all) }), ...(language === 'typescript' && own[method].responses && { responses: textResponses(doc, own[method].responses) }) };
     }
     paths[path] = own;

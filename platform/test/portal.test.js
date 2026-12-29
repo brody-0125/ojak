@@ -217,3 +217,66 @@ test('portal keeps same-named GraphQL root fields and consumers distinct', async
   });
   assert.equal(failures.length, 0, JSON.stringify(failures, null, 2));
 });
+
+test('REST portal and mock preparation honor operation parameter overrides', async () => {
+  const { withExamples } = await import('../lib/mockexamples.js');
+  const { parameters } = await import('../lib/parameters.js');
+  const { answer: portalAnswer } = await import('../lib/portal-api.js');
+  const { answer: mockAnswer } = await import('../seopdari/mock.js');
+  const id = 'point-openapi', original = catalog.byId.get(id), doc = structuredClone(catalog.docs.get(id));
+  const parameter = (name, at, required, description, example) => ({ name, in: at, required, description, schema: { type: 'integer', minimum: 0 }, example });
+  const old = parameter('limit', 'query', true, 'shared limit', 10);
+  const next = parameter('limit', 'query', false, 'operation limit', 20);
+  const header = parameter('limit', 'header', false, 'same name, different location', 30);
+  const other = parameter('offset', 'query', false, 'shared offset', 40);
+  doc.components ??= {};
+  doc.components.parameters = { ...doc.components.parameters, SharedLimit: old, OverrideLimit: next };
+  const ref = (name) => ({ $ref: '#/components/parameters/' + name });
+  const cases = [
+    ['inline', old, next, old, next],
+    ['sharedRef', ref('SharedLimit'), next, old, next],
+    ['operationRef', old, ref('OverrideLimit'), old, next],
+    ['bothRefs', ref('SharedLimit'), ref('OverrideLimit'), old, next],
+    ['tightened', next, old, next, old],
+    ['noOverride', old, undefined, old, old],
+  ];
+  const operation = (operationId, params) => ({
+    operationId, ...(params && { parameters: params }),
+    responses: { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'object', properties: { ok: { type: 'boolean' } } } } } } },
+  });
+  for (const [key, shared, override] of cases) {
+    doc.paths['/parameters/' + key] = { parameters: [shared, header, other], get: operation('getParams_' + key, override && [override]), post: operation('postParams_' + key) };
+  }
+  const contract = { ...original, content: JSON.stringify(doc) };
+  const fixture = { ...catalog, docs: new Map(catalog.docs).set(id, doc), byId: new Map(catalog.byId).set(id, contract), contracts: catalog.contracts.map((c) => c === original ? contract : c) };
+  const snapshot = portalData(fixture), prepared = withExamples(doc), generated = parameters(doc, 'typescript').doc;
+  const shape = (p) => [p.name, p.in, Boolean(p.required), p.description, p.schema];
+  const examples = (p) => [...shape(p), p.examples?.default?.value];
+  const inputs = (p) => [p.name, p.in, Boolean(p.required), String(p.example)];
+  const sorted = (rows) => rows.toSorted((a, b) => (a[0] + ':' + a[1]).localeCompare(b[0] + ':' + b[1]));
+  const failures = [];
+  let checks = 0;
+  const check = (label, actual, expected) => {
+    checks++;
+    try { assert.deepEqual(actual, expected); } catch { failures.push({ label, actual, expected }); }
+  };
+  for (const [key, , , shared, effective] of cases) {
+    const path = '/parameters/' + key;
+    for (const [method, selected] of [['get', effective], ['post', shared]]) {
+      const op = snapshot.apis.find((a) => a.operation === method + 'Params_' + key), expected = [selected, header, other];
+      const name = key + ':' + method;
+      check(name + ' metadata', sorted(op.parameters.map(shape)), sorted(expected.map(shape)));
+      const api = await portalAnswer(snapshot, {}, '/operations/' + op.id, new URLSearchParams());
+      check(name + ' API status', api.status, 200);
+      check(name + ' JSON API', sorted(JSON.parse(api.body).parameters.map(shape)), sorted(expected.map(shape)));
+      check(name + ' mock inputs', sorted(op.mock.params.map((p) => [p.name, p.in, p.required, p.value])), sorted(expected.map(inputs)));
+      check(name + ' prepared contract', sorted(prepared.paths[path][method].parameters.map(examples)), sorted(expected.map((p) => [...shape(p), p.example])));
+      check(name + ' generator', sorted(generated.paths[path][method].parameters.map(shape)), sorted(expected.map(shape)));
+      check(name + ' mock omitted query', mockAnswer(prepared, method, path, new URLSearchParams(), {}, '').status, selected.required ? 400 : 200);
+      check(name + ' mock supplied query', mockAnswer(prepared, method, path, new URLSearchParams({ limit: '20' }), {}, '').status, 200);
+    }
+  }
+  check('source document intact', doc.paths['/parameters/bothRefs'].parameters[0], ref('SharedLimit'));
+  console.log('REST parameter override checks: ' + (checks - failures.length) + '/' + checks);
+  assert.deepEqual(failures, []);
+});
