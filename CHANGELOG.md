@@ -12,6 +12,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- GraphQL consumer field paths preserve nested list dimensions so CLI, MCP and portal reader attribution agree with the contract shape.
+
 - GraphQL variable compatibility checks warn when an input object gains a new `@oneOf` constraint. An equivalent single required field does not produce a warning.
 
 - The mock CLI registers GraphQL-only and JSON-event-only catalogs without requiring an OpenAPI contract. Empty and unsupported-only catalogs report that no supported mocks exist.
