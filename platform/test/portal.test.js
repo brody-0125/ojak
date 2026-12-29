@@ -1,14 +1,19 @@
 // 포털의 데이터, 검색 규칙, catalog.yaml. 레지스트리 없이 저장소의 스펙으로 확인한다.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { parse, stringify } from 'yaml';
 import { workspace } from './support.js';
 import { about, readAbout } from '../lib/about.js';
 import { search } from '../lib/explore.js';
 import { entry, matching } from '../lib/match.js';
 import { portalData } from '../lib/portal.js';
+import { policy } from '../lib/policy.js';
+import { pointed } from '../lib/contracts/openapi.js';
+import { eventSchema } from '../lib/compatibility/compat.js';
+import { lint } from '../lib/lint.js';
 import { changesBetween } from '../lib/history.js';
 import { operationChanges } from '../lib/proposals.js';
 
@@ -279,4 +284,63 @@ test('REST portal and mock preparation honor operation parameter overrides', asy
   check('source document intact', doc.paths['/parameters/bothRefs'].parameters[0], ref('SharedLimit'));
   console.log('REST parameter override checks: ' + (checks - failures.length) + '/' + checks);
   assert.deepEqual(failures, []);
+});
+
+test('portal AsyncAPI enrichment keeps each topic message under its own reference', async () => {
+  const pairs = [
+    ['member', 'MemberWithdrawn', 'memberWithdrawn'],
+    ['catalog', 'CatalogProductChanged', 'catalogProductChanged'],
+  ];
+  const failures = [], cases = [];
+  for (const variant of ['original', 'distinct-aliases', 'shared-alias', 'shared-alias-reversed', 'local-component']) {
+    const fixture = workspace();
+    try {
+      const rename = (service, name, alias) => fixture.edit(`specs/asyncapi/${service}.yaml`, `      ${name}:\n        $ref:`, `      ${alias}:\n        $ref:`);
+      if (variant !== 'original' && variant !== 'local-component') {
+        for (const [service, name] of pairs) rename(service, name, variant === 'distinct-aliases' ? service + 'Event' : 'event');
+      }
+      if (variant === 'shared-alias-reversed') {
+        const path = `${fixture.root}/specs/asyncapi/cart.yaml`, document = parse(readFileSync(path, 'utf8'));
+        document.channels = Object.fromEntries(Object.entries(document.channels).reverse());
+        writeFileSync(path, stringify(document));
+      }
+      if (variant === 'local-component') {
+        rename('order', 'OrderCancelledV2', 'PaymentCaptured');
+        rename('payment', 'PaymentCaptured', 'paymentAlias');
+        const path = `${fixture.root}/specs/asyncapi/payment.yaml`, document = parse(readFileSync(path, 'utf8'));
+        document.components.messages.PaymentCaptured.headers = { type: 'object', properties: { customHeader: { type: 'string' } } };
+        writeFileSync(path, stringify(document));
+      }
+      const source = fixture.catalog(), problems = await lint(source);
+      assert.deepEqual(problems, [], variant);
+      const data = portalData(source), service = variant === 'local-component' ? 'payment' : 'cart';
+      const doc = parse(data.services.find(s => s.id === service).specs.find(s => s.type === 'asyncapi').content);
+      const names = variant === 'local-component' ? ['paymentCaptured', 'orderCancelled'] : pairs.map(p => p[2]);
+      const references = {};
+      for (const name of names) {
+        const channel = doc.channels[name], ref = Object.values(channel.messages)[0].$ref;
+        const message = pointed(doc, ref), topic = source.topics.get(channel.address);
+        const expectedHeaders = topic.message.headers ?? { type: 'object', required: policy.delivery.headers, properties: Object.fromEntries(policy.delivery.headers.map(h => [h, { type: 'string' }])) };
+        references[name] = ref;
+        try {
+          assert.equal(message.name, channel.address);
+          assert.deepEqual(message.bindings.kafka.key, topic.message.bindings.kafka.key);
+          assert.deepEqual(message.headers, expectedHeaders);
+          assert.deepEqual(message.payload, eventSchema(source.byId.get(channel.address)));
+        } catch (error) { failures.push({ variant, name, message: error.message }); }
+      }
+      cases.push({ variant, references });
+      if (variant === 'local-component') {
+        assert.equal(doc.channels.paymentCaptured.messages.paymentAlias.$ref, '#/components/messages/PaymentCaptured');
+        try {
+          assert.equal(doc.components.messages.PaymentCaptured.name, 'commerce.payment.captured.v1');
+          assert.equal(Object.hasOwn(doc.components.messages, 'paymentAlias'), false);
+        } catch (error) { failures.push({ variant, name: 'authored component', message: error.message }); }
+      }
+    } finally { fixture.remove(); }
+  }
+  assert.deepEqual(failures, []);
+  assert.deepEqual(cases[2].references, cases[3].references, 'shared aliases use consistent references in either channel order');
+  assert.deepEqual(cases[0].references, { memberWithdrawn: '#/components/messages/MemberWithdrawn', catalogProductChanged: '#/components/messages/CatalogProductChanged' });
+  assert.deepEqual(cases[1].references, { memberWithdrawn: '#/components/messages/memberEvent', catalogProductChanged: '#/components/messages/catalogEvent' });
 });

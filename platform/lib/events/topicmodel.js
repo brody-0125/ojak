@@ -2,6 +2,7 @@
 import { fail } from '../fail.js';
 import { unreadable } from '../text.js';
 import { eventSchema } from '../compatibility/compat.js';
+import { pointed } from '../contracts/openapi.js';
 import { isDeadLetter } from '../names.js';
 import { policy } from '../policy.js';
 import { highest, privacyLevel } from '../privacy.js';
@@ -28,14 +29,31 @@ export function fillTopics(topics, byId) {
 export function fillAsyncapi(catalog, doc) {
   const full = structuredClone(doc), headers = { type: 'object', required: policy.delivery.headers, properties: Object.fromEntries(policy.delivery.headers.map((h) => [h, { type: 'string' }])) };
   full.components = { ...full.components, messages: { ...full.components?.messages } };
-  for (const channel of Object.values(full.channels)) {
-    const topic = catalog.topics.get(channel.address);
-    if (!topic?.message) continue;
+  const channels = Object.values(full.channels).map((channel) => ({ channel, topic: catalog.topics.get(channel.address) })).filter(({ topic }) => topic?.message);
+  const aliases = Map.groupBy(channels.filter(({ channel }) => !channel.messages), ({ topic }) => Object.keys(topic.channel.messages)[0]);
+  const messages = new Map(Object.entries(full.components.messages));
+  for (const { channel, topic } of channels) {
     const [name] = Object.keys(topic.channel.messages), { config, ...kafka } = topic.kafka;
     channel.description ??= topic.purpose;
-    channel.messages ??= { [name]: { $ref: `#/components/messages/${name}` } };
     channel.bindings = { kafka: { ...kafka, topicConfiguration: config, bindingVersion: '0.5.0' } };
-    full.components.messages[name] = { headers, ...topic.message };
+    if (channel.messages) {
+      // Enrich the referenced local component, not the channel's message identifier.
+      const message = pointed(full, Object.values(channel.messages)[0].$ref);
+      if (message && !Object.hasOwn(message, 'headers')) message.headers = headers;
+      continue;
+    }
+    // Use the topic address when independent producers reuse an alias or it is
+    // already occupied by an authored component. Reserve other imported aliases.
+    let component = name;
+    if (aliases.get(name).length > 1 || messages.has(name)) {
+      component = topic.address;
+      for (let suffix = 2; messages.has(component) || aliases.has(component); suffix++) component = `${topic.address}-${suffix}`;
+    }
+    // Component keys are JSON Pointer segments, while channel identifiers are local.
+    const ref = encodeURIComponent(component.replaceAll('~', '~0').replaceAll('/', '~1'));
+    channel.messages = { [name]: { $ref: `#/components/messages/${ref}` } };
+    messages.set(component, { headers, ...topic.message });
   }
+  full.components.messages = Object.fromEntries(messages);
   return full;
 }
