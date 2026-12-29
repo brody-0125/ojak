@@ -12,6 +12,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- GraphQL consumer lookup distinguishes same-named root fields and preserves unknown usage across rolling revisions. Use `RootType.field` for ambiguous names; unique names keep working.
+
 - GraphQL consumer field paths preserve nested list dimensions so CLI, MCP and portal reader attribution agree with the contract shape.
 
 - GraphQL variable compatibility checks warn when an input object gains a new `@oneOf` constraint. An equivalent single required field does not produce a warning.
