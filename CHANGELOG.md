@@ -12,6 +12,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Enriched AsyncAPI portal documents preserve distinct topic messages when producer aliases collide, without overwriting authored components.
 - The portal and mock examples now honor OpenAPI operation-level parameter overrides, including local parameter references. Shared parameters in other locations remain available.
 - The portal distinguishes same-named GraphQL root fields in consumer usage, operation IDs, search and navigation. Unique field IDs and links stay unchanged.
 - The portal preserves REST response fields declared by all active consumer revisions, including unknown declarations during rolling deployment.
