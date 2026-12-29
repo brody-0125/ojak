@@ -50,3 +50,61 @@ test('적은 필드만 남긴 본문은 한 줄에 적은 메시지, 주석, 옵
   assert.deepEqual(fieldsOf(narrow('next'), 'p.M'), ['next']);
   assert.deepEqual(fieldsOf(narrow('labels'), 'p.M'), ['labels']);
 });
+
+const SHARED = `syntax = "proto3";
+package shared;
+message Event { Envelope first = 1; Envelope second = 2; string unused = 3; }
+message Envelope { Payload payload = 1; }
+message Payload { string id = 1; string name = 2; string detail = 3; }
+`;
+const projectProto = (content, fields) => narrowEvent({ type: 'PROTOBUF', content }, fields);
+const sharedType = (content, name) => protobuf.parse(content, { keepCase: true }).root.lookupType('shared.' + name);
+for (const reverse of [false, true]) {
+  test(`A complete shared nested message selection keeps all its fields (reverse=${reverse})`, () => {
+    const fields = ['first.payload.id', 'second.payload'];
+    const made = projectProto(SHARED, reverse ? fields.reverse() : fields);
+    assert.deepEqual(fieldsOf(made, 'shared.Event'), ['first', 'second']);
+    assert.deepEqual(fieldsOf(made, 'shared.Payload'), ['id', 'name', 'detail']);
+    const value = { first: { payload: { id: '1' } }, second: { payload: { id: '2', name: 'two', detail: 'kept' } } };
+    const writer = sharedType(SHARED, 'Event'), reader = sharedType(made, 'Event');
+    assert.deepEqual(reader.toObject(reader.decode(writer.encode(writer.fromObject(value)).finish())), value);
+    assert.deepEqual(reader.fieldsArray.map((f) => f.id), [1, 2]);
+    assert.deepEqual(sharedType(made, 'Payload').fieldsArray.map((f) => f.id), [1, 2, 3]);
+  });
+
+  test(`Partial shared nested selections retain their union (reverse=${reverse})`, () => {
+    const fields = ['first.payload.id', 'second.payload.name'];
+    const made = projectProto(SHARED, reverse ? fields.reverse() : fields);
+    assert.deepEqual(fieldsOf(made, 'shared.Payload'), ['id', 'name']);
+    assert.deepEqual(fieldsOf(made, 'shared.Event'), ['first', 'second']);
+  });
+
+  test(`An invalid nested path is rejected even if its type is fully selected (reverse=${reverse})`, () => {
+    const fields = ['first.payload.typo', 'second.payload'];
+    assert.throws(() => projectProto(SHARED, reverse ? fields.reverse() : fields), /first\.payload\.typo/);
+  });
+
+  test(`Complete repeated nested messages retain all fields (reverse=${reverse})`, () => {
+    const repeated = SHARED.replace('Payload payload', 'repeated Payload payload');
+    const fields = ['first.payload[].id', 'second.payload'];
+    const made = projectProto(repeated, reverse ? fields.reverse() : fields);
+    assert.deepEqual(fieldsOf(made, 'shared.Payload'), ['id', 'name', 'detail']);
+    assert.equal(sharedType(made, 'Envelope').fields.payload.repeated, true);
+  });
+}
+
+test('Complete selections terminate on mutually recursive message types', () => {
+  const recursive = `syntax = "proto3"; package shared;
+    message Event { Node payload = 1; string unused = 2; }
+    message Node { string name = 1; Link next = 2; }
+    message Link { Node node = 1; int32 number = 2; }
+  `;
+  const made = projectProto(recursive, ['payload']);
+  assert.deepEqual(fieldsOf(made, 'shared.Event'), ['payload']);
+  assert.deepEqual(fieldsOf(made, 'shared.Node'), ['name', 'next']);
+  assert.deepEqual(fieldsOf(made, 'shared.Link'), ['node', 'number']);
+  const partial = projectProto(recursive, ['payload.next.node.name']);
+  assert.deepEqual(fieldsOf(partial, 'shared.Link'), ['node']);
+  assert.deepEqual(fieldsOf(partial, 'shared.Node'), ['name', 'next']);
+  assert.throws(() => projectProto(recursive, ['payload.next.node.typo']), /payload\.next\.node\.typo/);
+});

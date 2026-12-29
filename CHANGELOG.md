@@ -12,6 +12,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Protobuf event code generation retains complete nested message selections when another field uses the same message type partially, regardless of declaration order.
 - REST client code generation isolates per-operation field selections when operations reuse an OpenAPI response component. Other operations retain their declared fields and examples.
 
 - MCP mock calls now keep same-named path, query and header parameters distinct. Unique bare names still work; ambiguous names require location maps.
