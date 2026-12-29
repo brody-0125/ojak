@@ -142,7 +142,15 @@ export function narrowOpenapi(spec, uses = {}) {
       (doc.components ??= {}).schemas = schemas;
       return { $ref: `#/components/schemas/${name}` };
     };
-    const bodies = successes(op.responses).map(([, r]) => (r.$ref ? at(r.$ref) : r)).flatMap((r) => Object.entries(r.content ?? {}).filter(([type]) => isJson(type)).map(([, media]) => media));
+    // Keep shared Response Objects intact when another operation selects different fields.
+    const bodies = successes(op.responses).flatMap(([status, r]) => {
+      const response = r.$ref ? at(r.$ref) : r;
+      if (!Object.keys(response.content ?? {}).some(isJson)) return [];
+      const projected = structuredClone(response);
+      if (r.$ref && r.description !== undefined) projected.description = r.description;
+      op.responses[status] = projected;
+      return Object.entries(projected.content).filter(([type]) => isJson(type)).map(([, media]) => media);
+    });
     if (!bodies.length) fail(`The response of ${op.operationId} has no body. Write all instead of fields`);
     for (const media of bodies) {
       media.schema = naming(op.operationId, () => make(media.schema, uses[op.operationId], `${prefix}Result`, ''));
