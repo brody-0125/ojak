@@ -65,7 +65,13 @@ function inputProblems(before, after, path) {
       if (removed.length) found.push(block(at, `values no longer accepted: ${removed.join(', ')}`));
     }
     if (!isInputObjectType(was) || !isInputObjectType(is)) continue;
-    const { problems, inside } = fieldProblems(was.getFields(), is.getFields(), at);
+    const fields = was.getFields(), previous = Object.values(fields);
+    // Runtime variable values are unknown. A single required field already
+    // enforces exactly one non-null entry; otherwise ask the consumer to check.
+    if (!was.isOneOf && is.isOneOf && !(previous.length === 1 && required(previous[0]))) {
+      found.push(warn(at, 'input now requires exactly one non-null field. Check the values you send'));
+    }
+    const { problems, inside } = fieldProblems(fields, is.getFields(), at);
     found.push(...problems);
     if (!opened.has(was)) queue.push(...inside);
     opened.add(was);

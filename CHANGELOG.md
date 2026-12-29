@@ -12,6 +12,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- GraphQL variable compatibility checks warn when an input object gains a new `@oneOf` constraint. An equivalent single required field does not produce a warning.
+
 - The mock CLI registers GraphQL-only and JSON-event-only catalogs without requiring an OpenAPI contract. Empty and unsupported-only catalogs report that no supported mocks exist.
 
 - GraphQL mock generation and serving distinguish same-named query and mutation fields, including custom root type names. Unique bare example keys still work; ambiguous legacy keys require root qualification.

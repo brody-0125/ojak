@@ -19,6 +19,8 @@ For strict request checks, `oneOf` requires exactly one matching branch and `any
 
 For OpenAPI 3.1 request Schema Objects, supported bounds and field constraints next to `$ref` apply together with the reference. The check preserves local recursive-edge constraints and reports unsupported adjacent assertions for review. See the [supported scope](../platform/docs/compatibility.md#what-ojak-compares-itself); this does not establish compatibility for arbitrary JSON Schema compositions.
 
+For GraphQL variables, introducing `@oneOf` can restrict the accepted input to one non-null member. Ojak warns at the affected input path, unless the previous input already required its only field. The actual variable values are not recorded, so the warning alone does not block deployment. Invalid query documents remain blocking findings. Review the values your consumer sends before deploying.
+
 ## Handle errors in CI
 
 A completed CLI check exits with code 0 if the policy permits deployment and 1 if it denies deployment. An unknown environment or malformed deployment record can also cause failure. Require a valid report and check `allowed` before deploying. A `COMPATIBLE` verdict means at least one integration was compared and no blocking finding was reported under the supported comparison model. It does not prove that all previously valid requests remain valid. Review warnings, including changed unsupported assertions, and validate any unexamined constraints independently.
