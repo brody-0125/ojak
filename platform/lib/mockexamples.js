@@ -34,8 +34,12 @@ function graphqlValue(type, schema, budget, open = []) {
 /** GraphQL 계약 하나의 스키마와 예시. 예시에 request가 없어 어떤 인자로 불러도 답한다. */
 export function graphqlMock({ owner, content }) {
   const schema = buildSchema(content), title = `${owner} GraphQL`;
-  const fields = [schema.getQueryType(), schema.getMutationType()].flatMap((type) => Object.values(type?.getFields() ?? {}));
-  const operations = Object.fromEntries(fields.map((f) => [f.name, { default: { response: { body: { data: { [f.name]: graphqlValue(f.type, schema, { left: MAX_OBJECTS }) } } } } }]));
+  const roots = [schema.getQueryType(), schema.getMutationType()].filter(Boolean);
+  const operations = Object.fromEntries(roots.flatMap((root) => Object.values(root.getFields()).map((f) => {
+    const ambiguous = roots.some((other) => other !== root && Object.hasOwn(other.getFields(), f.name));
+    const key = ambiguous ? `${root.name}.${f.name}` : f.name;
+    return [key, { default: { response: { body: { data: { [f.name]: graphqlValue(f.type, schema, { left: MAX_OBJECTS }) } } } } }];
+  })));
   return { service: owner, title, version: '1', schema: `# mockId: ${title} : 1\n${content}`, examples: examples(title, '1', operations) };
 }
 

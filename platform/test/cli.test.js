@@ -102,3 +102,22 @@ test('README의 작업 표와 에이전트 규칙에 적힌 명령은 옵션 그
     assert.doesNotThrow(() => read(args), (e) => { throw new Error(`ojak ${command}: ${e.message}`); });
   }
 });
+
+test('GraphQL mock upload preserves query and mutation identity in the local stack', async () => {
+  // This suite runs against a disposable local stack; never upload the fixture elsewhere.
+  const { importer, graphqlUrl, URL_BASE } = await import('../lib/adapters/seopdari.js');
+  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(URL_BASE).hostname), 'use a local mock server');
+  const { graphqlMock } = await import('../lib/mockexamples.js');
+  const mock = graphqlMock({ owner: 'root-identity-fixture', content: `schema { query: ReadRoot mutation: WriteRoot }
+type ReadRoot { status: Int!, health: Boolean! }
+type WriteRoot { status: Boolean! }` });
+  const register = await importer();
+  await register.upload(mock.schema, true);
+  await register.upload(mock.examples, false);
+  const url = graphqlUrl(mock.title, mock.version);
+  for (const [query, data] of [['{ alias: status health }', { alias: 1, health: true }], ['mutation { status }', { status: true }]]) {
+    const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }) });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { data });
+  }
+});

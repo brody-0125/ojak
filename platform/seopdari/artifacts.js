@@ -21,8 +21,9 @@ export function readSchema(text) {
     return found(`${pkg}.${name}`, parts.length > 1 ? parts.at(-1) : pkg, 'grpc', text);
   }
   const id = text.match(/^#\s*mockId:\s*(.+?)\s*:\s*(\S+)\s*$/m);
-  if (id && /\btype\s+(Query|Mutation)\b/.test(text)) {
-    buildSchema(text);
+  if (id) {
+    const schema = buildSchema(text);
+    if (!schema.getQueryType() && !schema.getMutationType()) throw new Error('a GraphQL mock schema needs a query or mutation root');
     return found(id[1], id[2], 'graphql', text);
   }
   const doc = parse(text);

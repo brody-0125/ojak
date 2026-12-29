@@ -84,7 +84,12 @@ export function answerGraphql({ content, examples }, input) {
       if (name === '__typename') { data[key] = root?.name; continue; }
       const definition = root && Object.hasOwn(root.getFields(), name) ? root.getFields()[name] : undefined;
       if (!definition) throw stop(404, `No '${name}' operation found`);
-      const list = Object.values(Object.hasOwn(examples, name) ? examples[name] : {});
+      const qualified = `${root.name}.${name}`;
+      const otherRoot = root === schema.getQueryType() ? schema.getMutationType() : schema.getQueryType();
+      const ambiguous = otherRoot && Object.hasOwn(otherRoot.getFields(), name);
+      if (!Object.hasOwn(examples, qualified) && ambiguous && Object.hasOwn(examples, name)) throw stop(400, `Ambiguous mock example '${name}'; use '${qualified}'`);
+      const exampleKey = Object.hasOwn(examples, qualified) ? qualified : name;
+      const list = Object.values(Object.hasOwn(examples, exampleKey) ? examples[exampleKey] : {});
       const rule = ruleOf(definition);
       let example = list[0];
       if (rule) {
