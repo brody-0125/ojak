@@ -163,17 +163,22 @@ export function narrowOpenapi(spec, uses = {}) {
 /** Protobuf 본문에서 적지 않은 필드를 지운다. 번호는 그대로이므로 같은 메시지를 읽을 수 있다. */
 function narrowProto(text, fields) {
   const root = new protobuf.Root(), { package: name } = protobuf.parse(text, root, { keepCase: true });
-  const top = root.lookup(name).nestedArray.find((n) => n instanceof protobuf.Type), kept = new Map();
+  const top = root.lookup(name).nestedArray.find((n) => n instanceof protobuf.Type), kept = new Map(), complete = new Set();
   // 같은 메시지를 두 필드가 쓰면 양쪽에서 쓰는 필드를 모두 남긴다.
   const walk = (type, paths, at) => {
+    // Memoize complete traversals only. Explicit paths still need validation.
+    if (!paths.length) {
+      if (complete.has(type.fullName)) return;
+      complete.add(type.fullName);
+    }
     const wanted = paths.length ? groups(paths) : new Map(type.fieldsArray.map((f) => [f.name, []])), names = kept.get(type.fullName) ?? new Set();
     kept.set(type.fullName, names);
     for (const [n, more] of wanted) {
-      const field = Object.hasOwn(type.fields, n) ? type.fields[n] : missing(at, n, type.fields, nestedProto(type)), seen = names.has(n);
+      const field = Object.hasOwn(type.fields, n) ? type.fields[n] : missing(at, n, type.fields, nestedProto(type));
       names.add(n);
       const child = protobuf.types.basic[field.type] === undefined && !field.type.startsWith('google.') ? type.lookup(field.type) : null;
       const rest = field.repeated && more.length ? items(more, `${at}${n}`) : more;
-      if (child instanceof protobuf.Type) { if (!seen || rest.length) walk(child, rest, `${at}${n}.`); }
+      if (child instanceof protobuf.Type) walk(child, rest, `${at}${n}.`);
       else if (rest.length) fail(`${at}${n} has no sub-fields: ${rest.join(', ')}`);
     }
   };
