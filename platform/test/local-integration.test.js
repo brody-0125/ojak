@@ -24,6 +24,14 @@ async function fixture(t) {
     const json = (body, code = 200) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(body));
     calls.push([req.method, url.pathname]);
     if (url.pathname === '/api/v1/availability') return json(state.result);
+    if (state.mockRequests && url.pathname.startsWith('/rest/Fixture/1.0.0/')) {
+      state.mockRequests.push({ path: url.pathname, query: Object.fromEntries(url.searchParams), idHeader: req.headers.id, prefer: req.headers.prefer });
+      if (req.headers.prefer === 'code=404') {
+        res.setHeader('preference-applied', 'code=404');
+        return json({ selected: 404 }, 404);
+      }
+      return json({ selected: 200 });
+    }
     if (url.pathname.endsWith('/.well-known/openid-configuration')) return json({});
     if (url.pathname.endsWith('/protocol/openid-connect/token')) return json({ access_token: 'local-fixture', expires_in: 300 });
     if (state.unavailable) return res.writeHead(500, { 'content-type': 'text/html' }).end('<html>io.apicurio.registry.SecretStackTrace</html>');
@@ -456,5 +464,57 @@ for (const published of [false, true]) {
     }
     assert.deepEqual(results.filter(({ expected, actual }) => !isDeepStrictEqual(expected, actual)), [], JSON.stringify(results));
     assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token')));
+  });
+}
+
+for (const [label, operation, params, status, expected, error] of [
+  ['independent values', 'required', { path: { id: 'item-1' }, query: { id: 'filter-2' }, header: { id: 'trace-3' } }, undefined,
+    { path: '/rest/Fixture/1.0.0/items/item-1', query: { id: 'filter-2' }, idHeader: 'trace-3', prefer: undefined }],
+  ['optional omitted', 'optional', { path: { id: 'item-1' } }, undefined,
+    { path: '/rest/Fixture/1.0.0/optional/item-1', query: {}, idHeader: undefined, prefer: undefined }],
+  ['ambiguous bare key', 'required', { id: 'item-1' }, undefined, null, /Ambiguous parameter.*id.*path.*query.*header/],
+  ['optional collision with bare key', 'optional', { id: 'item-1' }, undefined, null, /Ambiguous parameter.*id.*path.*query/],
+  ['all required values missing', 'required', {}, undefined, null, /params needs a value for path id, query id.*"path":\{"id":.*"query":\{"id":/],
+  ['mixed input formats rejected', 'required', { path: { id: 'item-1' }, id: 'filter-2' }, undefined, null, /Input validation error/],
+  ['missing located key', 'required', { path: { id: 'item-1' } }, undefined, null, /params needs a value for query id/],
+  ['unknown located key', 'required', { path: { id: 'item-1' }, query: { typo: 'filter-2' } }, undefined, null, /not in the spec: query typo/],
+  ['unique bare key and status', 'single', { id: 'item-1', page: '2' }, 404,
+    { path: '/rest/Fixture/1.0.0/single/item-1', query: { page: '2' }, idHeader: undefined, prefer: 'code=404' }],
+  ['literal path parameter name stays valid', 'literal', { path: 'test' }, undefined,
+    { path: '/rest/Fixture/1.0.0/literal/test', query: {}, idHeader: undefined, prefer: undefined }],
+]) {
+  test(`MCP mock parameter identity: ${label}`, async (t) => {
+    const { home, env, state, address } = await fixture(t);
+    mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+    mkdirSync(join(home, 'platform'));
+    writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+    writeFileSync(join(home, 'ojak.yaml'), 'service: provider\nlanguage: typescript\noutput: src\n');
+    const parameter = (name, place, required = false) => ({ name, in: place, required, schema: { type: 'string' } });
+    const get = (operationId, parameters) => ({ get: { operationId, parameters, responses: {
+      200: { description: 'OK' }, 404: { description: 'Not found' },
+    } } });
+    state.mockRequests = [];
+    writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify({
+      openapi: '3.1.0', info: { title: 'Fixture', version: '1.0.0' }, paths: {
+        '/items/{id}': { parameters: [parameter('id', 'path', true), parameter('id', 'query')], ...get('required', [parameter('id', 'query', true), parameter('id', 'header')]) },
+        '/optional/{id}': get('optional', [parameter('id', 'path', true), parameter('id', 'query')]),
+        '/single/{id}': get('single', [parameter('id', 'path', true), parameter('page', 'query')]),
+        '/literal/{path}': get('literal', [parameter('path', 'path', true)]),
+      },
+    }));
+    const client = new Client({ name: 'mock-parameter-identity', version: '1' });
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], cwd: home, env: { ...env, MOCK_SERVER_URL: address } }));
+    t.after(() => client.close());
+    const result = await client.callTool({ name: 'call_mock', arguments: { id: 'provider-openapi', operation, params, ...(status && { status }) } });
+    if (error) {
+      assert.equal(result.isError, true, JSON.stringify(result));
+      assert.match(result.content[0].text, error);
+      assert.deepEqual(state.mockRequests, []);
+    } else {
+      assert.equal(result.isError ?? false, false, JSON.stringify(result));
+      assert.deepEqual(state.mockRequests, [expected]);
+      assert.equal(result.structuredContent.status, status ?? 200);
+      assert.equal(result.structuredContent.request, 'GET ' + address + expected.path + (Object.keys(expected.query).length ? '?' + new URLSearchParams(expected.query) : ''));
+    }
   });
 }
