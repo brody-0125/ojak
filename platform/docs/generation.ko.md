@@ -116,6 +116,7 @@ uses:
 - Java와 Kotlin, TypeScript, Go의 공통 코드는 호출 오류를 거절(rejected), 응답 없음(unavailable), 스펙과 다른 응답(protocol)으로 나눕니다. Rust 단말은 같은 분류를 `terminal/src/wms.rs`에 직접 구현했습니다.
 - API 클라이언트와 이벤트 타입을 Kotlin, Java, TypeScript, Go, Rust로 만듭니다. Kotlin과 Java는 공통 코드를 같이 쓰며, Kafka 연결과 재시도도 공통 코드에 있습니다.
 - 생성한 TypeScript 코드는 Node.js 22.18 이상에서 `node src/main.ts`처럼 바로 실행할 수 있고, `tsconfig.json`에 `erasableSyntaxOnly`를 켜도 컴파일됩니다.
+- 응답 스키마에서 배열 또는 map의 값이 해당 컬렉션을 다시 참조하면 기본 TypeScript 생성기는 재귀 타입을 그대로 생성하지 못합니다. Ojak은 코드 생성 전에 계약과 연산, 응답, 참조를 알려 줍니다. 일반 필드를 통해 자신을 참조하는 이름 있는 객체는 이 검사로 막지 않습니다. Orval fetch 클라이언트가 프로젝트에 적합하면 `ojak.yaml`에 `client: fetch`를 설정하세요. 자기 자신 또는 서로를 참조하는 배열과 map의 예제로 타입 컴파일을 검증했습니다. 생성된 TypeScript 타입은 런타임 JSON Schema 검증을 대신하지 않습니다.
 - Kotlin과 Java의 생성 코드와 공통 패키지는 Spring Boot 3과 4에서 동작합니다. Spring Boot 4에서는 API를 호출하려면 `spring-boot-starter-restclient`를, 이벤트를 쓰려면 `spring-boot-starter-kafka`를 더합니다. 빠진 것은 `ojak update`가 알려 줍니다. 다른 서비스의 응답과 이벤트는 Jackson 2로 읽고, 서비스의 컨트롤러는 Spring Boot 4의 Jackson 3을 그대로 씁니다. 추적 정보를 보내려면 서비스에 3은 `spring-boot-starter-actuator`, 4는 `spring-boot-starter-opentelemetry`가 있어야 합니다. 그 밖의 주 버전이면 `ojak init`과 `ojak update`가 알립니다.
 - `tsconfig.json`의 엄격한 옵션, Kotlin의 `allWarningsAsErrors`, `cargo clippy --workspace -- -D warnings`처럼 경고를 오류로 다루는 빌드도 생성 코드 때문에 실패하지 않습니다. 프로젝트의 코드에서 deprecated API를 호출하면 경고는 그대로 나옵니다.
 - Spring의 Kafka 구독은 `@Payload` 타입으로 받는 방식을 고릅니다. `ByteArray`(`byte[]`)는 원문을 받고, 생성된 이벤트 타입은 변환한 객체를 받습니다. 읽지 못한 이벤트는 AsyncAPI에 적은 횟수만큼 시도한 뒤 받은 바이트 그대로 실패 토픽에 보냅니다.

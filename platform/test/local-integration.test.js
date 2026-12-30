@@ -1420,3 +1420,115 @@ test('Impact refuses an older JSON-looking YAML Overlay version without mutating
   await reject(run);
   assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token')), JSON.stringify(calls));
 });
+
+test('TypeScript response preprocessing terminates on recursive collections without losing schema constraints', async () => {
+  const { parameters } = await import('../lib/parameters.js');
+  const { forGenerator } = await import('../lib/safety.js');
+  const { forLanguage } = await import('../lib/contracts/shapes.js');
+  const ref = (name) => ({ $ref: '#/components/schemas/' + name });
+  const date = { type: 'string', format: 'date' };
+  const schemas = {
+    Nested: { type: 'array', items: ref('Nested'), minItems: 0, maxItems: 4 },
+    Map: { type: 'object', additionalProperties: ref('Map'), maxProperties: 3 },
+    Left: { type: 'array', items: ref('Right'), maxItems: 2 },
+    Right: { type: 'object', additionalProperties: ref('Left'), maxProperties: 2 },
+    Node: { type: 'object', properties: { children: { type: 'array', items: ref('Node') } } },
+    Date: date,
+    Dates: { type: 'array', items: ref('Date'), maxItems: 2 },
+    DateMap: { type: 'object', additionalProperties: ref('Dates'), maxProperties: 3 },
+  };
+  const roots = ['Nested', 'Map', 'Left', 'Right', 'Node', 'Dates', 'Dates', 'DateMap'];
+  const source = {
+    openapi: '3.1.0', info: { title: 'Example', version: '1' }, components: { schemas },
+    paths: Object.fromEntries(roots.map((name, index) => ['/value'+index, { get: {
+      operationId: 'getValue'+index, responses: { 200: { description: 'OK', content: { 'application/json': { schema: ref(name) } } } },
+    } }])),
+  };
+  const original = structuredClone(source);
+  const prepared = (language) => parameters(forLanguage(forGenerator(source), language), language).doc;
+  const responses = (doc) => Object.values(doc.paths).map((path) => path.get.responses[200].content['application/json'].schema);
+  const ts = prepared('typescript'), shaped = responses(ts);
+  assert.deepEqual(shaped.slice(0, 5), roots.slice(0, 5).map(ref));
+  assert.deepEqual(ts.components.schemas, schemas);
+  const dates = { type: 'array', items: { type: 'string', description: 'YYYY-MM-DD' }, maxItems: 2 };
+  assert.deepEqual(shaped.slice(5), [dates, dates, { type: 'object', additionalProperties: dates, maxProperties: 3 }]);
+  for (const lang of ['java', 'browser']) assert.deepEqual(responses(prepared(lang)), roots.map(ref), lang);
+  assert.deepEqual(source, original);
+});
+
+test('TypeScript generation diagnoses unsupported recursive collection aliases and compiles supported clients', async (t) => {
+  const { runWithEnv, home, calls } = await fixture(t);
+  const run = (...args) => runWithEnv(home, { XDG_CACHE_HOME: process.env.XDG_CACHE_HOME ?? home }, ...args);
+  const ref = (name) => ({ $ref: '#/components/schemas/' + name });
+  const schemas = {
+    Nested: { type: 'array', items: ref('Nested'), maxItems: 4 },
+    RecursiveMap: { type: 'object', additionalProperties: ref('RecursiveMap'), maxProperties: 3 },
+    Left: { type: 'array', items: ref('Right') },
+    Right: { type: 'object', additionalProperties: ref('Left') },
+    TreeNode: { type: 'object', properties: { children: { type: 'array', items: ref('TreeNode') } } },
+    Day: { type: 'string', format: 'date' },
+    Dates: { type: 'array', items: ref('Day') },
+  };
+  const roots = ['Nested', 'RecursiveMap', 'Left', 'TreeNode', 'Dates'];
+  const source = JSON.stringify({
+    openapi: '3.1.0', info: { title: 'Fixture', version: '1.0.0', contact: { name: 'Fixture' } }, components: { schemas },
+    servers: [{ url: 'http://localhost:8080/provider' }],
+    paths: Object.fromEntries(roots.map((name) => ['/'+name.toLowerCase(), { get: {
+      operationId: 'get'+name, responses: { 200: { description: 'OK', content: { 'application/json': { schema: ref(name) } } } },
+    } }])),
+  });
+  mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+  mkdirSync(join(home, '.git'));
+  mkdirSync(join(home, 'consumer'));
+  writeFileSync(join(home, 'ojak.yaml'), 'service: provider\n');
+  const spec = join(home, 'specs/openapi/provider.yaml'), config = join(home, 'consumer/ojak.yaml');
+  writeFileSync(spec, source);
+  writeFileSync(join(home, 'consumer/package.json'), '{"type":"module"}');
+  const configure = (names, client = '', output = 'src/api') => writeFileSync(config,
+    `service: consumer\nlanguage: typescript\n${client}output: ${output}\nuses:\n  provider:\n    apis:\n${names.map((name) => '      get'+name+': all').join('\n')}\n`);
+  for (const name of roots.slice(0, 3)) {
+    configure([name]);
+    const failure = await run('update', 'consumer', '--local');
+    assert.equal(failure.code, 2, JSON.stringify(failure));
+    assert.match(failure.stderr, new RegExp('provider-openapi get'+name+' response 200.*recursive collection schema'));
+    assert.match(failure.stderr, /client: fetch/);
+    assert.throws(() => readFileSync(join(home, 'consumer/ojak.lock.json')), { code: 'ENOENT' });
+  }
+  const compile = async (file, text) => {
+    writeFileSync(join(home, 'consumer', file), text);
+    const tsc = fileURLToPath(new URL('../node_modules/.bin/tsc', import.meta.url));
+    await new Promise((resolve, reject) => execFile(tsc, ['--noEmit', '--strict', '--skipLibCheck', '--module', 'esnext', '--moduleResolution', 'bundler', '--target', 'es2022', '--lib', 'ES2022', '--types', 'node', '--typeRoots', fileURLToPath(new URL('../node_modules/@types', import.meta.url)), '--allowImportingTsExtensions', file],
+      { cwd: join(home, 'consumer'), timeout: 30000 }, (err, stdout, stderr) => err ? reject(new Error(stdout + stderr || err.message)) : resolve()));
+  };
+  configure(roots.slice(0, 3), 'client: fetch\n');
+  const orval = await run('update', 'consumer', '--local');
+  assert.equal(orval.code, 0, JSON.stringify(orval));
+  await compile('orval-check.ts', `import { getNested, getRecursiveMap, getLeft } from './src/api/provider/generated/index';
+import type { Nested, RecursiveMap, Left } from './src/api/provider/generated/model';
+const nested: Nested = [[], [[]]], map: RecursiveMap = { x: {} }, left: Left = [{ x: [] }];
+// @ts-expect-error A recursive array cannot contain a number.
+const wrongNested: Nested = [42];
+// @ts-expect-error A recursive map must contain recursive maps.
+const wrongMap: RecursiveMap = { x: 42 };
+// @ts-expect-error The alternating map must contain arrays.
+const wrongLeft: Left = [{ x: 42 }];
+const a: Promise<Nested> = getNested(), b: Promise<RecursiveMap> = getRecursiveMap(), c: Promise<Left> = getLeft();
+// @ts-expect-error The API itself retains its recursive return type.
+const wrongApi: Promise<string> = getNested();
+`);
+  configure(roots.slice(3), '', 'src/native');
+  const supported = await run('update', 'consumer', '--local');
+  assert.equal(supported.code, 0, JSON.stringify(supported));
+  await compile('native-check.ts', `import { ProviderApi } from './src/native/provider/generated/apis/ProviderApi.ts';
+import type { TreeNode } from './src/native/provider/generated/models/TreeNode.ts';
+const tree: TreeNode = { children: [{ children: [] }] };
+// @ts-expect-error Child elements are recursive objects.
+const wrong: TreeNode = { children: [42] };
+declare const api: ProviderApi;
+const a: Promise<TreeNode> = api.getTreeNode(), b: Promise<Array<string>> = api.getDates();
+// @ts-expect-error Dates returned by this endpoint are strings.
+const wrongApi: Promise<number[]> = api.getDates();
+`);
+  assert.equal(readFileSync(spec, 'utf8'), source);
+  assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token')), JSON.stringify(calls));
+});
