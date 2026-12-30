@@ -4,7 +4,7 @@ import { fail } from '../fail.js';
 /** CI에서 실행 중인 저장소. target이면 MR을 병합할 저장소를 먼저 본다. CI가 아니면 undefined. */
 export const repositoryPath = (env, { target = false } = {}) => (target && env.CI_MERGE_REQUEST_PROJECT_PATH) || env.CI_PROJECT_PATH;
 /** 지금 파이프라인의 커밋, 기본 브랜치 이름, 작업 폴더 */
-export const pipeline = (env) => ({ commit: env.CI_COMMIT_SHA, branch: env.CI_COMMIT_BRANCH, defaultBranch: env.CI_DEFAULT_BRANCH, directory: env.CI_PROJECT_DIR });
+export const pipeline = (env) => ({ commit: env.CI_COMMIT_SHA, id: env.CI_PIPELINE_ID, branch: env.CI_COMMIT_BRANCH, defaultBranch: env.CI_DEFAULT_BRANCH, directory: env.CI_PROJECT_DIR });
 /** MR 파이프라인이 아니면 id가 없다. head는 검사하는 원본 브랜치의 커밋이다. */
 export const mergeRequestPipeline = (env) => ({ id: env.CI_MERGE_REQUEST_IID, sourceBranch: env.CI_MERGE_REQUEST_SOURCE_BRANCH_NAME, head: env.CI_MERGE_REQUEST_SOURCE_BRANCH_SHA || env.CI_COMMIT_SHA, token: env.OJAK_GITLAB_TOKEN });
 

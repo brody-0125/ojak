@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { parsed as parse } from './yamldoc.js';
 import { jsonFile, ownerOf, PROTO_FILES, protoFile, topicOfJson, topicOfProto } from './names.js';
 import { readText } from './text.js';
-import { readOpenapi } from './overlay.js';
+import { overlayOf, readOpenapi } from './overlay.js';
+import { capture, declarations, verifySources } from './contract-sources.js';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 // 분리된 프로젝트의 specs를 우선하고 Ojak 저장소에서는 커머스 예시의 명세를 읽는다.
@@ -12,20 +13,41 @@ const defaultSpecs = () => existsSync(`${ROOT}specs`) || !existsSync(`${ROOT}pla
 export const CONTENT_TYPE = { JSON: 'application/json', PROTOBUF: 'application/x-protobuf', OPENAPI: 'application/x-yaml', ASYNCAPI: 'application/x-yaml', GRAPHQL: 'application/graphql' };
 
 /** 이 저장소의 specs/에 있는 계약. AsyncAPI가 스키마를 참조하므로 스키마가 먼저 온다. */
-export function contracts(specs = defaultSpecs()) {
+function gather(specs) {
+  const sources = declarations(specs), hashes = new Map();
+  const text = (file) => capture(sources, hashes, file, () => readText(`${specs}/${file}`));
   const list = (dir, suffix) => (existsSync(`${specs}/${dir}`) ? readdirSync(`${specs}/${dir}`) : []).filter((f) => f.endsWith(suffix)).sort();
   const read = (type, file, artifactId, owner) => ({
-    type, file, artifactId, owner, content: readText(`${specs}/${file}`),
+    type, file, artifactId, owner, content: text(file),
     contentType: CONTENT_TYPE[type],
   });
   const event = (type, file, id) => read(type, file, id, ownerOf(id));
-  return [
+  const found = [
     ...list('json-schema', '.schema.json').map((f) => event('JSON', `json-schema/${f}`, topicOfJson(f))),
     ...globSync(PROTO_FILES, { cwd: specs }).sort().map((f) => event('PROTOBUF', f, topicOfProto(f))),
-    ...list('openapi', '.yaml').filter((f) => !f.endsWith('.overlay.yaml')).map((f) => ({ ...read('OPENAPI', `openapi/${f}`, `${f.replace('.yaml', '')}-openapi`, f.replace('.yaml', '')), ...readOpenapi(specs, `openapi/${f}`) })),
+    ...list('openapi', '.yaml').filter((f) => !f.endsWith('.overlay.yaml')).map((f) => {
+      const c = read('OPENAPI', `openapi/${f}`, `${f.replace('.yaml', '')}-openapi`, f.replace('.yaml', ''));
+      const overlay = overlayOf(c.file), overlaid = existsSync(`${specs}/${overlay}`) ? text(overlay) : null;
+      return { ...c, ...readOpenapi(specs, c.file, { source: c.content, overlaid }) };
+    }),
     ...list('graphql', '.graphql').map((f) => read('GRAPHQL', `graphql/${f}`, `${f.replace('.graphql', '')}-graphql`, f.replace('.graphql', ''))),
-    ...list('asyncapi', '.yaml').map((f) => ({ ...read('ASYNCAPI', `asyncapi/${f}`, `${f.replace('.yaml', '')}-asyncapi`, f.replace('.yaml', '')), refs: schemaRefs(readText(`${specs}/asyncapi/${f}`)) })),
+    ...list('asyncapi', '.yaml').map((f) => {
+      const c = read('ASYNCAPI', `asyncapi/${f}`, `${f.replace('.yaml', '')}-asyncapi`, f.replace('.yaml', ''));
+      return { ...c, refs: schemaRefs(c.content) };
+    }),
   ];
+  return { sources, found, hashes };
+}
+
+export function contracts(specs = defaultSpecs()) {
+  const { sources, found, hashes } = gather(specs);
+  verifySources(sources, found, hashes);
+  return found;
+}
+
+export function sealContracts(specs = defaultSpecs()) {
+  const { sources, found, hashes } = gather(specs);
+  return verifySources(sources, found, hashes, { seal: true });
 }
 
 /** 비교할 때 쓰는 본문. JSON은 들여쓰기만 달라도 같은 계약이고, 레지스트리도 들여쓰기를 보존하지 않는다. */

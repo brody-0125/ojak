@@ -39,9 +39,9 @@ const located = (node, path) => path.reduce((at, name) => (isMap(at) ? at.items.
  * Overlay 표준은 target에 맞는 항목이 없어도 성공으로 처리한다. 그러면 경로 이름을 바꿀 때 호출 제한이 조용히 빠진다.
  * 그래서 맞지 않는 target이 하나라도 있으면 어떤 명령도 실행하지 않는다.
  */
-export function readOpenapi(specs, file) {
-  const source = readText(`${specs}/${file}`), overlayFile = overlayOf(file), problems = [];
-  const overlaid = existsSync(`${specs}/${overlayFile}`) ? readText(`${specs}/${overlayFile}`) : null;
+export function readOpenapi(specs, file, snapshot) {
+  const source = snapshot?.source ?? readText(`${specs}/${file}`), overlayFile = overlayOf(file), problems = [];
+  const overlaid = snapshot ? snapshot.overlaid : existsSync(`${specs}/${overlayFile}`) ? readText(`${specs}/${overlayFile}`) : null;
   const key = JSON.stringify([...MERGER, file, source, overlaid]);
   const stored = load('merged-openapi', key);
   if (typeof stored === 'string') return { source, overlay: overlaid, content: stored };

@@ -194,6 +194,12 @@ const commands = {
     for (const [file, text] of Object.entries(mcpToAdd)) console.log(`The existing ${file} was not changed. To let coding agents use ojak, add this to it. Keep the servers that are already there:\n${text}`);
     console.log('Next: find an API with ojak search, then run ojak add <service>-api --operations <API> --fields <fields you read>');
   },
+  async 'seal-contracts'() {
+    if (OUTSIDE) fail('Run ojak seal-contracts inside the contract repository.');
+    const { sealContracts } = await import('./lib/specs.js');
+    const receipt = sealContracts(`${ROOT}specs`);
+    console.log(`Sealed ${receipt.files.length} staged contract files for ${receipt.sourceRevision} in .ojak-export.json.`);
+  },
   async publish() {
     const { publish } = await import('./lib/registry.js');
     if (options.reason !== undefined && !options['allow-breaking']) fail('Use --reason only with --allow-breaking');

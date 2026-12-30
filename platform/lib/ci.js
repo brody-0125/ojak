@@ -29,6 +29,12 @@ export function servicesOfRepository(root, { env = process.env, repositories = p
   return Object.entries(repositories).find(([repository]) => path.endsWith(`/${repository}`))?.[1] ?? [];
 }
 
+/** Identity of the current artifact-producing pipeline, independent of the deployment branch. */
+export function sourcePipeline(env = process.env) {
+  const { commit, id } = pipeline(env);
+  return { commit: commit || env.GITHUB_SHA, id: id ? `gitlab:${id}` : env.GITHUB_RUN_ID ? `github:${env.GITHUB_RUN_ID}:${env.GITHUB_RUN_ATTEMPT || '1'}` : null };
+}
+
 /** 기본 브랜치의 파이프라인인지 본다. CI가 아니면 그렇다고 본다. */
 export const onDefaultBranch = (env = process.env) => pipeline(env).branch === pipeline(env).defaultBranch;
 
