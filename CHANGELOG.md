@@ -12,6 +12,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Derive REST retry policies from the effective required idempotency-key header, respecting operation overrides and ambiguous header declarations.
+
 - OpenAPI meaning-change reports compare effective operation parameters instead of shadowed path declarations. Structural deployment verdicts remain unchanged.
 
 - GraphQL impact reports identify which undeployed consumers must update their queries or generated code before rollout, without treating them as deployed consumers.

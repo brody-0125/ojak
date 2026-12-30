@@ -63,7 +63,7 @@ uses:
       recordScan: { fields: [remainingQuantity], attempts: 3 }
 ```
 
-- 다시 보내도 결과가 같은 요청만 재시도합니다. GET, HEAD, PUT, DELETE와 `Idempotency-Key`가 필수인 요청이 해당합니다. 조회용 POST는 제공 서비스가 `x-client-policy: { idempotent: true }`를 적습니다. 나머지는 한 번만 보냅니다.
+- 다시 보내도 결과가 같은 요청만 재시도합니다. GET, HEAD, PUT, DELETE와 연산 수준의 파라미터 재정의를 적용한 뒤 `Idempotency-Key` 헤더가 필수인 요청이 해당합니다. 헤더 이름은 대소문자를 구별하지 않습니다. 선언이 모호하거나 같은 이름의 쿼리 파라미터만 있으면 재시도 가능하다고 판단하지 않습니다. 조회용 POST는 제공 서비스가 `x-client-policy: { idempotent: true }`를 적습니다. 나머지는 한 번만 보냅니다.
 - 연결 실패, 시간 초과, 429, 502, 503, 504에서만 재시도합니다. 대기 시간은 조금씩 다르게 정하고, `Retry-After`에 초가 적혀 있으면 그만큼 기다립니다. 기다리면 전체 제한을 넘을 때는 바로 실패합니다.
 - 예외가 `http.limits`의 상한(10초, 3회)을 넘으면 코드를 만들지 않습니다.
 - 공통값이 바뀌면 `ojak check`는 실패하지 않고 알려 줍니다. `ojak update`를 실행해야 새 값이 적용됩니다.

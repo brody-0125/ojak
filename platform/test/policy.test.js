@@ -2,6 +2,8 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { stripTypeScriptTypes } from 'node:module';
+import { LANGUAGES } from '../lib/languages/index.js';
 import { callPolicies, deployGate } from '../lib/policy.js';
 import { log, policyFetch, registerHeaderProvider, remote, RemoteError, signToken } from '../runtime/node/index.ts';
 
@@ -9,7 +11,7 @@ const shared = { defaults: { timeoutMs: 3000, attemptMs: 1000, attempts: 2 }, li
 const doc = { paths: {
   '/items/{id}': { get: { operationId: 'getItem' }, patch: { operationId: 'updateItem' } },
   '/items/recent': { get: { operationId: 'recentItems' } },
-  '/items': { post: { operationId: 'createItem', parameters: [{ name: 'Idempotency-Key', required: true }], 'x-client-policy': { timeoutMs: 8000, attemptMs: 4000 } } },
+  '/items': { post: { operationId: 'createItem', parameters: [{ name: 'Idempotency-Key', in: 'header', required: true }], 'x-client-policy': { timeoutMs: 8000, attemptMs: 4000 } } },
   '/items/search': { post: { operationId: 'searchItems', 'x-client-policy': { idempotent: true } } },
 } };
 const ops = ['getItem', 'updateItem', 'recentItems', 'createItem', 'searchItems'];
@@ -22,6 +24,74 @@ test('공통값, 스펙의 힌트, ojak.yaml의 예외 순으로 덮어쓴다', 
   });
   const paths = callPolicies('store', doc, ops, {}, shared).map((r) => r.path);
   assert.ok(paths.indexOf('/items/recent') < paths.indexOf('/items/{id}'));
+});
+
+// Use real Parameter Objects and reference targets; method hints still take precedence.
+const key = (required, name = 'Idempotency-Key', location = 'header') => ({ name, in: location, required, schema: { type: 'string' } });
+const ref = (name) => ({ $ref: '#/components/parameters/' + name });
+function retryDoc(pathParameters, operationParameters, hint, method = 'post') {
+  const operation = { operationId: 'create', parameters: operationParameters, responses: { 201: { description: 'Created' } },
+    ...(hint === undefined ? {} : { 'x-client-policy': { idempotent: hint } }) };
+  return { openapi: '3.1.1', info: { title: 'Fixture', version: '1' }, paths: { '/things': { parameters: pathParameters, [method]: operation } },
+    components: { parameters: { Required: key(true), Optional: key(false) } } };
+}
+const attempts = (doc, own = {}) => callPolicies('fixture', doc, ['create'], own, shared)[0].attempts;
+for (const [label, inherited, own, expected, hint, method] of [
+  ['inherited required', [key(true)], [], 2],
+  ['optional override', [key(true)], [key(false)], 1],
+  ['reference override', [ref('Required')], [ref('Optional')], 1],
+  ['required override', [key(false)], [key(true)], 2],
+  ['optional only', [], [key(false)], 1],
+  ['query only', [], [key(true, 'Idempotency-Key', 'query')], 1],
+  ['header and same-named query', [key(true)], [key(false, 'Idempotency-Key', 'query')], 2],
+  ['lowercase required header', [], [key(true, 'idempotency-key')], 2],
+  ['conflicting header casing', [key(true)], [key(false, 'idempotency-key')], 1],
+  ['conflicting header casing and explicit opt-in', [key(true)], [key(false, 'idempotency-key')], 2, true],
+  ['explicit opt-out', [key(true)], [], 1, false],
+  ['explicit opt-in', [], [], 2, true],
+  ['GET remains repeatable', [], [], 2, undefined, 'get'],
+]) test('retry policy: ' + label, () => {
+  assert.equal(attempts(retryDoc(inherited, own, hint, method)), expected);
+});
+test('consumer attempt override rejects a non-repeatable operation', () => {
+  assert.throws(() => attempts(retryDoc([key(true)], [key(false)]), { create: { attempts: 3 } }), /could be processed twice/);
+});
+
+test('effective parameter policy reaches generated clients and local runtime, without changing sibling operations', async () => {
+  const doc = retryDoc([key(true)], [key(false)]);
+  doc.paths['/things'].patch = { operationId: 'update', responses: { 200: { description: 'OK' } } };
+  const rows = callPolicies('fixture', doc, ['create', 'update'], {}, shared);
+  assert.deepEqual(rows.map(({ method, attempts }) => [method, attempts]), [['POST', 1], ['PATCH', 2]]);
+  const p = { places: {}, config: { package: 'fixture' } };
+  for (const language of ['java', 'kotlin']) {
+    const { text } = LANGUAGES[language].policyFile(p, 'out', 'fixture', rows);
+    assert.match(text, /CallPolicy\("POST", "\/things", 3000, 1000, 1\)/);
+    assert.match(text, /CallPolicy\("PATCH", "\/things", 3000, 1000, 2\)/);
+  }
+  const go = LANGUAGES.go.policyFile(p, 'out', 'fixture', rows).text;
+  assert.match(go, /Method: "POST", Path: "\/things", TimeoutMs: 3000, AttemptMs: 1000, Attempts: 1/);
+  assert.match(go, /Method: "PATCH", Path: "\/things", TimeoutMs: 3000, AttemptMs: 1000, Attempts: 2/);
+  const rust = LANGUAGES.rust.policyFile(p, 'out', 'fixture', rows).text;
+  assert.match(rust, /method: "POST", path: "\/things", timeout_ms: 3000, attempt_ms: 1000, attempts: 1/);
+  assert.match(rust, /method: "PATCH", path: "\/things", timeout_ms: 3000, attempt_ms: 1000, attempts: 2/);
+  const { text } = LANGUAGES.typescript.policyFile(p, 'out', 'fixture', rows);
+  const { callPolicies: emitted } = await import('data:text/javascript,' + encodeURIComponent(stripTypeScriptTypes(text)));
+  assert.deepEqual(emitted, rows);
+  const calls = {};
+  const server = createServer((req, res) => {
+    const count = calls[req.method] = (calls[req.method] ?? 0) + 1;
+    res.writeHead(count === 1 ? 503 : 200).end();
+  }).listen(0, '127.0.0.1');
+  await new Promise((resolve, reject) => server.once('listening', resolve).once('error', reject));
+  try {
+    const base = 'http://127.0.0.1:' + server.address().port, call = policyFetch(base, emitted);
+    assert.equal((await call(base + '/things', { method: 'POST' })).status, 503);
+    assert.equal((await call(base + '/things', { method: 'PATCH', headers: { 'Idempotency-Key': 'fixture' } })).status, 200);
+    assert.deepEqual(calls, { POST: 1, PATCH: 2 });
+  } finally {
+    server.closeAllConnections();
+    await new Promise((done) => server.close(done));
+  }
 });
 
 test('잘못된 예외는 코드를 만들지 않고 멈춘다', () => {
