@@ -130,7 +130,7 @@ export async function impact(catalog, env) {
       if (!records.length) {
         const project = catalog.local(name), use = project && useOf(catalog, project, c.artifactId), keys = use ? seenBy(use) : [];
         // 배포된 것이 없어 지금 깨지지는 않지만, 배포하려면 코드를 먼저 고쳐야 한다.
-        const later = use && breaks.length ? blockers(pairProblems(c, before, use)) : [];
+        const later = before && use && (breaks.length || c.type === 'GRAPHQL') ? blockers(pairProblems(c, before, use)) : [];
         users.push({ name, problems: [], ...(later.length && { later }), ...(keys.length && { meaningChanges: keys }) });
       }
       for (const record of records) {

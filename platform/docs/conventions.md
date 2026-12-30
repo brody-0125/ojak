@@ -59,7 +59,7 @@ For GraphQL contract inspection and consumer lookup (`ojak show`, `get_contract`
 
 - `safe` indicates that the check found no blocking issue. For `can_i_deploy`, read `verdict` for coverage and `allowed` for the environment policy.
 - `problems` lists what differs, each with `path`, `message` and `level`. `block` makes `safe` `false`, and `warn` does not.
-- `problems` of a contract in `ojak impact --json` lists the changes that break code generated from the published version. It does not change `safe`, because no service may use those places. `problemsWhenDeployed` of a service that is not deployed lists what its code must handle before it is deployed.
+- `problems` of a contract in `ojak impact --json` lists the changes that break code generated from the published version. It does not change `safe`, because no service may use those places. `problemsWhenDeployed` of a service that is not deployed lists what its code must handle before it is deployed. For GraphQL this is determined from each known local consumer query against the published and proposed schemas, not from a contract-wide list.
 - `registryViolations`, `ruleViolations` and `violations` list broken rules.
 - `notes` lists what to do next, one item for each line.
 - `next` says how to start using one API.
