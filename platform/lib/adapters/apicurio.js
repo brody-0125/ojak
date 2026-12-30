@@ -12,7 +12,7 @@ import { CACHE } from '../cache.js';
 import { fail, reasonOf } from '../fail.js';
 import { bodyOf } from '../http.js';
 import { policy } from '../policy.js';
-import { CONTENT_TYPE, contracts, FILE, sameContent, schemaRefs } from '../specs.js';
+import { CONTENT_TYPE, codeFirstOpenapi, contracts, FILE, sameContent, schemaRefs } from '../specs.js';
 
 // graphql은 읽는 데 시간이 걸려 쓸 때만 읽는다.
 const graphql = () => createRequire(import.meta.url)('graphql');
@@ -280,6 +280,13 @@ async function newest(id) {
 
 /** 이 커밋의 계약이 등록된 버전. 옛 커밋을 배포하거나 되돌릴 때 최신 버전으로 잘못 기록하지 않게 한다. */
 export async function versionOfContent(c) {
+  // A representation-only re-export intentionally creates no new version.
+  // Prefer the current equivalent version, otherwise retain the exact-content
+  // lookup for historical revisions. Never guess a historical semantic match.
+  if (codeFirstOpenapi(c)) {
+    const current = await latest(c.artifactId);
+    if (current && sameContent(await fetchContract(c.artifactId, current), c)) return current;
+  }
   const query = new URLSearchParams({ groupId: GROUP, artifactId: c.artifactId, orderby: 'globalId', order: 'desc', limit: '1', ...(c.type === 'JSON' && { canonical: 'true', artifactType: 'JSON' }) });
   const { versions } = await api('POST', `/search/versions?${query}`, undefined, { 'content-type': c.contentType ?? CONTENT_TYPE[c.type] }, c.content);
   return versions[0] ? String(versions[0].version) : null;

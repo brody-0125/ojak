@@ -1,10 +1,11 @@
 // 옵션을 잘못 적었을 때 무시하지 않는지, 사용자의 실수를 한 줄로 알리는지 본다. 레지스트리가 떠 있고 예시의 계약이 등록되어 있어야 한다.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
-import { SOURCE } from './support.js';
+import { randomUUID } from 'node:crypto';
+import { SOURCE, registry, dropGroups } from './support.js';
 import { HELP, read } from '../lib/cli.js';
 
 const given = (line) => { const { args, options } = read(line.split(' ')); return [args, options]; };
@@ -161,4 +162,94 @@ test('mock registers GraphQL-only and JSON-event-only catalogs in the local stac
       }
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }
+});
+
+test('Sealed code-first OpenAPI re-exports preserve versions, generated clients and deployment gates in the disposable registry', async (t) => {
+  assert.equal(registry.REGISTRY_URL, 'http://127.0.0.1:8070', 'Only use the disposable integration registry.');
+  assert.equal(process.env.KEYCLOAK_REALM_URL, 'http://localhost:8180/realms/platform');
+  assert.equal(process.env.OJAK_CLIENT_ID, 'ojak-ci');
+  const root = mkdtempSync(`${tmpdir()}/ojak-codefirst-`), group = `test-codefirst-${randomUUID()}`;
+  t.after(async () => { try { await dropGroups(group); } finally { rmSync(root, { recursive: true, force: true }); } });
+  const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.email=fixture@example.invalid', '-c', 'user.name=Fixture', ...args], { encoding: 'utf8' }).trim();
+  git('init', '-q');
+  for (const dir of ['specs/openapi', 'provider', 'legacy', 'consumer']) mkdirSync(`${root}/${dir}`, { recursive: true });
+  for (const service of ['provider', 'legacy']) writeFileSync(`${root}/${service}/ojak.yaml`, `service: ${service}\n`);
+  writeFileSync(`${root}/consumer/ojak.yaml`, 'service: consumer\nlanguage: typescript\nclient: fetch\noutput: src/api\nuses:\n  provider:\n    apis:\n      getStatus: [status]\n  legacy:\n    apis:\n      getLegacy: [status]\n');
+  const spec = (owner, operationId) => ({ openapi: '3.0.3', info: { title: `${owner} fixture`, version: '1.0.0', contact: { name: 'Fixture' } }, servers: [{ url: `http://localhost:8080/${owner}` }], paths: {
+    '/status': { get: { operationId, responses: { '200': { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: { status: { type: 'string' } } } } } } } } },
+  } });
+  const original = spec('provider', 'getStatus'), provider = `${root}/specs/openapi/provider.yaml`, declaration = `${root}/ojak-contracts.yaml`;
+  writeFileSync(provider, JSON.stringify(original, null, 2) + '\n');
+  writeFileSync(`${root}/specs/openapi/legacy.yaml`, JSON.stringify(spec('legacy', 'getLegacy'), null, 2) + '\n');
+  writeFileSync(`${root}/specs/openapi/provider.overlay.yaml`, 'overlay: 1.0.0\ninfo: {title: Fixture policy, version: 1.0.0}\nextends: ./provider.yaml\nactions:\n  - target: "$.paths[\'/status\'].get"\n    update: {x-allowed-callers: [consumer]}\n');
+  git('add', '.'); git('commit', '-qm', 'schema first');
+  let pipeline = 1;
+  const run = (...args) => spawnSync(process.execPath, [`${SOURCE}platform/ojak.js`, ...args], {
+    cwd: root, encoding: 'utf8', timeout: 20000, env: {
+      PATH: process.env.PATH, HOME: root, XDG_CACHE_HOME: `${root}/cache`, NODE_OPTIONS: '--dns-result-order=ipv4first',
+      CI: 'true', GITHUB_SHA: git('rev-parse', 'HEAD'), GITHUB_RUN_ID: String(pipeline),
+      REGISTRY_URL: registry.REGISTRY_URL, REGISTRY_GROUP: group, KEYCLOAK_REALM_URL: process.env.KEYCLOAK_REALM_URL,
+      OJAK_CLIENT_ID: 'ojak-ci', OJAK_CLIENT_SECRET: process.env.OJAK_CLIENT_SECRET,
+    },
+  });
+  const ok = (...args) => { const r = run(...args); assert.equal(r.status, 0, args.join(' ') + '\n' + r.stdout + r.stderr); return r.stdout; };
+  const versions = () => registry.every(`/search/versions?groupId=${group}&orderby=globalId&order=asc`, 'versions');
+  const state = async () => ({
+    versions: await versions(), artifacts: await registry.every(`/search/artifacts?groupId=${group}&orderby=artifactId&order=asc`, 'artifacts'),
+    deployments: await registry.every(`/search/versions?groupId=${group}-deployments&orderby=globalId&order=asc`, 'versions'),
+    proposals: await registry.every(`/search/versions?groupId=${group}-proposals&orderby=globalId&order=asc`, 'versions'),
+  });
+  assert.match(ok('publish'), /2 new, 0 new versions, 0 unchanged/);
+  ok('update', 'consumer');
+  const lock = `${root}/consumer/ojak.lock.json`, baselineLock = readFileSync(lock, 'utf8');
+  ok('check'); ok('record-deploy', 'all', '--env', 'prod', '--revision', 'schema-first');
+  const gate = () => JSON.parse(ok('can-i-deploy', 'consumer', '--env', 'prod', '--json'));
+  const baselineGate = gate();
+  assert.deepEqual([baselineGate.verdict, baselineGate.checked], ['COMPATIBLE', 2]);
+  const baselineSearch = JSON.parse(ok('search', '--json'));
+  const baselineImpact = JSON.parse(ok('impact', '--env', 'prod', '--json'));
+  const baselineRegistry = await state();
+  writeFileSync(declaration, 'contracts:\n  - {artifactId: provider-openapi, owner: provider, type: OPENAPI, path: specs/openapi/provider.yaml, source: code-first, exporter: fixture@1}\n  - {artifactId: legacy-openapi, owner: legacy, type: OPENAPI, path: specs/openapi/legacy.yaml, source: schema-first}\n');
+  git('add', 'ojak-contracts.yaml'); git('commit', '-qm', 'declare sources'); pipeline++;
+  ok('seal-contracts');
+  const oldReceipt = readFileSync(`${root}/.ojak-export.json`);
+  git('commit', '--allow-empty', '-qm', 'new export pipeline'); pipeline++;
+  // An internally valid earlier pipeline receipt must not permit any registry mutation.
+  const reject = (...args) => { const r = run(...args); assert.equal(r.status, 2, r.stdout + r.stderr); assert.match(r.stderr, /Contract export receipt does not match|Missing declared contract|Duplicate artifact declaration/); };
+  for (const args of [['check'], ['publish'], ['propose', 'stale'], ['record-deploy', 'provider', '--env', 'prod', '--revision', 'stale']]) reject(...args);
+  assert.deepEqual(await state(), baselineRegistry);
+  unlinkSync(provider);
+  reject('publish');
+  assert.deepEqual(await state(), baselineRegistry);
+  const declared = readFileSync(declaration, 'utf8');
+  writeFileSync(declaration, declared + declared.split('\n')[1] + '\n');
+  reject('publish');
+  assert.deepEqual(await state(), baselineRegistry);
+  writeFileSync(declaration, declared);
+  // Export the same parsed OpenAPI with a different mapping order and formatting.
+  writeFileSync(provider, JSON.stringify({ paths: original.paths, servers: original.servers, info: original.info, openapi: original.openapi }) + '\n');
+  assert.deepEqual(readFileSync(`${root}/.ojak-export.json`), oldReceipt);
+  ok('seal-contracts');
+  assert.doesNotMatch(ok('check'), /specs in this repository differ|new versions are available/);
+  assert.match(ok('publish'), /0 new, 0 new versions, 2 unchanged/);
+  assert.match(ok('propose', 'equivalent'), /No spec differs from the published contracts/);
+  assert.deepEqual(await state(), baselineRegistry);
+  assert.deepEqual(JSON.parse(ok('search', '--json')), baselineSearch);
+  assert.deepEqual(JSON.parse(ok('impact', '--env', 'prod', '--json')), baselineImpact);
+  ok('update', 'consumer');
+  assert.equal(readFileSync(lock, 'utf8'), baselineLock);
+  ok('record-deploy', 'provider', '--env', 'prod', '--revision', 'code-first');
+  const record = await registry.api('GET', `/groups/${group}-deployments/artifacts/prod.provider/versions/branch=latest/content`);
+  assert.deepEqual((typeof record === 'string' ? JSON.parse(record) : record).running.map((r) => [r.revision, r.provides]), [['code-first', { 'provider-openapi': '1' }]]);
+  assert.deepEqual(gate(), baselineGate);
+  const incompatible = structuredClone(original);
+  const properties = incompatible.paths['/status'].get.responses['200'].content['application/json'].schema.properties;
+  delete properties.status; properties.replacement = { type: 'string' };
+  writeFileSync(provider, JSON.stringify(incompatible)); ok('seal-contracts');
+  const impact = run('impact', '--env', 'prod', '--json');
+  assert.equal(impact.status, 1, impact.stdout + impact.stderr);
+  const report = JSON.parse(impact.stdout);
+  assert.equal(report.safe, false);
+  assert.ok(report.contracts.some((c) => c.id === 'provider-openapi' && c.users.some((u) => u.service === 'consumer' && u.breaks)));
+  assert.deepEqual(await versions(), baselineRegistry.versions);
 });

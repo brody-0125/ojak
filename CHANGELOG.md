@@ -14,6 +14,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Code-first OpenAPI re-exports with safely comparable, identical parsed values retain the current registry version and matching consumer lock despite formatting or mapping order changes. Receipt validation still checks staged bytes.
+
 - Contract search distinguishes required request bodies and unconditional fields from optional or media-specific body fields.
 
 - Contract search uses effective OpenAPI operation parameters for required inputs and descriptions, omitting overridden path declarations.

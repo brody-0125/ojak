@@ -56,6 +56,7 @@ async function fixture(t) {
     if (state.meaningAfter && url.pathname.endsWith('/artifacts/provider-openapi/versions/branch=latest')) return json({ version: '1' });
     if (state.meaningAfter && req.method === 'POST' && url.searchParams.get('dryRun') === 'true' && url.pathname.endsWith('/artifacts/provider-openapi/versions')) return json({ version: '2' });
     if (url.pathname.endsWith('/search/versions')) {
+      if (state.exactVersionLookup && req.method === 'POST') return json({ versions: [], count: 0 });
       if (state.mockProposal && url.searchParams.get('groupId') === 'local-tests-proposals') return json({
         versions: [{ artifactId: state.mockProposal.id, version: 'proposal-fixture.1', globalId: 1, labels: { proposal: 'fixture' } }], count: 1,
       });
@@ -1325,4 +1326,69 @@ test('A combined Git revision rejects both prior branch and prior main export bu
   const accepted = await runWithEnv(root, combined, 'search', '--json');
   assert.equal(accepted.code, 0, accepted.stderr);
   assert.deepEqual(calls.filter(([method, path]) => ['POST', 'PUT', 'DELETE'].includes(method) && !path.endsWith('/protocol/openid-connect/token')), []);
+});
+
+test('Code-first OpenAPI comparison ignores only representation changes', async () => {
+  const { sameContent } = await import('../lib/specs.js');
+  const base = { openapi: '3.0.3', info: { title: 'Fixture', version: '1.0.0' }, paths: {
+    '/status': { get: { operationId: 'getStatus', description: 'Current status', 'x-allowed-callers': ['web', 'app'],
+      responses: { '200': { description: 'OK', content: { 'application/json': { schema: { type: 'string', enum: ['ready', 'busy'] } } } } } } },
+  } };
+  const old = { type: 'OPENAPI', content: JSON.stringify(base) };
+  const equivalent = { type: 'OPENAPI', authored: { source: 'code-first' }, content: JSON.stringify({ paths: base.paths, info: base.info, openapi: base.openapi }, null, 2) };
+  assert.ok(sameContent(old, equivalent));
+  assert.ok(sameContent(equivalent, old));
+  assert.ok(!sameContent(old, { ...equivalent, authored: { source: 'schema-first' } }));
+  for (const mutate of [
+    (doc) => { doc.paths['/status'].get.description = 'New description'; },
+    (doc) => { doc.paths['/status'].get['x-allowed-callers'] = ['web']; },
+    (doc) => { doc.paths['/status'].get.responses['200'].content['application/json'].schema.enum.reverse(); },
+    (doc) => { doc.paths['/status'].get.responses['200'].content['application/json'].schema.type = 'integer'; },
+  ]) {
+    const doc = structuredClone(base); mutate(doc);
+    assert.ok(!sameContent(old, { ...equivalent, content: JSON.stringify(doc) }));
+  }
+  assert.ok(!sameContent(old, { ...equivalent, type: 'GRAPHQL' }));
+  assert.ok(!sameContent(old, { ...equivalent, content: 'openapi: [' }));
+  // Different mathematical values must not become equal through a lossy JS parser.
+  for (const [a, b] of [['9007199254740992', '9007199254740993'], ['1.0000000000000001', '1']]) {
+    assert.ok(!sameContent({ ...old, content: `openapi: 3.0.3\nx-number: ${a}` }, { ...equivalent, content: `openapi: 3.0.3\nx-number: ${b}` }));
+  }
+  assert.ok(!sameContent({ ...old, content: 'x-number: 0.1' }, { ...equivalent, content: '{x-number: 0.1}' }));
+});
+
+test('A sealed OpenAPI re-export keeps the registered consumer lock and deployment version', async (t) => {
+  const { run, runWithEnv, home, state, calls, env } = await fixture(t);
+  mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+  mkdirSync(join(home, 'consumer'));
+  writeFileSync(join(home, 'consumer/ojak.yaml'), 'service: consumer\nlanguage: typescript\nclient: fetch\noutput: src/api\nuses:\n  provider:\n    apis:\n      getStatus: [status]\n');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: provider\n');
+  const doc = { openapi: '3.0.3', info: { title: 'Provider', version: '1.0.0', contact: { name: 'Fixture' } }, servers: [{ url: 'http://localhost:8080' }], paths: {
+    '/status': { get: { operationId: 'getStatus', responses: { '200': { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: { status: { type: 'string' } } } } } } } } },
+  } };
+  state.contract = doc;
+  state.meaningAfter = doc;
+  state.publishedContract = true;
+  state.exactVersionLookup = true;
+  const file = join(home, 'specs/openapi/provider.yaml');
+  writeFileSync(file, JSON.stringify(doc, null, 2) + '\n');
+  const git = async (...args) => new Promise((resolve, reject) => execFile('git', ['-C', home, '-c', 'user.email=fixture@example.invalid', '-c', 'user.name=Fixture', ...args], (err, out) => err ? reject(err) : resolve(out.trim())));
+  await git('init', '-q');
+  await git('commit', '--allow-empty', '-qm', 'initial');
+  const update = await run(home, 'update', 'consumer');
+  assert.equal(update.code, 0, update.stderr + update.out);
+  const lock = join(home, 'consumer/ojak.lock.json'), first = readFileSync(lock, 'utf8');
+  assert.equal(JSON.parse(first).contracts['provider-openapi'].version, '1');
+  writeFileSync(join(home, 'ojak-contracts.yaml'), 'contracts:\n  - {artifactId: provider-openapi, owner: provider, type: OPENAPI, path: specs/openapi/provider.yaml, source: code-first, exporter: fixture@1}\n');
+  writeFileSync(file, JSON.stringify({ paths: doc.paths, servers: doc.servers, info: doc.info, openapi: doc.openapi }) + '\n');
+  const ci = { CI: 'true', GITHUB_SHA: await git('rev-parse', 'HEAD'), GITHUB_RUN_ID: '123' };
+  assert.equal((await runWithEnv(home, ci, 'seal-contracts')).code, 0);
+  const check = await runWithEnv(home, ci, 'check', 'consumer');
+  assert.equal(check.code, 0, check.stderr + check.out);
+  const misleadingNotice = /not published|new versions are available|specs in this repository differ/i.test(check.out);
+  assert.equal(readFileSync(lock, 'utf8'), first);
+  // The deployment recorder uses this registry lookup, not the export receipt digest.
+  const lookup = await new Promise((resolve, reject) => execFile(process.execPath, ['--input-type=module', '-e', `import { contracts, versionOfContent } from ${JSON.stringify(new URL('../lib/registry.js', import.meta.url).href)}; console.log(await versionOfContent(contracts(process.argv[1])[0]));`, join(home, 'specs')], { cwd: home, env: { ...env, ...ci }, timeout: 20000 }, (err, out, stderr) => err ? reject(new Error(stderr || err.message)) : resolve(out.trim())));
+  assert.deepEqual({ misleadingNotice, lookup }, { misleadingNotice: false, lookup: '1' });
+  assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token') || path.endsWith('/versions')));
 });
