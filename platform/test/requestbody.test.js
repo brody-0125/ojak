@@ -87,3 +87,42 @@ test('Unknown field diagnostics distinguish literal and nested members', () => {
   assert.deepEqual(bodyProblems({}, op(schema), payload).sort(),
     ['["a.b"]', 'a.b', 'attributes["0"]', 'rows[0]["x/y"]', '[""]'].map((p) => p + ' is not in the spec').sort());
 });
+
+test('OpenAPI 3.1 request diagnostics use the tuple prefix and tail dialect', () => {
+  const spec = { openapi: '3.1.0' };
+  const object = (properties, required) => ({ type: 'object', properties, ...(required && { required }) });
+  const string = { type: 'string' };
+  const tuple = { type: 'array', prefixItems: [{ type: 'integer' }, string], items: false, minItems: 2, maxItems: 2 };
+  assert.deepEqual(bodyProblems(spec, op(tuple), [1, 'a']), []);
+  for (const jsonSchemaDialect of ['https://spec.openapis.org/oas/3.1/dialect/base', 'https://json-schema.org/draft/2020-12/schema']) {
+    assert.deepEqual(bodyProblems({ ...spec, jsonSchemaDialect }, op(tuple), [1, 'a']), []);
+    assert.notEqual(bodyProblems({ ...spec, jsonSchemaDialect }, op(tuple), ['a', 1]).length, 0);
+  }
+  // An unknown dialect is not a promise that the input has been validated.
+  assert.deepEqual(bodyProblems({ ...spec, jsonSchemaDialect: 'https://example.org/custom' }, op(tuple), [1, 'a']), []);
+  const document = { ...spec, info: { title: 'Fixture', version: '1.0.0' }, paths: { '/x': { post: { operationId: 'x', ...op(tuple), responses: { 200: { description: 'OK' } } } } } };
+  const sample = withExamples(document).paths['/x'].post.requestBody.content['application/json'].examples.default.value;
+  assert.deepEqual(bodyProblems(document, document.paths['/x'].post, sample), []);
+  assert.match(bodyProblems(spec, op(tuple), ['a', 1]).join('; '), /\[0\] must be integer/);
+  assert.notEqual(bodyProblems(spec, op(tuple), [1]).length, 0);
+  assert.notEqual(bodyProblems(spec, op(tuple), [1, 'a', 2]).length, 0);
+  assert.deepEqual(bodyProblems({ ...spec, components: { schemas: { Tuple: tuple } } }, op({ $ref: '#/components/schemas/Tuple' }), [1, 'a']), []);
+  assert.deepEqual(bodyProblems(spec, op(true), {}), []);
+  assert.notEqual(bodyProblems(spec, op(false), {}).length, 0);
+  const mixed = { type: 'array', prefixItems: [object({ label: string })], items: object({ note: string }) };
+  assert.deepEqual(bodyProblems(spec, op(mixed), [{ label: 'a' }]), []);
+  assert.deepEqual(bodyProblems(spec, op(mixed), [{ label: 'a' }, { note: 'b' }]), []);
+  assert.deepEqual(bodyProblems(spec, op(mixed), [{ typo: 'a' }, { typo: 'b' }]), ['[0].typo is not in the spec', '[1].typo is not in the spec']);
+  const prefix = { type: 'array', prefixItems: [object({ label: { type: 'string', pattern: '^x$' }, serverId: { ...string, readOnly: true } }, ['label', 'serverId'])], items: false };
+  assert.deepEqual(bodyProblems(spec, op(prefix), [{ label: 'a' }]), []);
+});
+
+test('OpenAPI 3.0 request diagnostic controls retain existing semantics', () => {
+  const spec = { openapi: '3.0.3' };
+  const schema = { type: 'object', required: ['id', 'amount', 'memo'], properties: {
+    id: { type: 'string', readOnly: true }, amount: { type: 'integer', minimum: 0, exclusiveMinimum: true },
+    memo: { type: 'string', nullable: true },
+  } };
+  assert.deepEqual(bodyProblems(spec, op(schema), { amount: 1, memo: null }), []);
+  assert.deepEqual(bodyProblems(spec, op(schema), { amount: 0, memo: null }), ['amount must be > 0']);
+});

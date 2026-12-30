@@ -815,3 +815,55 @@ test('GraphQL consumer rolling revisions preserve unknown usage regardless of or
     failures.push({ distinctVersions: result });
   assert.equal(failures.length, 0, JSON.stringify(failures, null, 2));
 });
+
+test('MCP mock request diagnostics honor OpenAPI 3.1 tuples and boolean schemas', async (t) => {
+  const { home, env, state, address } = await fixture(t);
+  mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+  mkdirSync(join(home, 'platform'));
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: provider\nlanguage: typescript\noutput: src\n');
+  const integer = { type: 'integer' }, string = { type: 'string' };
+  const tuple = { type: 'array', prefixItems: [integer, string], items: false, minItems: 2, maxItems: 2 };
+  const prop = (name) => ({ type: 'object', properties: { [name]: string } });
+  const mixed = { type: 'array', prefixItems: [prop('label')], items: prop('note') };
+  const schemas = { tuple, tupleRef: { $ref: '#/components/schemas/Tuple' }, never: false, any: true,
+    normal: { type: 'array', items: integer }, refBound: { $ref: '#/components/schemas/Integer', minimum: 5 }, mixed };
+  writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify({
+    openapi: '3.1.0', info: { title: 'Fixture', version: '1.0.0' }, components: { schemas: { Tuple: tuple, Integer: integer } },
+    paths: Object.fromEntries(Object.entries(schemas).map(([name, schema]) => ['/' + name, { post: { operationId: name,
+      requestBody: { required: true, content: { 'application/json': { schema } } }, responses: { 200: { description: 'OK' } } } }])),
+  }));
+  state.mockRequests = [];
+  const client = new Client({ name: 'mock-schema-dialect', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], env: { ...env, MOCK_SERVER_URL: address }, cwd: home }));
+  t.after(() => client.close());
+
+  const Ajv2020 = (await import('ajv/dist/2020.js')).default;
+  const oracle = new Ajv2020({ strict: false });
+  const cases = [
+    ['tuple', [1, 'a']], ['tuple', ['a', 1]], ['tuple', [1, 'a', 2]], ['tuple', [1]],
+    ['tupleRef', [1, 'a']], ['tupleRef', ['a', 1]], ['never', {}], ['any', {}],
+    ['normal', [1]], ['normal', ['a']], ['refBound', 3], ['refBound', 6],
+    ['mixed', [{ label: 'a' }]], ['mixed', [{ label: 'a' }, { note: 'b' }]],
+  ];
+  const actual = [];
+  for (const [operation, body] of cases) {
+    const schema = schemas[operation];
+    const valid = oracle.validate(typeof schema === 'boolean' ? schema : { ...schema, components: { schemas: { Tuple: tuple, Integer: integer } } }, body);
+    const before = state.mockRequests.length;
+    const result = await client.callTool({ name: 'call_mock', arguments: { id: 'provider-openapi', operation, body } });
+    actual.push({ operation, body, valid, rejected: !!result.isError, requests: state.mockRequests.length - before,
+      ...(!valid && result.isError && { diagnostic: /body differs from the spec/.test(result.content[0].text) }) });
+  }
+  // Optional Ojak typo hints supplement the schema oracle: these three objects
+  // are accepted by JSON Schema, but the caller should repair the unknown names.
+  const hints = [];
+  for (const [body, expected] of [[[{ typo: 'a' }], '[0].typo'], [[{ label: 'a' }, { typo: 'b' }], '[1].typo']]) {
+    const before = state.mockRequests.length;
+    const result = await client.callTool({ name: 'call_mock', arguments: { id: 'provider-openapi', operation: 'mixed', body } });
+    hints.push({ expected, rejected: !!result.isError, contacted: state.mockRequests.length - before,
+      matches: !!result.isError && result.content[0].text.includes(expected + ' is not in the spec') });
+  }
+  assert.deepEqual(actual.filter((row) => row.rejected === row.valid || row.requests !== Number(row.valid) || row.diagnostic === false), [], JSON.stringify(actual));
+  assert.deepEqual(hints.filter((row) => !row.rejected || row.contacted || !row.matches), [], JSON.stringify(hints));
+});
