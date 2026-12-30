@@ -2,7 +2,7 @@
 // 공통값(policy.yaml), 제공 서비스의 힌트(x-client-policy), 사용 서비스의 예외(ojak.yaml의 http) 순으로 덮어쓴다.
 import { readFileSync } from 'node:fs';
 import { fail } from './fail.js';
-import { target } from './contracts/openapi.js';
+import { effectiveParameters } from './contracts/openapi.js';
 import { readPolicy } from './settings.js';
 
 export const policy = readPolicy(readFileSync(new URL('../policy.yaml', import.meta.url), 'utf8'));
@@ -29,7 +29,9 @@ function values(given, where, allowed = VALUES) {
 
 /** 다시 보내도 결과가 같은 API인지 스펙으로 판단한다. 조회용 POST처럼 스펙만으로 알 수 없으면 제공 서비스가 idempotent를 적는다. */
 export function repeatable(method, op, shared = [], doc = {}) {
-  const keyed = [...shared, ...(op.parameters ?? [])].map((p) => target(p, doc)).some((p) => p?.name === 'Idempotency-Key' && p.required);
+  // Distinct OpenAPI spellings may refer to the same HTTP header. Do not infer repeatability from ambiguous declarations.
+  const keys = effectiveParameters(doc, shared, op.parameters).filter((p) => p?.in === 'header' && p.name.toLowerCase() === 'idempotency-key');
+  const keyed = keys.length === 1 && keys[0].required === true;
   return op['x-client-policy']?.idempotent ?? (SAFE.includes(method) || keyed);
 }
 
