@@ -252,6 +252,35 @@ test('Sealed code-first OpenAPI re-exports preserve versions, generated clients 
   assert.equal(JSON.parse(incompatibleGate.stdout).verdict, 'INCOMPATIBLE');
   assert.ok(JSON.parse(incompatibleGate.stdout).contracts.some((c) => c.id === 'provider-openapi' && c.service === 'consumer' && c.problems.some((p) => p.level === 'block')));
   const impact = run('impact', '--env', 'prod', '--json');
+  if (impact.status === 2) {
+    // Diagnose an upstream failure using only this isolated fixture. Execute the
+    // same dry-run endpoint directly, without source receipts or deployment reads.
+    const { readOpenapi } = await import('../lib/overlay.js');
+    const { parse, stringify } = await import('yaml');
+    const after = readOpenapi(`${root}/specs`, 'openapi/provider.yaml').content;
+    const old = await registry.api('GET', `/groups/${group}/artifacts/provider-openapi/versions/branch=latest/content`);
+    const legacy = spec('legacy', 'getLegacy');
+    legacy.components.schemas.Result = structuredClone(result);
+    const probes = [
+      ['provider-unchanged', 'provider-openapi', typeof old === 'string' ? old : JSON.stringify(old)],
+      ['provider-changed-original', 'provider-openapi', after],
+      ['provider-changed-json', 'provider-openapi', JSON.stringify(parse(after))],
+      ['provider-changed-yaml', 'provider-openapi', stringify(parse(after))],
+      ['legacy-changed-no-overlay', 'legacy-openapi', stringify(legacy)],
+    ];
+    for (const [probe, id, content] of probes) {
+      try {
+        await registry.api('POST', `/groups/${group}/artifacts/${id}/versions?dryRun=true`, {
+          content: { content, contentType: 'application/x-yaml', references: [] },
+        });
+        t.diagnostic(`${probe}: accepted`);
+      } catch (error) {
+        // Only expose the status and error class of the synthetic request.
+        t.diagnostic(`${probe}: status=${error.status ?? 'unknown'} name=${String(error.problem?.name ?? error.kind ?? 'unknown').replace(/[^\w.-]/g, '').slice(0, 100)}`);
+      }
+    }
+    assert.deepEqual(await versions(), baselineRegistry.versions, 'Diagnostic dry runs must not change published versions');
+  }
   assert.equal(impact.status, 1, impact.stdout + impact.stderr);
   const report = JSON.parse(impact.stdout);
   assert.equal(report.safe, false);
