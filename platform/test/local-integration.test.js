@@ -45,6 +45,9 @@ async function fixture(t) {
     for (const [service, record] of Object.entries(state.records ?? {})) {
       if (url.pathname.endsWith('/artifacts/prod.' + service + '/versions/branch=latest/content')) return json(record);
     }
+    if (state.graphqlImpact && url.pathname.endsWith('/artifacts/example-graphql/versions/branch=latest')) return state.graphqlImpact.published ? json({ version: '1' }) : json({ name: 'ArtifactNotFoundException' }, 404);
+    if (state.graphqlImpact && url.pathname.endsWith('/artifacts/example-graphql/versions/branch=latest/content')) return res.writeHead(200, { 'content-type': 'text/plain' }).end(state.graphql);
+    if (state.graphqlImpact && req.method === 'POST' && url.searchParams.get('dryRun') === 'true' && (url.pathname.endsWith('/artifacts/example-graphql/versions') || url.pathname.endsWith('/groups/local-tests/artifacts'))) return json({ version: '2' });
     if (state.graphql && url.pathname.endsWith('/artifacts/example-graphql')) return json({ artifactType: 'GRAPHQL', labels: { owner: 'example' } });
     if (state.graphql && url.pathname.endsWith('/artifacts/example-graphql/versions/1/content')) return res.writeHead(200, { 'content-type': 'text/plain' }).end(state.graphql);
     if (state.contract && url.pathname.endsWith('/artifacts/provider-openapi')) return json({ artifactType: 'OPENAPI', labels: { owner: 'provider' } });
@@ -53,10 +56,12 @@ async function fixture(t) {
       if (state.mockProposal && url.searchParams.get('groupId') === 'local-tests-proposals') return json({
         versions: [{ artifactId: state.mockProposal.id, version: 'proposal-fixture.1', globalId: 1, labels: { proposal: 'fixture' } }], count: 1,
       });
+      if (state.graphqlImpact && url.searchParams.get('groupId') === 'local-tests') return json(state.graphqlImpact.published ? { versions: [{ artifactId: 'example-graphql', version: '1', globalId: 1, state: 'ENABLED', createdOn: '2026-01-01T00:00:00Z' }], count: 1 } : { versions: [], count: 0 });
       if (state.publishedContract && url.searchParams.get('groupId') === 'local-tests') return json({ versions: [{ artifactId: 'provider-openapi', version: '1', globalId: 1, state: 'ENABLED', createdOn: '2026-01-01T00:00:00Z' }], count: 1 });
       return json({ versions: [], count: 0 });
     }
     if (url.pathname.endsWith('/search/artifacts')) {
+      if (state.graphqlImpact && url.searchParams.get('groupId') === 'local-tests') return json(state.graphqlImpact.published ? { artifacts: [{ artifactId: 'example-graphql', artifactType: 'GRAPHQL', labels: { owner: 'example' } }], count: 1 } : { artifacts: [], count: 0 });
       if (state.publishedContract && url.searchParams.get('groupId') === 'local-tests') return json({ artifacts: [{ artifactId: 'provider-openapi', artifactType: 'OPENAPI', labels: { owner: 'provider' } }], count: 1 });
       return json(url.searchParams.has('labels') ? state.artifacts : { artifacts: [], count: 0 });
     }
@@ -867,3 +872,58 @@ test('MCP mock request diagnostics honor OpenAPI 3.1 tuples and boolean schemas'
   assert.deepEqual(actual.filter((row) => row.rejected === row.valid || row.requests !== Number(row.valid) || row.diagnostic === false), [], JSON.stringify(actual));
   assert.deepEqual(hints.filter((row) => !row.rejected || row.contacted || !row.matches), [], JSON.stringify(hints));
 });
+
+// Future impact is a per-query finding, not current deployment coverage.
+for (const [label, proposed, published, running, future, current] of [
+  ['selected field removed', 'type Query { kept: String! unused: Int }', true, false, true, false],
+  ['selected output type changed', 'type Query { kept: String! selected: Int! unused: Int }', true, false, true, false],
+  ['selected output can be null', 'type Query { kept: String! selected: String unused: Int }', true, false, true, false],
+  ['unused field removed', 'type Query { kept: String! selected: String! }', true, false, false, false],
+  ['unchanged', 'type Query { kept: String! selected: String! unused: Int }', true, false, false, false],
+  ['no published baseline', 'type Query { kept: String! selected: String! unused: Int }', false, false, false, false],
+  ['currently deployed consumer', 'type Query { kept: String! unused: Int }', true, true, false, true],
+]) {
+  test(`GraphQL future deployment impact: ${label}`, async (t) => {
+    const { run, state, env, home } = await fixture(t);
+    mkdirSync(join(home, 'specs/graphql'), { recursive: true });
+    mkdirSync(join(home, 'platform'));
+    writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+    writeFileSync(join(home, 'ojak.yaml'), 'service: example\nlanguage: typescript\noutput: src\n');
+    const before = 'type Query { kept: String! selected: String! unused: Int }';
+    state.graphql = before;
+    state.graphqlImpact = { published };
+    writeFileSync(join(home, 'specs/graphql/example.graphql'), proposed);
+    const query = 'query { selected }';
+    for (const [name, text] of [['consumer', query], ['unaffected', 'query { kept }']]) {
+      mkdirSync(join(home, name), { recursive: true });
+      writeFileSync(join(home, name, 'ojak.yaml'), `service: ${name}\nlanguage: typescript\noutput: src\nuses:\n  example:\n    graphql: ${name}/read.graphql\n`);
+      writeFileSync(join(home, name, 'read.graphql'), text);
+    }
+    if (running) {
+      state.artifacts = { artifacts: [{ artifactId: 'prod.consumer' }], count: 1 };
+      state.record = { service: 'consumer', env: 'prod', running: [{ service: 'consumer', env: 'prod', revision: 'v1', consumes: { 'example-graphql': '1' }, provides: {}, uses: { apis: [], events: {}, queries: [{ id: 'example-graphql', files: [{ file: 'consumer/read.graphql', text: query }] }] } }] };
+    }
+    const client = new Client({ name: 'graphql-future-impact', version: '1' });
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], env, cwd: home }));
+    t.after(() => client.close());
+    const result = await run(home, 'impact', '--env', 'prod', '--json');
+    assert.ok([0, 1].includes(result.code), result.stderr);
+    const report = JSON.parse(result.out);
+    const mcp = await client.callTool({ name: 'check_impact', arguments: { env: 'prod' } });
+    assert.deepEqual(mcp.structuredContent, report, JSON.stringify(mcp.content));
+    const contract = report.contracts.find(c => c.id === 'example-graphql');
+    if (published && proposed === before) { assert.equal(contract, undefined); return; }
+    assert.ok(contract, JSON.stringify(report));
+    const affected = contract.users.find(u => u.service === 'consumer');
+    const unaffected = contract.users.find(u => u.service === 'unaffected');
+    assert.deepEqual([unaffected.breaks, unaffected.problems, unaffected.problemsWhenDeployed], [false, [], undefined]);
+    assert.equal(affected.breaks, current);
+    assert.equal(affected.problems.some(p => p.level === 'block'), current);
+    assert.equal(affected.problemsWhenDeployed?.some(p => p.level === 'block') ?? false, future, JSON.stringify(affected));
+    if (future) {
+      assert.equal(affected.deployedVersion, undefined);
+      const markdown = await run(home, 'impact', '--env', 'prod');
+      assert.match(markdown.out, /consumer .*Not affected now\. Before you deploy it, change its code/);
+    } else assert.equal(affected.problemsWhenDeployed, undefined);
+  });
+}

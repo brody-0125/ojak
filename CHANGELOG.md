@@ -12,6 +12,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- GraphQL impact reports identify which undeployed consumers must update their queries or generated code before rollout, without treating them as deployed consumers.
+
 - MCP mock request diagnostics honor supported OpenAPI 3.1 tuple positions and boolean schemas while retaining OpenAPI 3.0 checks.
 
 - GraphQL consumer lookup distinguishes same-named root fields and preserves unknown usage across rolling revisions. Use `RootType.field` for ambiguous names; unique names keep working.

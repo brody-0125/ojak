@@ -59,7 +59,7 @@ GraphQL 계약 및 소비자 조회(`ojak show`, `get_contract`, `ojak users`, `
 
 - `safe`는 차단 사유를 찾지 못했을 때 `true`입니다. `can_i_deploy`에서는 `verdict`로 판정 결과를, `allowed`로 환경 정책에 따른 배포 허용 여부를 확인합니다.
 - `problems`는 달라진 곳의 목록이고, 항목마다 `path`, `message`, `level`이 있습니다. `level`이 `block`이면 `safe`가 `false`가 되고, `warn`은 `safe`를 바꾸지 않습니다.
-- `ojak impact --json`에서 계약의 `problems`는 등록된 버전으로 만든 코드가 호환성을 깨뜨리는 변경입니다. 그 자리를 쓰는 서비스가 없을 수 있으므로 `safe`를 바꾸지 않습니다. 배포되지 않은 서비스의 `problemsWhenDeployed`는 그 서비스를 배포하기 전에 코드에서 고쳐야 하는 곳입니다.
+- `ojak impact --json`에서 계약의 `problems`는 등록된 버전으로 만든 코드가 호환성을 깨뜨리는 변경입니다. 그 자리를 쓰는 서비스가 없을 수 있으므로 `safe`를 바꾸지 않습니다. 배포되지 않은 서비스의 `problemsWhenDeployed`는 그 서비스를 배포하기 전에 코드에서 고쳐야 하는 곳입니다. GraphQL은 계약 전체의 변경 목록 대신 로컬 소비자가 사용하는 각 쿼리를 등록된 스키마 및 변경 스키마와 비교합니다.
 - `registryViolations`, `ruleViolations`, `violations`는 어긴 규칙의 목록입니다.
 - `notes`는 다음에 할 일의 목록이고, 한 항목에 한 가지를 적습니다.
 - `next`는 API 하나를 쓰기 시작하는 방법입니다.
