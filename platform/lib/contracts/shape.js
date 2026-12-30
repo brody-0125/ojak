@@ -55,6 +55,14 @@ function requiredOf(doc, schema, open = []) {
   return [...(schema.required ?? []), ...parts.slice(1).flatMap((part) => requiredOf(doc, part, [...open, schema]))].filter((name) => !ignored(name));
 }
 
+/** Only a required body has unconditional inputs; media types are alternatives. */
+function bodyInputs(doc, body, schemas) {
+  if (body?.required !== true) return [];
+  const [first = [], ...alternatives] = schemas.map((schema) => requiredOf(doc, schema));
+  const fields = [...new Set(first)].filter((name) => alternatives.every((names) => names.includes(name)));
+  return fields.length ? fields.map((name) => `body ${name}`) : ['body'];
+}
+
 export function restShape(doc, path, method) {
   const item = doc.paths[path], op = item[method];
   return remember(op, () => {
@@ -63,7 +71,7 @@ export function restShape(doc, path, method) {
     const body = at(doc, op.requestBody), schemas = Object.values(body?.content ?? {}).map((media) => at(doc, media.schema));
     for (const schema of schemas) walk(doc, schema, '', request);
     const parameters = effectiveParameters(doc, item.parameters, op.parameters);
-    const inputs = [...parameters.filter((p) => p.required).map((p) => `${p.in} ${p.name}`), ...new Set(schemas.flatMap((s) => requiredOf(doc, s)).map((name) => `body ${name}`))];
+    const inputs = [...parameters.filter((p) => p.required).map((p) => `${p.in} ${p.name}`), ...bodyInputs(doc, body, schemas)];
     return shape(response, request, inputs, [doc.info?.title, op.description, ...parameters.flatMap((p) => [p.name, p.description])]);
   });
 }
