@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import protobuf from 'protobufjs';
 import { mainMessage } from './compat.js';
-import { jsonMedia, pointed, successes } from '../contracts/openapi.js';
+import { effectiveParameters, jsonMedia, pointed, successes } from '../contracts/openapi.js';
 import { parsed as parse } from '../yamldoc.js';
 
 const KINDS = ['description', 'default', 'example', 'deprecated'];
@@ -78,8 +78,8 @@ function restPositions(text, use) {
     const id = op?.operationId;
     if (!id || (use?.operations && !use.operations.includes(id))) continue;
     out.add(id, '', { description: op.description, deprecated: op.deprecated });
-    for (const raw of [...(item.parameters ?? []), ...(op.parameters ?? [])]) {
-      const p = at(doc, raw), label = `${id} ${p.in} ${p.name}`, schema = at(doc, p.schema);
+    for (const p of effectiveParameters(doc, item.parameters, op.parameters)) {
+      const label = `${id} ${p.in} ${p.name}`, schema = at(doc, p.schema);
       out.add(label, p.name, { description: p.description ?? schema?.description, default: schema?.default, example: p.example ?? schema?.example, deprecated: p.deprecated ?? schema?.deprecated });
       walk(doc, schema?.items, `${label}[]`, '', out);
     }
