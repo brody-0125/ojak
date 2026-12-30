@@ -52,6 +52,9 @@ async function fixture(t) {
     if (state.graphql && url.pathname.endsWith('/artifacts/example-graphql/versions/1/content')) return res.writeHead(200, { 'content-type': 'text/plain' }).end(state.graphql);
     if (state.contract && url.pathname.endsWith('/artifacts/provider-openapi')) return json({ artifactType: 'OPENAPI', labels: { owner: 'provider' } });
     if (state.contract && url.pathname.endsWith('/artifacts/provider-openapi/versions/1/content')) return json(state.contract);
+    if (state.meaningAfter && url.pathname.endsWith('/artifacts/provider-openapi/versions/2/content')) return json(state.meaningAfter);
+    if (state.meaningAfter && url.pathname.endsWith('/artifacts/provider-openapi/versions/branch=latest')) return json({ version: '1' });
+    if (state.meaningAfter && req.method === 'POST' && url.searchParams.get('dryRun') === 'true' && url.pathname.endsWith('/artifacts/provider-openapi/versions')) return json({ version: '2' });
     if (url.pathname.endsWith('/search/versions')) {
       if (state.mockProposal && url.searchParams.get('groupId') === 'local-tests-proposals') return json({
         versions: [{ artifactId: state.mockProposal.id, version: 'proposal-fixture.1', globalId: 1, labels: { proposal: 'fixture' } }], count: 1,
@@ -927,3 +930,87 @@ for (const [label, proposed, published, running, future, current] of [
     } else assert.equal(affected.problemsWhenDeployed, undefined);
   });
 }
+
+// Meaning changes describe each effective parameter, not a union of path and operation metadata.
+const meaningParameter = (description, n, deprecated = false, location = 'query') => ({
+  name: 'q', in: location, description, deprecated, schema: { type: 'integer', default: n }, example: n,
+});
+function meaningApi(shared, own, header = meaningParameter('header', 8, false, 'header'), components) {
+  const responses = { 200: { description: 'ok' } };
+  return { openapi: '3.1.0', info: { title: 'Fixture', version: '1.0.0' },
+    paths: { '/x': { parameters: [shared, header], get: { operationId: 'getX', parameters: [own], responses },
+      post: { operationId: 'postX', responses } } }, ...(components && { components }) };
+}
+const inherited = meaningParameter('shared', 1), overridden = meaningParameter('own', 2);
+const meaningBase = meaningApi(inherited, overridden);
+const metadataLabels = (id, kinds = ['default', 'description', 'example']) => kinds.map(kind => id + ':' + kind);
+const parameterRef = (name) => ({ $ref: '#/components/parameters/' + name });
+const arrayMeaning = (description) => ({ name: 'q', in: 'query', schema: { type: 'array', items: { type: 'string', description } } });
+const referenceApi = (description) => meaningApi(parameterRef('Shared'), parameterRef('Own'), undefined,
+  { parameters: { Shared: inherited, Own: meaningParameter(description, 2) } });
+for (const [name, before, after, expected] of [
+  ['operation metadata changes', meaningBase, meaningApi(inherited, meaningParameter('new own', 3, true)),
+    metadataLabels('getX query q', ['default', 'deprecated', 'description', 'example'])],
+  ['shared metadata changes only', meaningBase, meaningApi(meaningParameter('new shared', 4), overridden), metadataLabels('postX query q')],
+  ['identical', meaningBase, meaningBase, []],
+  ['same name in another location', meaningBase, meaningApi(inherited, overridden, meaningParameter('new header', 9, false, 'header')),
+    [...metadataLabels('getX header q'), ...metadataLabels('postX header q')]],
+  ['operation metadata removed', meaningBase, meaningApi(inherited, { name: 'q', in: 'query', schema: { type: 'integer' } }), metadataLabels('getX query q')],
+  ['referenced parameter overrides', referenceApi('own'), referenceApi('new own'), ['getX query q:description']],
+  ['explicit operation deprecation false', meaningApi(meaningParameter('shared', 1, true), overridden), meaningBase, ['postX query q:deprecated']],
+  ['shadowed nested item', meaningApi(arrayMeaning('shared'), arrayMeaning('own')), meaningApi(arrayMeaning('different shared'), arrayMeaning('own')), ['postX query q[]:description']],
+]) {
+  test('OpenAPI meaning parameter override: '+name, async (t) => {
+    const { run, state, env, home, calls } = await fixture(t);
+    mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+    mkdirSync(join(home, 'platform'));
+    writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+    writeFileSync(join(home, 'ojak.yaml'), 'service: provider\nlanguage: typescript\noutput: src\n');
+    writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify(before));
+    state.contract = before;
+    state.meaningAfter = after;
+    const client = new Client({ name: 'meaning-override', version: '1' });
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], cwd: home, env }));
+    t.after(() => client.close());
+    const c = await run(home, 'diff', 'provider-openapi', '--from', '1', '--to', '2', '--json');
+    assert.equal(c.code, 0, c.stderr);
+    const report = JSON.parse(c.out);
+    const m = await client.callTool({ name: 'compare_versions', arguments: { id: 'provider-openapi', from: '1', to: '2' } });
+    assert.deepEqual(m.structuredContent, report, JSON.stringify(m));
+    assert.equal(report.safe, true);
+    assert.deepEqual((report.meaningChanges ?? []).flatMap(x => x.at.map(a => a + ':' + x.kind)).sort(), expected.sort());
+    assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token')));
+  });
+}
+
+test('OpenAPI meaning parameter override: consumer-specific impact', async (t) => {
+  const { run, state, env, home, calls } = await fixture(t);
+  mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+  mkdirSync(join(home, 'platform'));
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: provider\nlanguage: typescript\noutput: src\n');
+  state.contract = meaningBase;
+  state.publishedContract = true;
+  state.meaningAfter = meaningApi(meaningParameter('new shared', 4), overridden);
+  writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify(state.meaningAfter));
+  for (const [name, op] of [['get-user', 'getX'], ['post-user', 'postX']]) {
+    mkdirSync(join(home, name));
+    writeFileSync(join(home, name, 'ojak.yaml'), `service: ${name}\nlanguage: typescript\noutput: src\nuses:\n  provider:\n    apis:\n      ${op}: all\n`);
+  }
+  const client = new Client({ name: 'meaning-impact', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], cwd: home, env }));
+  t.after(() => client.close());
+  const result = await run(home, 'impact', '--env', 'prod', '--json');
+  assert.equal(result.code, 0, result.stderr + JSON.stringify(calls));
+  const report = JSON.parse(result.out);
+  const m = await client.callTool({ name: 'check_impact', arguments: { env: 'prod' } });
+  assert.deepEqual(m.structuredContent, report, JSON.stringify(m));
+  const contract = report.contracts.find(c => c.id === 'provider-openapi');
+  assert.equal(report.safe, true);
+  assert.deepEqual(contract.meaningChanges.flatMap(c => c.at.map(a => a+':'+c.kind)).sort(), metadataLabels('postX query q'));
+  const getUser = contract.users.find(u => u.service === 'get-user'), postUser = contract.users.find(u => u.service === 'post-user');
+  assert.equal(getUser.meaningChanges, undefined);
+  assert.deepEqual(postUser.meaningChanges.sort(), contract.meaningChanges.map(c => c.key).sort());
+  assert.equal(getUser.breaks, false);
+  assert.equal(postUser.breaks, false);
+});

@@ -94,7 +94,7 @@ MCP에서는 `search_contracts`가 같은 조건(`anyOf`, `caller`, `offset`, `o
 
 ### 의미 변경
 
-`ojak impact`, `check_impact`, `check_draft`, `compare_versions`는 `meaningChanges`도 알려 줍니다. 타입은 그대로인데 설명, 예시, 기본값, `deprecated` 표시가 바뀐 곳과 그 자리를 쓰는 서비스입니다. `ojak`은 깨지는지 판정하지 않으므로 판정 결과와 종료 코드는 바뀌지 않습니다. 에이전트가 판단한 내용(MCP prompt `review_meaning`)은 `ojak impact --judgments <파일>`로 보여 주며, 필요한 근거가 있는지만 확인합니다. 병합한 뒤에는 `ojak diff <계약> --from <버전> --caller <서비스>`로 그 서비스가 쓰는 필드의 변경을 봅니다. CI의 `ojak:impact` 작업은 같은 결과를 `ojak-impact.json` 아티팩트로 남깁니다.
+`ojak impact`, `check_impact`, `check_draft`, `compare_versions`는 `meaningChanges`도 알려 줍니다. 타입은 그대로인데 설명, 예시, 기본값, `deprecated` 표시가 바뀐 곳과 그 자리를 쓰는 서비스입니다. `ojak`은 깨지는지 판정하지 않으므로 판정 결과와 종료 코드는 바뀌지 않습니다. 에이전트가 판단한 내용(MCP prompt `review_meaning`)은 `ojak impact --judgments <파일>`로 보여 주며, 필요한 근거가 있는지만 확인합니다. 병합한 뒤에는 `ojak diff <계약> --from <버전> --caller <서비스>`로 그 서비스가 쓰는 필드의 변경을 봅니다. CI의 `ojak:impact` 작업은 같은 결과를 `ojak-impact.json` 아티팩트로 남깁니다. OpenAPI 파라미터는 경로 공통 파라미터의 재정의를 포함해 각 연산에 실제 적용되는 선언을 기준으로 비교합니다.
 
 ### 없앨 API와 필드
 

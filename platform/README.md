@@ -94,7 +94,7 @@ Through MCP, `search_contracts` takes the same conditions (`anyOf`, `caller`, `o
 
 ### Meaning changes
 
-`ojak impact`, `check_impact`, `check_draft` and `compare_versions` also report `meaningChanges`: descriptions, examples, default values and `deprecated` marks that changed while the types did not, with the services that use those places. `ojak` does not judge them, so they change neither the verdict nor the exit code. An agent can judge them (MCP prompt `review_meaning`) and `ojak impact --judgments <file>` shows the judgments after checking that each has the required evidence. After a merge, `ojak diff <contract> --from <version> --caller <service>` shows what changed in the fields that service uses. The `ojak:impact` CI job also keeps the result as the `ojak-impact.json` artifact.
+`ojak impact`, `check_impact`, `check_draft` and `compare_versions` also report `meaningChanges`: descriptions, examples, default values and `deprecated` marks that changed while the types did not, with the services that use those places. `ojak` does not judge them, so they change neither the verdict nor the exit code. An agent can judge them (MCP prompt `review_meaning`) and `ojak impact --judgments <file>` shows the judgments after checking that each has the required evidence. After a merge, `ojak diff <contract> --from <version> --caller <service>` shows what changed in the fields that service uses. The `ojak:impact` CI job also keeps the result as the `ojak-impact.json` artifact. For OpenAPI parameters, the comparison uses the effective declaration for each operation, including overrides of path-level parameters.
 
 ### APIs and fields that will be removed
 
