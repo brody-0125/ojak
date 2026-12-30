@@ -21,6 +21,7 @@ import { contracts, PROPOSAL, proposed, registered } from './registry.js';
 import { PLACE, readPlace, requirePlaces } from './places.js';
 import { CLIENTS } from './orval.js';
 import { fillTopics } from './events/topicmodel.js';
+import { workspaceOf } from './workspace.js';
 
 // 스펙이 모두 있는 예시 저장소에는 platform/policy.yaml과 specs/가 함께 있다. 그 밖의 저장소는 자기 스펙만 가지거나, 플랫폼 저장소처럼 스펙이 없다.
 const complete = (dir) => existsSync(`${dir}/platform/policy.yaml`) && existsSync(`${dir}/specs`);
@@ -110,7 +111,8 @@ export function loadCatalog(root = ROOT, others = [], replaced = [], published =
   const files = [...(published ? [] : findFiles(root, 'ojak.yaml')), ...globSync('platform/external/*.yaml', { cwd: root })].sort();
   const projects = files.map((file) => project(root, file, all, topics));
   requireOneFile(projects);
-  return { root, contracts: all, own, owned, deleted, byId, docs, topics, projects, project: (name) => projects.find((p) => p.name === name) ?? unknownService(name, projects.map((p) => p.name)), local: (name) => projects.find((p) => p.name === name) };
+  const workspace = published ? undefined : workspaceOf(root, projects, SERVICE_NAME);
+  return { ...(workspace && { workspace }), root, contracts: all, own, owned, deleted, byId, docs, topics, projects, project: (name) => projects.find((p) => p.name === name) ?? unknownService(name, projects.map((p) => p.name)), local: (name) => projects.find((p) => p.name === name) };
 }
 
 /** AsyncAPI에 적은 토픽마다 소유 서비스, 발행과 구독, 설정을 모은다. */
