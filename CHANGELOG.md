@@ -14,6 +14,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- TypeScript response preprocessing preserves recursive collection references without exhausting the stack. The default generator reports unsupported recursive collection responses instead of silently emitting untyped aliases; the Orval fetch client supports the tested recursive aliases.
+
 - Serialize overlaid JSON and flow-root OpenAPI documents with an unambiguous YAML root. Report an existing unreadable registry version without rewriting it or bypassing compatibility checks.
 
 - The installed CLI resolves Orval from its package dependencies, allowing client generation when npm hoists dependencies.

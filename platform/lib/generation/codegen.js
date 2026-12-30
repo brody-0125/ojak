@@ -350,7 +350,9 @@ async function generateIn(work, catalog, projects, source) {
       const dir = `${work}/${p.name}/${name}`;
       mkdirSync(dir, { recursive: true });
       // 생성기는 YAML 1.1로 읽어 따옴표 없는 no, on, 012를 문자열로 보지 않으므로 JSON으로 적는다. JSON은 YAML이기도 하다.
-      const { doc: shaped, names } = parameters(forLanguage(forGenerator(doc), p.language), p.language), renamed = renamedFields(p.language, shaped), values = renamedValues(p.language, shaped), spec = JSON.stringify(shaped);
+      const { doc: shaped, names } = parameters(forLanguage(forGenerator(doc), p.language), p.language, {
+        onRecursiveResponse: ({ operation, status, mediaType, ref }) => fail(`Cannot generate TypeScript for ${name}-openapi ${operation} response ${status} (${mediaType}): recursive collection schema${ref ? ` ${ref}` : ''}. The default OpenAPI generator cannot preserve this type. Use client: fetch if the Orval client fits your project, or discuss a supported contract with the provider.`),
+      }), renamed = renamedFields(p.language, shaped), values = renamedValues(p.language, shaped), spec = JSON.stringify(shaped);
       const settings = { modelNameMappings: renamedTypes(lang, doc), ...(Object.keys(renamed).length && { nameMappings: renamed }), ...(Object.keys(names).length && { parameterNameMappings: names }), ...options, ...(Object.keys(values).length && { enumNameMappings: { ...options.enumNameMappings, ...values } }) };
       // 생성기의 결과는 생성기, 스펙, 설정으로만 정해지므로, 바뀌지 않은 API는 전에 만든 것을 다시 쓴다.
       const key = `${GENERATOR_SHA256}\n${JSON.stringify(settings)}\n${spec}`, kept = load('generated', key)?.files;

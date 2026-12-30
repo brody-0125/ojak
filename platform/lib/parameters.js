@@ -1,5 +1,5 @@
 // 생성기가 스펙과 다르게 보내는 파라미터를, 같은 요청이 나가면서 언어마다 맞게 읽는 모양으로 바꾼다. 스펙 파일은 바꾸지 않는다.
-import { effectiveParameters, isJson, target } from './contracts/openapi.js';
+import { effectiveParameters, isJson, pointed, target } from './contracts/openapi.js';
 import { isNull, listOf, objectFields } from './contracts/unions.js';
 
 const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
@@ -65,17 +65,31 @@ const oneText = (doc) => (parameter) => {
 };
 
 /** 날짜 하나나 날짜의 배열과 map만 돌려주는 응답은 Date라고 적힌 문자열이 된다. 받은 그대로 문자열로 적는다. */
-const textResponses = (doc, responses) => Object.fromEntries(Object.entries(responses ?? {}).map(([status, given]) => {
-  const response = target(given, doc), bare = (schema) => {
-    const one = target(schema, doc), inner = ['items', 'additionalProperties'].find((key) => one?.[key] && typeof one[key] === 'object');
-    return date(one) ? plain(one) : inner && bare(one[inner]) !== one[inner] && !one.properties ? { ...one, [inner]: bare(one[inner]) } : schema;
+const textResponses = (doc, responses, onRecursive) => Object.fromEntries(Object.entries(responses ?? {}).map(([status, given]) => {
+  const response = target(given, doc), bare = (schema, onCycle, open = new Set()) => {
+    let one = schema;
+    // Resolve reference chains without losing the original reference on a cycle.
+    const aliases = new Set();
+    while (one?.$ref) {
+      if (aliases.has(one)) { onCycle(schema.$ref); return schema; }
+      aliases.add(one);
+      one = pointed(doc, one.$ref);
+    }
+    if (open.has(one)) { onCycle(schema.$ref); return schema; }
+    if (date(one)) return plain(one);
+    const inner = ['items', 'additionalProperties'].find((key) => one?.[key] && typeof one[key] === 'object');
+    if (!inner || one.properties) return schema;
+    open.add(one);
+    const child = bare(one[inner], onCycle, open);
+    open.delete(one);
+    return child === one[inner] ? schema : { ...one, [inner]: child };
   };
-  return [status, response?.content ? { ...response, content: Object.fromEntries(Object.entries(response.content).map(([type, media]) => [type, { ...media, ...(media?.schema && { schema: bare(media.schema) }) }])) } : given];
+  return [status, response?.content ? { ...response, content: Object.fromEntries(Object.entries(response.content).map(([type, media]) => [type, { ...media, ...(media?.schema && { schema: bare(media.schema, (ref) => onRecursive?.({ status, mediaType: type, ref })) }) }])) } : given];
 }));
 
 /** 언어마다 다르게 고치는 파라미터. 브라우저 앱은 orval로 만든다. */
 const CHANGES = { typescript: [textDates], browser: [sendable], kotlin: [oneText, plainEnums], java: [oneText, plainEnums], rust: [oneText], go: [oneText] };
-export function parameters(doc, language) {
+export function parameters(doc, language, { onRecursiveResponse } = {}) {
   const names = {}, paths = {}, resolve = (p) => target(p, doc);
   // 생성기는 이름에서 한글을 지운다. Go의 메서드는 대문자로 시작해야 밖에서 부르므로 앞에 x를 붙인다.
   const korean = (name) => { if (language && /[^\p{ASCII}]/u.test(name) && /[\p{L}\p{N}]/u.test(name)) names[name] = `${language === 'go' ? 'x' : ''}${called(name)}`; };
@@ -95,7 +109,7 @@ export function parameters(doc, language) {
     // 경로에 함께 적은 파라미터는 메서드마다 옮겨, 메서드가 다시 정한 것과 겹치지 않게 한다.
     for (const method of METHODS) if (own[method]) {
       const all = effectiveParameters(doc, shared, own[method].parameters);
-      own[method] = { ...own[method], ...(all.length && { parameters: change(all) }), ...(language === 'typescript' && own[method].responses && { responses: textResponses(doc, own[method].responses) }) };
+      own[method] = { ...own[method], ...(all.length && { parameters: change(all) }), ...(language === 'typescript' && own[method].responses && { responses: textResponses(doc, own[method].responses, (detail) => onRecursiveResponse?.({ ...detail, operation: own[method].operationId ?? `${method.toUpperCase()} ${path}` })) }) };
     }
     paths[path] = own;
   }
