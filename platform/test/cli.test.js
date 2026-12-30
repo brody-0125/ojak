@@ -251,7 +251,7 @@ test('Sealed code-first OpenAPI re-exports preserve versions, generated clients 
   assert.equal(incompatibleGate.status, 1, incompatibleGate.stdout + incompatibleGate.stderr);
   assert.equal(JSON.parse(incompatibleGate.stdout).verdict, 'INCOMPATIBLE');
   assert.ok(JSON.parse(incompatibleGate.stdout).contracts.some((c) => c.id === 'provider-openapi' && c.service === 'consumer' && c.problems.some((p) => p.level === 'block')));
-  const impact = run('impact', '--env', 'prod', '--json', '--debug');
+  const impact = run('impact', '--env', 'prod', '--json');
   assert.equal(impact.status, 1, impact.stdout + impact.stderr);
   const report = JSON.parse(impact.stdout);
   assert.equal(report.safe, false);
