@@ -176,8 +176,8 @@ test('Sealed code-first OpenAPI re-exports preserve versions, generated clients 
   for (const service of ['provider', 'legacy']) writeFileSync(`${root}/${service}/ojak.yaml`, `service: ${service}\n`);
   writeFileSync(`${root}/consumer/ojak.yaml`, 'service: consumer\nlanguage: typescript\nclient: fetch\noutput: src/api\nuses:\n  provider:\n    apis:\n      getStatus: [status]\n  legacy:\n    apis:\n      getLegacy: [status]\n');
   const spec = (owner, operationId) => ({ openapi: '3.0.3', info: { title: `${owner} fixture`, version: '1.0.0', contact: { name: 'Fixture' } }, servers: [{ url: `http://localhost:8080/${owner}` }], paths: {
-    '/status': { get: { operationId, responses: { '200': { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: { status: { type: 'string' } } } } } } } } },
-  } });
+    '/status': { get: { operationId, responses: { '200': { description: 'OK', content: { 'application/json': { schema: { $ref: '#/components/schemas/Result' } } } } } } },
+  }, components: { schemas: { Result: { type: 'object', required: ['status'], properties: { status: { type: 'string' } } } } } });
   const original = spec('provider', 'getStatus'), provider = `${root}/specs/openapi/provider.yaml`, declaration = `${root}/ojak-contracts.yaml`;
   writeFileSync(provider, JSON.stringify(original, null, 2) + '\n');
   writeFileSync(`${root}/specs/openapi/legacy.yaml`, JSON.stringify(spec('legacy', 'getLegacy'), null, 2) + '\n');
@@ -227,7 +227,7 @@ test('Sealed code-first OpenAPI re-exports preserve versions, generated clients 
   assert.deepEqual(await state(), baselineRegistry);
   writeFileSync(declaration, declared);
   // Export the same parsed OpenAPI with a different mapping order and formatting.
-  writeFileSync(provider, JSON.stringify({ paths: original.paths, servers: original.servers, info: original.info, openapi: original.openapi }) + '\n');
+  writeFileSync(provider, JSON.stringify({ components: original.components, paths: original.paths, servers: original.servers, info: original.info, openapi: original.openapi }) + '\n');
   assert.deepEqual(readFileSync(`${root}/.ojak-export.json`), oldReceipt);
   ok('seal-contracts');
   assert.doesNotMatch(ok('check'), /specs in this repository differ|new versions are available/);
@@ -243,10 +243,15 @@ test('Sealed code-first OpenAPI re-exports preserve versions, generated clients 
   assert.deepEqual((typeof record === 'string' ? JSON.parse(record) : record).running.map((r) => [r.revision, r.provides]), [['code-first', { 'provider-openapi': '1' }]]);
   assert.deepEqual(gate(), baselineGate);
   const incompatible = structuredClone(original);
-  const properties = incompatible.paths['/status'].get.responses['200'].content['application/json'].schema.properties;
-  delete properties.status; properties.replacement = { type: 'string' };
+  const result = incompatible.components.schemas.Result;
+  delete result.properties.status; result.properties.replacement = { type: 'string' };
+  result.required = ['replacement'];
   writeFileSync(provider, JSON.stringify(incompatible)); ok('seal-contracts');
-  const impact = run('impact', '--env', 'prod', '--json');
+  const incompatibleGate = run('can-i-deploy', 'provider', '--env', 'prod', '--json');
+  assert.equal(incompatibleGate.status, 1, incompatibleGate.stdout + incompatibleGate.stderr);
+  assert.equal(JSON.parse(incompatibleGate.stdout).verdict, 'INCOMPATIBLE');
+  assert.ok(JSON.parse(incompatibleGate.stdout).contracts.some((c) => c.id === 'provider-openapi' && c.service === 'consumer' && c.problems.some((p) => p.level === 'block')));
+  const impact = run('impact', '--env', 'prod', '--json', '--debug');
   assert.equal(impact.status, 1, impact.stdout + impact.stderr);
   const report = JSON.parse(impact.stdout);
   assert.equal(report.safe, false);

@@ -1,12 +1,12 @@
 // Exercise the public commands over real HTTP and MCP stdio, without shared state or Docker.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { Client } from '@modelcontextprotocol/client';
 import { buildSchema, parse, validate, validateSchema } from 'graphql';
@@ -1329,7 +1329,7 @@ test('A combined Git revision rejects both prior branch and prior main export bu
 });
 
 test('Code-first OpenAPI comparison ignores only representation changes', async () => {
-  const { sameContent } = await import('../lib/specs.js');
+  const { sameContent } = await import(pathToFileURL(join(dirname(realpathSync(cli)), 'lib/specs.js')).href);
   const base = { openapi: '3.0.3', info: { title: 'Fixture', version: '1.0.0' }, paths: {
     '/status': { get: { operationId: 'getStatus', description: 'Current status', 'x-allowed-callers': ['web', 'app'],
       responses: { '200': { description: 'OK', content: { 'application/json': { schema: { type: 'string', enum: ['ready', 'busy'] } } } } } } },
@@ -1388,7 +1388,7 @@ test('A sealed OpenAPI re-export keeps the registered consumer lock and deployme
   const misleadingNotice = /not published|new versions are available|specs in this repository differ/i.test(check.out);
   assert.equal(readFileSync(lock, 'utf8'), first);
   // The deployment recorder uses this registry lookup, not the export receipt digest.
-  const lookup = await new Promise((resolve, reject) => execFile(process.execPath, ['--input-type=module', '-e', `import { contracts, versionOfContent } from ${JSON.stringify(new URL('../lib/registry.js', import.meta.url).href)}; console.log(await versionOfContent(contracts(process.argv[1])[0]));`, join(home, 'specs')], { cwd: home, env: { ...env, ...ci }, timeout: 20000 }, (err, out, stderr) => err ? reject(new Error(stderr || err.message)) : resolve(out.trim())));
+  const lookup = await new Promise((resolve, reject) => execFile(process.execPath, ['--input-type=module', '-e', `import { contracts, versionOfContent } from ${JSON.stringify(pathToFileURL(join(dirname(realpathSync(cli)), 'lib/registry.js')).href)}; console.log(await versionOfContent(contracts(process.argv[1])[0]));`, join(home, 'specs')], { cwd: home, env: { ...env, ...ci }, timeout: 20000 }, (err, out, stderr) => err ? reject(new Error(stderr || err.message)) : resolve(out.trim())));
   assert.deepEqual({ misleadingNotice, lookup }, { misleadingNotice: false, lookup: '1' });
   assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token') || path.endsWith('/versions')));
 });
