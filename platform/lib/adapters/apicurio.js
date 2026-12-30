@@ -12,7 +12,7 @@ import { CACHE } from '../cache.js';
 import { fail, reasonOf } from '../fail.js';
 import { bodyOf } from '../http.js';
 import { policy } from '../policy.js';
-import { CONTENT_TYPE, codeFirstOpenapi, contracts, FILE, sameContent, schemaRefs } from '../specs.js';
+import { CONTENT_TYPE, codeFirstComparable, contracts, FILE, sameContent, schemaRefs } from '../specs.js';
 
 // graphql은 읽는 데 시간이 걸려 쓸 때만 읽는다.
 const graphql = () => createRequire(import.meta.url)('graphql');
@@ -294,7 +294,7 @@ export async function versionOfContent(c) {
   // A representation-only re-export intentionally creates no new version.
   // Prefer the current equivalent version, otherwise retain the exact-content
   // lookup for historical revisions. Never guess a historical semantic match.
-  if (codeFirstOpenapi(c)) {
+  if (codeFirstComparable(c)) {
     const current = await latest(c.artifactId);
     if (current) {
       const stored = await fetchContract(c.artifactId, current);

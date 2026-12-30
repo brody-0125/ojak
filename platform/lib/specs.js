@@ -1,5 +1,6 @@
 // specs/의 계약을 읽고 견주는 일. 계약을 어디에 저장하는지는 모른다.
 import { existsSync, globSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isScalar, parseDocument, visit } from 'yaml';
@@ -54,7 +55,7 @@ export function sealContracts(specs = defaultSpecs()) {
 
 /** 비교할 때 쓰는 본문. JSON은 들여쓰기만 달라도 같은 계약이고, 레지스트리도 들여쓰기를 보존하지 않는다. */
 export const canonical = (c) => (c.type === 'JSON' ? JSON.stringify(JSON.parse(c.content), null, 2) : c.content.trim());
-export const codeFirstOpenapi = (c) => c?.type === 'OPENAPI' && c.authored?.source === 'code-first';
+export const codeFirstComparable = (c) => ['OPENAPI', 'GRAPHQL'].includes(c?.type) && c.authored?.source === 'code-first';
 function comparableOpenapi(text) {
   const doc = parseDocument(text, { intAsBigInt: true });
   if (doc.errors.length || doc.warnings.length) return undefined;
@@ -72,10 +73,14 @@ function comparableOpenapi(text) {
 export function sameContent(a, b) {
   if (a.type !== b.type) return false;
   if (canonical(a) === canonical(b)) return true;
-  // The receipt still checks the raw staged bytes. Here only compare the parsed,
-  // overlaid OpenAPI values, retaining every field and array order.
-  if (!codeFirstOpenapi(a) && !codeFirstOpenapi(b)) return false;
+  // The receipt still checks the raw staged bytes. Compare only the parsed
+  // representation, preserving fields, definitions, directives and order.
+  if (!codeFirstComparable(a) && !codeFirstComparable(b)) return false;
   try {
+    if (a.type === 'GRAPHQL') {
+      const { parse } = createRequire(import.meta.url)('graphql');
+      return isDeepStrictEqual(parse(a.content, { noLocation: true }), parse(b.content, { noLocation: true }));
+    }
     const left = comparableOpenapi(a.content), right = comparableOpenapi(b.content);
     return left !== undefined && right !== undefined && isDeepStrictEqual(left, right);
   } catch { return false; }
