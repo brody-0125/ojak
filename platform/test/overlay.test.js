@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, test } from 'node:test';
-import { parse } from 'yaml';
+import { parse, parseDocument, stringify } from 'yaml';
 import { workspace } from './support.js';
-import { carryExtensions } from '../lib/overlay.js';
+import { carryExtensions, readOpenapi } from '../lib/overlay.js';
 import { lint } from '../lib/lint.js';
 
 let w;
@@ -39,4 +39,26 @@ test('응답의 상태 코드를 따옴표 없이 적은 원본에도 확장 필
   const c = w.catalog().byId.get('catalog-openapi'), marked = (text) => parse(text).paths['/products/{productId}'].get.responses[200]['x-privacy'];
   assert.equal(marked(c.content), 'none');
   assert.equal(marked(carryExtensions(c.content, c.source)), 'none');
+});
+
+test('Overlay serialization emits unambiguous block-root YAML for JSON and flow YAML inputs', () => {
+  const base = { openapi: '3.0.3', info: { title: 'Fixture', version: '1.0.0' }, paths: { '/status': { get: { operationId: 'getStatus', responses: { '200': { description: 'OK' } } } } } };
+  const overlay = "overlay: 1.0.0\ninfo: {title: Fixture, version: 1.0.0}\nextends: ./provider.yaml\nactions:\n  - target: \"$.paths['/status'].get\"\n    update: {x-allowed-callers: [consumer]}\n";
+  const wanted = structuredClone(base);
+  wanted.paths['/status'].get['x-allowed-callers'] = ['consumer'];
+  const withLargeInt = JSON.stringify(base).replace('"title":"Fixture"', '"title":"Fixture","x-example-value":9007199254740993');
+  const sources = [JSON.stringify(base, null, 2), stringify(base, { collectionStyle: 'flow' }), stringify(base)];
+  for (const source of sources) {
+    const args = [w.root, 'openapi/provider.yaml'];
+    const merged = readOpenapi(...args, { source, overlaid: overlay }).content;
+    const draft = carryExtensions(merged, source);
+    for (const content of [merged, draft]) {
+      assert.doesNotMatch(content.trimStart(), /^\{/);
+      assert.deepEqual(parse(content), wanted);
+    }
+    assert.equal(readOpenapi(...args, { source, overlaid: null }).content, source);
+    assert.equal(carryExtensions(source, source), source);
+  }
+  const merged = readOpenapi(w.root, 'openapi/provider.yaml', { source: withLargeInt, overlaid: overlay }).content;
+  assert.equal(parseDocument(merged, { intAsBigInt: true }).getIn(['info', 'x-example-value']), 9007199254740993n);
 });

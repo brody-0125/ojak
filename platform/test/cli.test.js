@@ -286,4 +286,33 @@ test('Sealed code-first OpenAPI re-exports preserve versions, generated clients 
   assert.equal(report.safe, false);
   assert.ok(report.contracts.some((c) => c.id === 'provider-openapi' && c.users.some((u) => u.service === 'consumer' && u.breaks)));
   assert.deepEqual(await versions(), baselineRegistry.versions);
+
+  // Seed the historical representation exactly as an older CLI could have
+  // published it. A new export must not hide the unreadable stored version.
+  const broken = spec('legacybroken', 'getBroken'), brokenSource = JSON.stringify(broken);
+  const older = brokenSource.replace('"operationId":"getBroken"', 'x-allowed-callers: [ consumer ], "operationId":"getBroken"');
+  mkdirSync(`${root}/legacybroken`);
+  writeFileSync(`${root}/legacybroken/ojak.yaml`, 'service: legacybroken\n');
+  writeFileSync(`${root}/specs/openapi/legacybroken.yaml`, brokenSource);
+  writeFileSync(`${root}/specs/openapi/legacybroken.overlay.yaml`, readFileSync(`${root}/specs/openapi/provider.overlay.yaml`, 'utf8').replace('./provider.yaml', './legacybroken.yaml'));
+  await registry.api('POST', `/groups/${group}/artifacts`, {
+    artifactId: 'legacybroken-openapi', artifactType: 'OPENAPI', labels: { owner: 'legacybroken' },
+    firstVersion: { content: { content: older, contentType: 'application/x-yaml', references: [] } },
+  });
+  writeFileSync(provider, JSON.stringify(original));
+  const legacyState = await state();
+  const legacyError = (...args) => {
+    const r = run(...args);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, /Published OpenAPI legacybroken-openapi version 1.*flow-style YAML.*registry administrator/);
+  };
+  unlinkSync(declaration);
+  unlinkSync(`${root}/.ojak-export.json`);
+  legacyError('impact', '--env', 'prod', '--json');
+  writeFileSync(declaration, declared + '  - {artifactId: legacybroken-openapi, owner: legacybroken, type: OPENAPI, path: specs/openapi/legacybroken.yaml, source: code-first, exporter: fixture@1}\n');
+  ok('seal-contracts');
+  legacyError('impact', '--env', 'prod', '--json');
+  legacyError('publish');
+  legacyError('record-deploy', 'legacybroken', '--env', 'prod', '--revision', 'legacyblocked');
+  assert.deepEqual(await state(), legacyState);
 });

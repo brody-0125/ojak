@@ -1392,3 +1392,31 @@ test('A sealed OpenAPI re-export keeps the registered consumer lock and deployme
   assert.deepEqual({ misleadingNotice, lookup }, { misleadingNotice: false, lookup: '1' });
   assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token') || path.endsWith('/versions')));
 });
+
+test('Impact refuses an older JSON-looking YAML Overlay version without mutating the registry', async (t) => {
+  const { run, home, state, calls } = await fixture(t);
+  mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+  writeFileSync(join(home, 'ojak.yaml'), 'service: provider\n');
+  const doc = { openapi: '3.0.3', info: { title: 'Provider', version: '1.0.0', contact: { name: 'Fixture' } }, servers: [{ url: 'http://localhost:8080' }], paths: {
+    '/status': { get: { operationId: 'getStatus', responses: { '200': { description: 'OK' } } } },
+  } };
+  const source = JSON.stringify(doc);
+  writeFileSync(join(home, 'specs/openapi/provider.yaml'), source);
+  writeFileSync(join(home, 'specs/openapi/provider.overlay.yaml'), "overlay: 1.0.0\ninfo: {title: Fixture, version: 1.0.0}\nextends: ./provider.yaml\nactions:\n  - target: \"$.paths['/status'].get\"\n    update: {x-allowed-callers: [consumer]}\n");
+  state.contract = source.replace('"operationId":"getStatus"', 'x-allowed-callers: [ consumer ], "operationId":"getStatus"');
+  state.meaningAfter = doc;
+  state.publishedContract = true;
+  const reject = async (execute) => {
+    const result = await execute(home, 'impact', '--env', 'prod', '--json');
+    assert.equal(result.code, 2, JSON.stringify({ result, calls, stored: state.contract }));
+    assert.match(result.stderr, /Published OpenAPI provider-openapi version 1.*flow-style YAML.*registry administrator/);
+    assert.equal(result.out, '');
+  };
+  await new Promise((resolve, reject) => execFile('git', ['-C', home, 'init', '-q'], (err) => err ? reject(err) : resolve()));
+  await new Promise((resolve, reject) => execFile('git', ['-C', home, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-qm', 'fixture'], (err) => err ? reject(err) : resolve()));
+  await reject(run);
+  writeFileSync(join(home, 'ojak-contracts.yaml'), 'contracts:\n  - {artifactId: provider-openapi, owner: provider, type: OPENAPI, path: specs/openapi/provider.yaml, source: code-first, exporter: fixture@1}\n');
+  assert.equal((await run(home, 'seal-contracts')).code, 0);
+  await reject(run);
+  assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token')), JSON.stringify(calls));
+});

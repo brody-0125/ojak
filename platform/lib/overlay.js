@@ -32,6 +32,13 @@ export function starter(c, adds) {
 }
 const pointer = (path) => `$${path.map((name) => (typeof name === 'number' ? `[${name}]` : /^[A-Za-z_][\w-]*$/.test(name) ? `.${name}` : `['${name.replace(/[\\']/g, '\\$&')}']`)).join('')}`;
 
+// A flow-root document starts with '{'. Some registry parsers then expect JSON,
+// but newly added YAML extension keys need not be quoted. Keep the AST and use a block root.
+function mergedText(doc) {
+  if (isMap(doc.contents) && doc.contents.flow) doc.contents.flow = false;
+  return doc.toString({ indentSeq: false, lineWidth: 0 });
+}
+
 /** 경로가 가리키는 항목. 200처럼 따옴표 없이 적은 키는 숫자로 읽히지만 경로에는 글자로 적으므로 글자로 비교한다. */
 const located = (node, path) => path.reduce((at, name) => (isMap(at) ? at.items.find((pair) => String(pair.key?.value ?? pair.key) === String(name))?.value : isSeq(at) ? at.items[name] : undefined), node);
 
@@ -45,7 +52,7 @@ export function readOpenapi(specs, file, snapshot) {
   const key = JSON.stringify([...MERGER, file, source, overlaid]);
   const stored = load('merged-openapi', key);
   if (typeof stored === 'string') return { source, overlay: overlaid, content: stored };
-  const lines = new LineCounter(), doc = parseDocument(source, { lineCounter: lines });
+  const lines = new LineCounter(), doc = parseDocument(source, { lineCounter: lines, intAsBigInt: true });
   if (doc.errors.length) problems.push(unreadable(`specs/${file}`, source, lines.linePos(doc.errors[0].pos[0]).line, yamlError(doc.errors[0])));
   else for (const { key, at } of extensionsIn(doc.contents)) problems.push(`specs/${file}:${lines.linePos(at).line} Write ${key} in ${basename(overlayFile)}`);
   if (!problems.length && overlaid !== null) {
@@ -66,7 +73,7 @@ export function readOpenapi(specs, file, snapshot) {
     }
   }
   if (problems.length) throw Object.assign(new Error(problems.join('\n')), { expected: true });
-  const content = overlaid === null ? source : doc.toString({ indentSeq: false, lineWidth: 0 });
+  const content = overlaid === null ? source : mergedText(doc);
   save('merged-openapi', key, content);
   return { source, overlay: overlaid, content };
 }
@@ -76,7 +83,7 @@ export function readOpenapi(specs, file, snapshot) {
  * 확장 필드를 적은 초안은 합친 글로 보고 그대로 둔다. 지금 계약에 없는 위치에는 옮기지 않으므로 새 필드의 표시 누락은 그대로 찾는다.
  */
 export function carryExtensions(current, draft) {
-  const from = parseDocument(current), to = parseDocument(draft);
+  const from = parseDocument(current, { intAsBigInt: true }), to = parseDocument(draft, { intAsBigInt: true });
   if (from.errors.length || to.errors.length || extensionsIn(to.contents).length) return draft;
   let carried = false;
   const walk = (node, path) => {
@@ -87,7 +94,7 @@ export function carryExtensions(current, draft) {
     }
   };
   walk(from.contents, []);
-  return carried ? to.toString({ indentSeq: false, lineWidth: 0 }) : draft;
+  return carried ? mergedText(to) : draft;
 }
 
 /** 글에서 경로의 이름이 적힌 줄. 없으면 가장 가까운 위쪽 항목의 줄이다. */
