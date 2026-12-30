@@ -28,6 +28,8 @@ For `call_mock`, use a flat `params` object when parameter names are unique, suc
 
 This object is the value of `params`, not the whole tool input. Omit optional values you do not want to send. Do not mix bare names and location maps. An ambiguous bare name or missing required input is reported before the mock is called. The mock still returns a response example from the spec, not data selected by the parameter values.
 
+The request-body check supports the OpenAPI 3.0 schema rules and the supported assertions of the default OpenAPI 3.1 (JSON Schema 2020-12) dialect, including tuple positions and boolean schemas. This is a development aid, not a general schema validator: unsupported dialects or schemas that cannot be compiled are not checked, and regular-expression patterns are omitted.
+
 On a developer computer the agent runs `ojak mcp`. `ojak init` creates the configuration below. Existing configuration files are not changed; you are told about them.
 
 ```json

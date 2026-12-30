@@ -12,6 +12,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- MCP mock request diagnostics honor supported OpenAPI 3.1 tuple positions and boolean schemas while retaining OpenAPI 3.0 checks.
+
 - GraphQL consumer lookup distinguishes same-named root fields and preserves unknown usage across rolling revisions. Use `RootType.field` for ambiguous names; unique names keep working.
 
 - GraphQL consumer field paths preserve nested list dimensions so CLI, MCP and portal reader attribution agree with the contract shape.
