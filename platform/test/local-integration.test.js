@@ -1109,3 +1109,83 @@ test('REST search uses effective parameters across CLI, MCP and portal', async (
   console.log('Effective parameter search checks: ' + (checks - failures.length) + '/' + checks);
   assert.deepEqual(failures, []);
 });
+
+for (const version of ['3.0.3', '3.1.0']) {
+  test(`REST search reports only unconditional body inputs (${version})`, async (t) => {
+    const { home, env, run, calls } = await fixture(t);
+    mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+    mkdirSync(join(home, 'platform'));
+    writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+    writeFileSync(join(home, 'ojak.yaml'), 'service: provider\nlanguage: typescript\noutput: src\n');
+    const object = (names, properties = {}) => ({ type: 'object', required: names,
+      properties: Object.fromEntries(names.map((name) => [name, { type: 'string', ...properties[name] }])) });
+    const media = (schema) => ({ schema });
+    const body = (required, ...schemas) => ({
+      ...(required === undefined ? {} : { required }),
+      content: Object.fromEntries(schemas.map((schema, i) =>
+        [['application/json', 'application/x-www-form-urlencoded'][i], media(schema)])),
+    });
+    const ref = { $ref: '#/components/requestBodies/Referenced' };
+    const q = { name: 'q', in: 'query', required: true, schema: { type: 'string' } };
+    const optionalQ = { ...q, required: false };
+    const cases = {
+      noBody: [undefined, ['query q']],
+      defaultOptional: [body(undefined, object(['id'], { id: { description: 'optionalfieldword' } })), ['query q']],
+      explicitOptional: [body(false, object(['id'], { id: { description: 'optionalfieldword' } })), ['query q']],
+      single: [body(true, object(['id', 'server'], { server: { readOnly: true } })), ['query q', 'body id']],
+      disjoint: [body(true, object(['id']), object(['name'], { name: { description: 'formfieldword' } })), ['query q', 'body']],
+      shared: [body(true, object(['id', 'externalId']), object(['id', 'name'], { name: { description: 'formfieldword' } })), ['query q', 'body id']],
+      scalar: [body(true, { type: 'string' }), ['query q', 'body']],
+      unknownAlternative: [body(true, object(['id']), undefined), ['query q', 'body']],
+      referenced: [ref, ['body id', 'body note'], [optionalQ]],
+    };
+    const referenced = body(true, { allOf: [object(['id']), object(['note', 'server'], { server: { readOnly: true } })] });
+    const doc = { openapi: version, info: { title: 'Bodyfixture', version: '1.0.0' },
+      components: { requestBodies: { Referenced: referenced } },
+      paths: Object.fromEntries(Object.entries(cases).map(([name, [requestBody, , parameters]]) =>
+        ['/' + name, { parameters: [q], post: { operationId: name, ...(parameters && { parameters }),
+          ...(requestBody && { requestBody }), responses: { 204: { description: 'No content' } } } }])) };
+    writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify(doc));
+
+    const client = new Client({ name: 'body-input-search', version: '1' });
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], cwd: home, env }));
+    t.after(() => client.close());
+    const queries = { bodyfixture: Object.keys(cases), optionalfieldword: ['defaultOptional', 'explicitOptional'],
+      formfieldword: ['disjoint', 'shared'] };
+    const failures = [];
+    let checks = 0;
+    const check = (label, actual, expected) => {
+      checks++;
+      if (!isDeepStrictEqual(actual, expected)) failures.push({ label, actual, expected });
+    };
+    for (const mode of ['any', 'query']) {
+      for (const [query, names] of Object.entries(queries)) {
+        const args = mode === 'any' ? ['--any', query] : [query];
+        const result = await run(home, 'search', ...args, '--owner', 'provider', '--limit', '50', '--json');
+        assert.equal(result.code, 0, result.stderr);
+        const report = JSON.parse(result.out);
+        const mcp = await client.callTool({ name: 'search_contracts', arguments: {
+          owner: 'provider', limit: 50, ...(mode === 'any' ? { anyOf: [[query]] } : { query }),
+        } });
+        assert.equal(mcp.isError ?? false, false, JSON.stringify(mcp));
+        check(mode + ':' + query + ':MCP', mcp.structuredContent, report);
+        const rows = new Map(report.results.map((row) => [row.name, row]));
+        check(mode + ':' + query + ':results', [...rows.keys()].sort(), [...names].sort());
+        for (const name of names)
+          check(mode + ':' + query + ':' + name, rows.get(name)?.inputs ?? [], cases[name][1]);
+      }
+    }
+    const { loadCatalog } = await import('../lib/catalog.js');
+    const { portalData } = await import('../lib/portal.js');
+    const { answer } = await import('../lib/portal-api.js');
+    const snapshot = portalData(loadCatalog(home));
+    for (const [query, names] of Object.entries(queries)) {
+      const response = await answer(snapshot, {}, '/search', new URLSearchParams({ q: query, type: 'operation' }));
+      assert.equal(response.status, 200);
+      check('portal:' + query, JSON.parse(response.body).items.map((row) => row.name).sort(), [...names].sort());
+    }
+    assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token')));
+    console.log('Body input search ' + version + ': ' + (checks - failures.length) + '/' + checks);
+    assert.deepEqual(failures, []);
+  });
+}

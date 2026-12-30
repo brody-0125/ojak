@@ -12,6 +12,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Contract search distinguishes required request bodies and unconditional fields from optional or media-specific body fields.
+
 - Contract search uses effective OpenAPI operation parameters for required inputs and descriptions, omitting overridden path declarations.
 
 - Derive REST retry policies from the effective required idempotency-key header, respecting operation overrides and ambiguous header declarations.
