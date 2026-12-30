@@ -8,6 +8,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- Opt-in code-first contract declarations and export receipts bind staged specs and overlays to the current checkout and CI pipeline without changing contract identity.
+
 - Strict request comparisons report changed unsupported JSON Schema assertions for manual review, without changing the default deployment policy.
 
 ### Fixed

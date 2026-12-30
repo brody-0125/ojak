@@ -1,7 +1,7 @@
 // Exercise the public commands over real HTTP and MCP stdio, without shared state or Docker.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -78,13 +78,14 @@ async function fixture(t) {
     REGISTRY_URL: address, KEYCLOAK_REALM_URL: address + '/realms/test',
     OJAK_CLIENT_ID: 'fixture', OJAK_CLIENT_SECRET: 'temp-fixture', REGISTRY_GROUP: 'local-tests',
   };
-  const run = (cwd, ...args) => new Promise((resolve, reject) => {
-    execFile(process.execPath, [cli, ...args], { cwd, env, timeout: 20000 }, (err, out, stderr) => {
+  const runWithEnv = (cwd, overrides, ...args) => new Promise((resolve, reject) => {
+    execFile(process.execPath, [cli, ...args], { cwd, env: { ...env, ...overrides }, timeout: 20000 }, (err, out, stderr) => {
       if (err && !Number.isInteger(err.code)) return reject(err);
       resolve({ code: err?.code ?? 0, out, stderr });
     });
   });
-  return { run, home, env, calls, state, address };
+  const run = (cwd, ...args) => runWithEnv(cwd, {}, ...args);
+  return { run, runWithEnv, home, env, calls, state, address };
 }
 
 for (const [queryRoot, mutationRoot] of [['Query', 'Mutation'], ['CatalogQuery', 'CatalogMutation']]) {
@@ -1189,3 +1190,139 @@ for (const version of ['3.0.3', '3.1.0']) {
     assert.deepEqual(failures, []);
   });
 }
+
+test('Code-first contract receipts bind staged contracts to their actual checkout', async (t) => {
+  const { run, runWithEnv, home, calls } = await fixture(t);
+  const root = join(home, 'mixed');
+  mkdirSync(join(root, 'platform'), { recursive: true });
+  mkdirSync(join(root, 'specs/graphql'), { recursive: true });
+  writeFileSync(join(root, 'platform/policy.yaml'), '');
+  const git = async (...args) => new Promise((resolve, reject) => {
+    execFile('git', ['-C', root, ...args], (err, out) => err ? reject(err) : resolve(out.trim()));
+  });
+  await git('init', '-q');
+  await git('-c', 'user.email=fixture@example.invalid', '-c', 'user.name=Fixture', 'commit', '--allow-empty', '-qm', 'base');
+  const spec = join(root, 'specs/graphql/provider.graphql');
+  const schema = 'type Query { status: String }\n';
+  writeFileSync(spec, schema);
+  writeFileSync(join(root, 'specs/graphql/legacy.graphql'), 'type Query { item: String }\n');
+  mkdirSync(join(root, 'specs/openapi'), { recursive: true });
+  writeFileSync(join(root, 'specs/openapi/rest.yaml'), 'openapi: 3.0.3\ninfo: {title: REST, version: 1.0.0}\npaths:\n  /status:\n    get:\n      operationId: restStatus\n      responses:\n        "200": {description: ok}\n');
+  const overlay = join(root, 'specs/openapi/rest.overlay.yaml');
+  const overlayText = 'overlay: 1.0.0\ninfo: {title: extension, version: 1.0.0}\nextends: ./rest.yaml\nactions:\n  - target: "$.paths[\'/status\'].get"\n    update: {x-allowed-callers: [consumer]}\n';
+  writeFileSync(overlay, overlayText);
+  const search = () => run(root, 'search', '--json');
+  const same = await search();
+  assert.equal(same.code, 0, same.stderr);
+  const manifest = join(root, 'ojak-contracts.yaml');
+  const declaration = 'contracts:\n  - artifactId: provider-graphql\n    owner: provider\n    type: GRAPHQL\n    path: specs/graphql/provider.graphql\n    source: code-first\n    exporter: fixture@1\n';
+  writeFileSync(manifest, declaration);
+  assert.match((await search()).stderr, /Missing contract export receipt/);
+  assert.match((await run(root, 'check')).stderr, /Missing contract export receipt/);
+  assert.match((await run(root, 'impact', '--json')).stderr, /Missing contract export receipt/);
+  const sealed = await run(root, 'seal-contracts');
+  assert.equal(sealed.code, 0, sealed.stderr);
+  assert.deepEqual(JSON.parse((await search()).out), JSON.parse(same.out));
+  const receipt = join(root, '.ojak-export.json');
+  const initial = readFileSync(receipt, 'utf8');
+  assert.deepEqual(JSON.parse(initial).files.map((x) => x.path), [
+    'specs/graphql/legacy.graphql', 'specs/graphql/provider.graphql', 'specs/openapi/rest.overlay.yaml', 'specs/openapi/rest.yaml',
+  ]);
+  writeFileSync(overlay, overlayText.replaceAll('\n', '\r\n'));
+  assert.match((await search()).stderr, /Contract export receipt does not match/);
+  writeFileSync(overlay, overlayText);
+  assert.equal((await run(root, 'seal-contracts')).code, 0);
+  assert.equal(readFileSync(receipt, 'utf8'), initial);
+  writeFileSync(spec, 'type Query { status: Int }\n');
+  assert.match((await search()).stderr, /Contract export receipt does not match/);
+  writeFileSync(spec, schema);
+  // An unchanged bundle with valid internal digests is not valid for a new revision.
+  await git('-c', 'user.email=fixture@example.invalid', '-c', 'user.name=Fixture', 'commit', '--allow-empty', '-qm', 'next');
+  assert.match((await search()).stderr, /Contract export receipt does not match/);
+  assert.equal((await run(root, 'seal-contracts')).code, 0);
+  const head = await git('rev-parse', 'HEAD');
+  const ci = { CI: 'true', CI_COMMIT_SHA: head, CI_PIPELINE_ID: '1001' };
+  assert.match((await runWithEnv(root, ci, 'search', '--json')).stderr, /Contract export receipt does not match/);
+  assert.equal((await runWithEnv(root, ci, 'seal-contracts')).code, 0);
+  assert.equal((await runWithEnv(root, ci, 'search', '--json')).code, 0);
+  assert.match((await runWithEnv(root, { ...ci, CI_PIPELINE_ID: '1002' }, 'search', '--json')).stderr, /Contract export receipt does not match/);
+  assert.match((await runWithEnv(root, { ...ci, CI_COMMIT_SHA: 'a'.repeat(40) }, 'seal-contracts')).stderr, /Git checkout does not match/);
+  assert.equal((await run(root, 'seal-contracts')).code, 0);
+  writeFileSync(manifest, declaration.replace('owner: provider', 'owner: different'));
+  assert.match((await search()).stderr, /does not match its staged identity/);
+  writeFileSync(manifest, declaration + declaration.slice('contracts:\n'.length));
+  assert.match((await search()).stderr, /Duplicate artifact declaration/);
+  writeFileSync(manifest, declaration);
+  unlinkSync(spec);
+  assert.match((await search()).stderr, /Missing declared contract/);
+  assert.equal((await run(root, 'seal-contracts')).code, 2);
+  assert.deepEqual(calls.filter(([method, path]) => ['POST', 'PUT', 'DELETE'].includes(method) && !path.endsWith('/protocol/openid-connect/token')), []);
+});
+
+test('A combined Git revision rejects both prior branch and prior main export bundles', async (t) => {
+  const { run, runWithEnv, home, calls } = await fixture(t);
+  const root = join(home, 'two-merges');
+  mkdirSync(join(root, 'platform'), { recursive: true });
+  mkdirSync(join(root, 'specs/openapi'), { recursive: true });
+  writeFileSync(join(root, 'platform/policy.yaml'), '');
+  const git = async (...args) => new Promise((resolve, reject) => {
+    execFile('git', ['-C', root, '-c', 'user.email=fixture@example.invalid', '-c', 'user.name=Fixture', ...args],
+      (err, out) => err ? reject(err) : resolve(out.trim()));
+  });
+  const fields = join(root, 'fields.json'), naming = join(root, 'naming.json');
+  const spec = join(root, 'specs/openapi/provider.yaml'), receipt = join(root, '.ojak-export.json');
+  writeFileSync(fields, JSON.stringify({ orderId: 'string' }));
+  writeFileSync(naming, JSON.stringify({ snake: false }));
+  writeFileSync(join(root, 'ojak-contracts.yaml'), 'contracts:\n  - {artifactId: provider-openapi, owner: provider, type: OPENAPI, path: specs/openapi/provider.yaml, source: code-first, exporter: fixture@1}\n');
+  await git('init', '-q', '-b', 'main');
+  await git('add', 'fields.json', 'naming.json', 'ojak-contracts.yaml');
+  await git('commit', '-qm', 'base');
+  const base = await git('rev-parse', 'HEAD');
+  const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
+  // Synthetic producer: the schema exporter and serializer read the checked-out DTO and naming configuration.
+  const wireName = (name) => read(naming).snake ? name.replace(/[A-Z]/g, (letter) => '_' + letter.toLowerCase()) : name;
+  const produce = () => {
+    const properties = Object.fromEntries(Object.entries(read(fields)).map(([name, type]) => [wireName(name), { type }]));
+    const payload = { type: 'object', properties };
+    writeFileSync(spec, JSON.stringify({ openapi: '3.0.3', info: { title: 'Provider', version: '1.0.0' }, paths: {
+      '/status': { get: { operationId: 'getStatus', responses: { '200': { description: 'ok', content: { 'application/json': { schema: payload } } } } } },
+    } }, null, 2) + '\n');
+  };
+  const serializer = (dto) => Object.fromEntries(Object.keys(read(fields)).map((k) => [wireName(k), dto[k]]));
+  const envFor = async (id) => ({ CI: 'true', CI_COMMIT_SHA: await git('rev-parse', 'HEAD'), CI_PIPELINE_ID: String(id) });
+  const seal = async (env) => {
+    produce();
+    const result = await runWithEnv(root, env, 'seal-contracts');
+    assert.equal(result.code, 0, result.stderr);
+    return { spec: readFileSync(spec), receipt: readFileSync(receipt) };
+  };
+  await git('checkout', '-qb', 'dto');
+  writeFileSync(fields, JSON.stringify({ orderId: 'string', totalAmount: 'integer' }));
+  await git('add', 'fields.json');
+  await git('commit', '-qm', 'DTO adds total amount');
+  const branchBundle = await seal(await envFor(1));
+  await git('checkout', '-qb', 'naming', base);
+  writeFileSync(naming, JSON.stringify({ snake: true }));
+  await git('add', 'naming.json');
+  await git('commit', '-qm', 'serializer uses snake case');
+  await seal(await envFor(2));
+  await git('checkout', '-q', 'main');
+  await git('merge', '--no-ff', '-qm', 'merge DTO', 'dto');
+  const mainBundle = await seal(await envFor(3));
+  await git('merge', '--no-ff', '-qm', 'merge naming policy', 'naming');
+  const combined = await envFor(4);
+  for (const bundle of [branchBundle, mainBundle]) {
+    writeFileSync(spec, bundle.spec);
+    writeFileSync(receipt, bundle.receipt);
+    assert.match((await runWithEnv(root, combined, 'search', '--json')).stderr, /Contract export receipt does not match/);
+  }
+  await seal(combined);
+  const schema = read(spec).paths['/status'].get.responses['200'].content['application/json'].schema;
+  assert.deepEqual(Object.keys(schema.properties).sort(), ['order_id', 'total_amount']);
+  const serialized = serializer({ orderId: 'x', totalAmount: 42 });
+  assert.deepEqual(serialized, { order_id: 'x', total_amount: 42 });
+  assert.deepEqual(Object.keys(schema.properties).sort(), Object.keys(serialized).sort());
+  const accepted = await runWithEnv(root, combined, 'search', '--json');
+  assert.equal(accepted.code, 0, accepted.stderr);
+  assert.deepEqual(calls.filter(([method, path]) => ['POST', 'PUT', 'DELETE'].includes(method) && !path.endsWith('/protocol/openid-connect/token')), []);
+});

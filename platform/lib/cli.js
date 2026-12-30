@@ -35,6 +35,7 @@ const GROUPS = {
     mock: command('Set up a mock server that answers with the examples in the specs, or list its addresses', '[--proposal <proposal>] | --list [--service <your service>] [--proposal <proposal>]', 0, { list: ['flag', 'Show the addresses your service needs as environment variables. Registers nothing'], ...SERVICE, proposal: ['text', 'Name of a proposal that is not merged yet'] }),
   },
   'Change contracts': {
+    'seal-contracts': command('Record the staged code-first contract bytes and source revision after export'),
     propose: command('Propose a new spec', '<proposal> [--url <MR address>] | <proposal> --withdraw', 1, { url: ['text', 'Address of the MR that reviews the proposal'], withdraw: ['flag', 'Withdraw a proposal that will not be merged. Proposing the same name again reopens it'] }),
     proposals: command('List proposals and their review status', '[--json]', 0, JSON_OUT),
     approval: command('Check that a proposal MR has the required approvals (for CI)'),

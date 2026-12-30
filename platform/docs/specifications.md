@@ -56,3 +56,37 @@ A spec can be generated from code instead of written by hand. Put the generated 
 - springdoc is used only in tests. No production server exposes the spec.
 - A handwritten spec can differ from what the server does. The specs generated from code state that inventory answers 400 to an empty `skuIds` and that payment rejects empty strings and negative amounts.
 - When such a difference makes a request condition stricter, the registry sees an incompatible change and refuses to register it. The server behaves the same, so after confirming with `ojak impact` that no service breaks, the platform owner registers one contract by name with a reason, such as `ojak publish --allow-breaking payment-openapi --reason "No service uses it"`. The command removes the compatibility rule of that contract, registers it, and puts the rule back. For event contracts it also changes the state of earlier versions, as described in "Compatibility rules".
+
+### Declaring code-first contract sources
+
+Existing repositories can keep using `specs/` without a separate declaration. To require an export receipt for a build-produced contract, add `ojak-contracts.yaml` at the repository root:
+
+```yaml
+contracts:
+  - artifactId: payment-openapi
+    owner: payment
+    type: OPENAPI
+    path: specs/openapi/payment.yaml
+    source: code-first
+    exporter: springdoc@2.8
+  - artifactId: catalog-openapi
+    owner: catalog
+    type: OPENAPI
+    path: specs/openapi/catalog.yaml
+    source: schema-first
+```
+
+Declare each generated artifact once. The path, type, owner and artifact ID must match the existing contract naming rules. Valid types are `OPENAPI`, `GRAPHQL`, `ASYNCAPI`, `JSON` and `PROTOBUF`. Undeclared files retain the existing schema-first behavior. The declaration does not create a separate registry identity.
+
+Export to the declared canonical path with your build tool, then run:
+
+```sh
+ojak seal-contracts
+ojak check
+```
+
+The seal records the Git checkout revision, CI pipeline identity when applicable, declaration digest and SHA-256 digests of the staged contract files and their OpenAPI overlays in `.ojak-export.json`. It does not run the exporter, sign the artifacts or attest that the build succeeded. Keep the declaration in Git; keep the receipt out of Git. Re-export and seal after a revision or staged byte change, including an overlay edit. The normal contract reader rejects a missing declaration artifact, duplicate identity, missing receipt or mismatched digest, checkout or pipeline rather than treating an absent export as a removal.
+
+For a code-first pipeline, use a clean checkout, remove only the known generated outputs before exporting, and fail the producer job if the build or export fails. Never seal after a failed export. Give every contract-reading job the same producer artifacts. A new merge-result or default-branch revision needs its own successful export and seal; a valid receipt from a previous MR or pipeline is not interchangeable. See [the CI handoff example](ci.md#code-first-artifact-handoff).
+
+Once the receipt passes, the existing contract checks, overlays and registry flows use the staged specs as before. The receipt is not part of the semantic contract content or its version. Framework-specific exporters and semantic normalization beyond the existing rules are not supplied by this declaration.
