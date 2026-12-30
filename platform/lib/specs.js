@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isScalar, parseDocument, visit } from 'yaml';
-import { parsed as parse } from './yamldoc.js';
+import { parsed as parse, readYaml } from './yamldoc.js';
 import { jsonFile, ownerOf, PROTO_FILES, protoFile, topicOfJson, topicOfProto } from './names.js';
 import { readText } from './text.js';
 import { overlayOf, readOpenapi } from './overlay.js';
@@ -36,7 +36,7 @@ function gather(specs) {
     ...list('graphql', '.graphql').map((f) => read('GRAPHQL', `graphql/${f}`, `${f.replace('.graphql', '')}-graphql`, f.replace('.graphql', ''))),
     ...list('asyncapi', '.yaml').map((f) => {
       const c = read('ASYNCAPI', `asyncapi/${f}`, `${f.replace('.yaml', '')}-asyncapi`, f.replace('.yaml', ''));
-      return { ...c, refs: schemaRefs(c.content) };
+      return { ...c, refs: schemaRefs(c.content, `specs/${c.file}`) };
     }),
   ];
   return { sources, found, hashes };
@@ -86,8 +86,31 @@ export function sameContent(a, b) {
   } catch { return false; }
 }
 
-export function schemaRefs(text) {
-  return [...new Set([...text.matchAll(/\$ref: '?(\.\.\/[^'\s]+)/g)].map((m) => m[1]))];
+// AsyncAPI Reference Objects contain a string $ref. Examples and schema
+// literal values are data, not reference objects. Named maps may have keys
+// like "examples" or "default"; their values are still definitions.
+const definitionMaps = new Set([
+  'channels', 'messages', 'operations', 'servers', 'schemas', 'parameters', 'serverVariables',
+  'correlationIds', 'replies', 'replyAddresses', 'securitySchemes', 'externalDocs', 'tags',
+  'operationTraits', 'messageTraits', 'serverBindings', 'channelBindings', 'operationBindings',
+  'messageBindings', 'properties', 'patternProperties', 'dependentSchemas', '$defs', 'definitions',
+]);
+const literalFields = new Set(['example', 'examples', 'default', 'enum', 'const']);
+
+export function schemaRefs(text, file) {
+  const doc = file ? readYaml(text, file) : parse(text), found = new Set(), seen = [new Set(), new Set()];
+  const walk = (node, named = false) => {
+    if (!node || typeof node !== 'object' || seen[+named].has(node)) return;
+    seen[+named].add(node);
+    if (Array.isArray(node)) { for (const item of node) walk(item); return; }
+    if (Object.hasOwn(node, '$ref') && typeof node.$ref === 'string' && node.$ref.startsWith('../')) found.add(node.$ref);
+    for (const [key, value] of Object.entries(node)) {
+      if (!named && (literalFields.has(key) || key.startsWith('x-'))) continue;
+      walk(value, !named && definitionMaps.has(key));
+    }
+  };
+  walk(doc);
+  return [...found];
 }
 
 /** 스펙에 적힌, 계약을 써도 되는 서비스. Apicurio는 누가 계약을 쓰는지 모른다. AsyncAPI의 구독과 OpenAPI의 x-allowed-callers에서 찾는다. GraphQL은 스펙에 적는 곳이 없어 impact가 ojak.yaml과 배포 기록에서 찾는다. */

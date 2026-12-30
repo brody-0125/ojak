@@ -103,11 +103,18 @@ const violates = (e) => e.problem?.name === VIOLATION;
 const violation = (message, causes = []) => Object.assign(new Error(message), { expected: true, problem: { name: VIOLATION, causes } });
 
 /** 참조한 파일을 등록된 계약과 잇는다. 등록하지 않은 파일이면 문서와 스키마가 어긋난 것이다. */
-async function references(contract, all) {
+function referenceTargets(contract, all) {
+  if (!contract.refs?.length) return [];
   const byFile = new Map(all.map((c) => [c.file, c]));
-  return Promise.all((contract.refs ?? []).map(async (name) => {
+  return contract.refs.map((name) => {
     const target = byFile.get(resolve('/', dirname(contract.file), name).slice(1));
     if (!target) throw violation(`Refers to a schema that is not published: ${name}. The repository that owns the event must publish it first`);
+    return { name, target };
+  });
+}
+
+async function references(contract, all) {
+  return Promise.all(referenceTargets(contract, all).map(async ({ name, target }) => {
     // 없으면 레지스트리의 404가 그대로 나가게 다시 묻는다.
     const version = (await latest(target.artifactId)) ?? (await api('GET', `${artifact(target.artifactId)}/versions/branch=latest`)).version;
     return { name, groupId: GROUP, artifactId: target.artifactId, version };
@@ -161,6 +168,9 @@ export async function publish(all = contracts(), mine = all, { allowBreaking, re
   if (allowBreaking && !reason) fail(`Give the reason for publishing ${allowBreaking} without the compatibility rules`);
   if (reason?.length > REASON_LIMIT) fail(`The reason is too long (${reason.length} characters). Keep it within ${REASON_LIMIT}`);
   if (allowBreaking && !mine.some((c) => c.artifactId === allowBreaking)) throw Object.assign(new Error(`This repository does not publish that contract: ${allowBreaking}`), { expected: true });
+  // Reject missing local reference targets before creating groups or writing
+  // any artifact; a later payload update is allowed to advance the reference.
+  for (const c of mine) referenceTargets(c, all);
   // 제안을 올리는 계정은 제안 그룹 안에만 쓸 수 있고 그룹을 만들지는 못한다.
   await Promise.all([makeGroup(GROUP, 'Published contracts'), makeGroup(PROPOSALS, 'Spec proposals in review')]);
   // 계약별 규칙은 등록한 뒤에 붙는다. 첫 버전도 형식 검사를 받도록 그룹에 규칙을 둔다.
@@ -232,7 +242,9 @@ async function published(c, refs, version) {
   const stored = await fetchContract(c.artifactId, version);
   requireComparableStoredOpenapi(c, stored);
   if (!sameContent(stored, c)) return false;
-  if (!refs.length) return true;
+  // Also compare empty AsyncAPI references: an older extractor may have
+  // incorrectly registered a reference from an example or comment.
+  if (!refs.length && c.type !== 'ASYNCAPI') return true;
   const key = (r) => `${r.name} ${r.artifactId} ${r.version}`, old = await api('GET', `${artifact(c.artifactId)}/versions/${version}/references`);
   return isDeepStrictEqual(old.map(key).sort(), refs.map(key).sort());
 }

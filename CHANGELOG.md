@@ -14,6 +14,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Bind AsyncAPI relative schema references from parsed YAML or JSON, not source spelling. Preserve referenced payload version changes and reject missing targets before publication writes.
+
 - Code-first GraphQL SDL re-exports with identical parsed syntax trees retain the published version and matching consumer lock when only ignored characters change. Receipt validation still checks staged bytes.
 
 - TypeScript response preprocessing preserves recursive collection references without exhausting the stack. The default generator reports unsupported recursive collection responses instead of silently emitting untyped aliases; the Orval fetch client supports the tested recursive aliases.
