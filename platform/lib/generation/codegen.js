@@ -33,7 +33,7 @@ import { requireJava } from '../tools.js';
 import { parameters } from '../parameters.js';
 import { forLanguage } from '../contracts/shapes.js';
 import { branches, objectFields } from '../contracts/unions.js';
-import { serverUrl } from '../specs.js';
+import { codeFirstOpenapi, sameContent, serverUrl } from '../specs.js';
 import { newer, VERSION } from '../version.js';
 import { parsed as parse } from '../yamldoc.js';
 
@@ -648,7 +648,16 @@ export async function checkGenerated(catalog, p) {
     if (gone.has(id)) continue;
     if (!contracts[id]) problems.push(`This contract is no longer used: ${id}`);
     else if (!p.lock.contracts[id]) problems.push(`Generated code is missing: ${id}`);
-    else if (p.lock.contracts[id].sha256 !== contracts[id].sha256) updates.push(id);
+    else if (p.lock.contracts[id].sha256 !== contracts[id].sha256) {
+      const localContract = catalog.byId.get(id), locked = p.lock.contracts[id];
+      if (codeFirstOpenapi(localContract) && locked.version) {
+        try {
+          const published = await fetchContract(id, locked.version);
+          if (locked.sha256 === sha(canonical(published)) && sameContent(published, localContract)) continue;
+        } catch { /* Without the locked content, retain the update notice. */ }
+      }
+      updates.push(id);
+    }
   }
   // 등록되지 않은 로컬 스펙과 다른 것은 ojak update만으로는 반영되지 않는다.
   const local = [];
@@ -656,7 +665,12 @@ export async function checkGenerated(catalog, p) {
     // 레지스트리에 연결할 수 없으면 구분하지 않고 지금까지의 안내를 보여 준다.
     try {
       const version = catalog.proposed?.get(id)?.version ?? await latest(id);
-      if (!version || sha(canonical(await fetchContract(id, version))) !== contracts[id].sha256) local.push(id);
+      if (!version) local.push(id);
+      else {
+        const published = await fetchContract(id, version), localContract = catalog.byId.get(id);
+        if (sha(canonical(published)) !== contracts[id].sha256 &&
+            !(codeFirstOpenapi(localContract) && sameContent(published, localContract))) local.push(id);
+      }
     } catch { /* 위의 설명 */ }
   }
   const ignored = ignoredSettings(p, LANGUAGES[p.language], usesOrval(p));

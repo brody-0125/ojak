@@ -27,7 +27,14 @@ cleanup() {
   status=$?
   trap - EXIT INT TERM
   if [[ $started == true ]]; then
-    if (( status != 0 )); then "${compose[@]}" ps -a >&2 || true; fi
+    if (( status != 0 )); then
+      "${compose[@]}" ps -a >&2 || true
+      # The stack contains only temporary example data. Restrict diagnostics to
+      # exception class names and stack frames; never dump environment or headers.
+      "$timer" 20 "${compose[@]}" logs --no-color --tail 500 registry 2>&1 |
+        grep -Eo '[[:alnum:]_.$]+(Exception|Error)|at [[:alnum:]_.$]+\([[:alnum:]_.]+:[0-9]+\)' |
+        tail -n 80 >&2 || true
+    fi
     "$timer" 120 "${compose[@]}" down --volumes --timeout 10 || status=1
     docker image rm "$project-kkachi:local" >/dev/null 2>&1 || true
   fi

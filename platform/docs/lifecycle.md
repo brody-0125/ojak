@@ -2,6 +2,14 @@
 
 [Reference](../README.md) / [한국어](lifecycle.ko.md)
 
+## When a previously published OpenAPI Overlay cannot be compared
+
+Older Ojak versions could produce flow-style YAML starting with `{` after inserting Overlay extension fields into a JSON document. A registry parser that selects JSON from that prefix may reject later compatibility checks, even when the contract is unchanged.
+
+New Overlay output uses a block-style root. If `ojak impact` or `ojak publish` identifies the old representation on an overlaid contract, it reports the artifact and version as an upstream error. Code-first deployment version lookup also refuses to reuse that version automatically. The existing registry body and version history remain unchanged.
+
+Ask the registry administrator to preserve the affected content, version metadata, consumer locks and deployment records, and determine a registry-supported migration in an isolated environment. Confirm the unchanged and incompatible comparisons before resuming publication. A new export alone does not repair an immutable stored version. Do not disable compatibility rules or remove versions simply to clear this error.
+
 ## When several versions run together
 
 `ojak` records every version running in each environment, and `impact` and `can-i-deploy` compare against each one.

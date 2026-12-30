@@ -1,6 +1,8 @@
 // specs/의 계약을 읽고 견주는 일. 계약을 어디에 저장하는지는 모른다.
 import { existsSync, globSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
+import { isScalar, parseDocument, visit } from 'yaml';
 import { parsed as parse } from './yamldoc.js';
 import { jsonFile, ownerOf, PROTO_FILES, protoFile, topicOfJson, topicOfProto } from './names.js';
 import { readText } from './text.js';
@@ -52,7 +54,32 @@ export function sealContracts(specs = defaultSpecs()) {
 
 /** 비교할 때 쓰는 본문. JSON은 들여쓰기만 달라도 같은 계약이고, 레지스트리도 들여쓰기를 보존하지 않는다. */
 export const canonical = (c) => (c.type === 'JSON' ? JSON.stringify(JSON.parse(c.content), null, 2) : c.content.trim());
-export const sameContent = (a, b) => canonical(a) === canonical(b);
+export const codeFirstOpenapi = (c) => c?.type === 'OPENAPI' && c.authored?.source === 'code-first';
+function comparableOpenapi(text) {
+  const doc = parseDocument(text, { intAsBigInt: true });
+  if (doc.errors.length || doc.warnings.length) return undefined;
+  let safe = true;
+  visit(doc, {
+    // Do not collapse distinct decimal literals through JavaScript rounding.
+    Scalar(_, node) { if (typeof node.value === 'number') safe = false; },
+    Map(_, node) {
+      const names = node.items.map(({ key }) => isScalar(key) && String(key.value));
+      if (names.includes(false) || new Set(names).size !== names.length) safe = false;
+    },
+  });
+  return safe ? doc.toJS() : undefined;
+}
+export function sameContent(a, b) {
+  if (a.type !== b.type) return false;
+  if (canonical(a) === canonical(b)) return true;
+  // The receipt still checks the raw staged bytes. Here only compare the parsed,
+  // overlaid OpenAPI values, retaining every field and array order.
+  if (!codeFirstOpenapi(a) && !codeFirstOpenapi(b)) return false;
+  try {
+    const left = comparableOpenapi(a.content), right = comparableOpenapi(b.content);
+    return left !== undefined && right !== undefined && isDeepStrictEqual(left, right);
+  } catch { return false; }
+}
 
 export function schemaRefs(text) {
   return [...new Set([...text.matchAll(/\$ref: '?(\.\.\/[^'\s]+)/g)].map((m) => m[1]))];

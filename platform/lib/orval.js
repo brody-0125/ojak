@@ -2,12 +2,12 @@
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import { fail } from './fail.js';
 
 const run = promisify(execFile);
-const ORVAL = fileURLToPath(new URL('../node_modules/.bin/orval', import.meta.url));
+const ORVAL = createRequire(import.meta.url).resolve('orval/bin/orval');
 export const CLIENTS = { 'react-query': { client: 'react-query', httpClient: 'fetch' }, fetch: { client: 'fetch' } };
 
 export const usesOrval = (p) => Boolean(p.config.client);
@@ -65,7 +65,7 @@ export async function generateOrval(jobs) {
         headers: true, override: { mutator: { path: mutator, name: 'http' }, fetch: { includeHttpResponseReturnType: false } } } };
     }
     writeFileSync(`${app}/orval.config.mjs`, `export default ${JSON.stringify(config)};\n`);
-    await run(ORVAL, ['--config', `${app}/orval.config.mjs`], { cwd: app, maxBuffer: 1 << 26 }).catch((e) => { throw new Error(`orval code generation failed (${p.name})\n${`${e.stdout}${e.stderr}`.slice(0, 2000)}`); });
+    await run(process.execPath, [ORVAL, '--config', `${app}/orval.config.mjs`], { cwd: app, maxBuffer: 1 << 26 }).catch((e) => { throw new Error(`orval code generation failed (${p.name})\n${`${e.stdout}${e.stderr}`.slice(0, 2000)}`); });
     for (const a of apis) {
       const file = `${a.out}/index.ts`;
       if (!existsSync(file)) throw new Error(`orval did not create the files: ${a.service} of ${p.name}`);

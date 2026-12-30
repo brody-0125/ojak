@@ -12,7 +12,7 @@ import { CACHE } from '../cache.js';
 import { fail, reasonOf } from '../fail.js';
 import { bodyOf } from '../http.js';
 import { policy } from '../policy.js';
-import { CONTENT_TYPE, contracts, FILE, sameContent, schemaRefs } from '../specs.js';
+import { CONTENT_TYPE, codeFirstOpenapi, contracts, FILE, sameContent, schemaRefs } from '../specs.js';
 
 // graphql은 읽는 데 시간이 걸려 쓸 때만 읽는다.
 const graphql = () => createRequire(import.meta.url)('graphql');
@@ -218,9 +218,20 @@ async function excludeIncompatible(c, refs) {
   return excluded.reverse();
 }
 
+// Older Overlay serialization could store flow-style YAML that looks like JSON.
+// Do not silently call a semantic match repaired or bypass the registry's rules.
+function requireComparableStoredOpenapi(local, stored) {
+  if (local.type !== 'OPENAPI' || !local.overlay || !stored.content.trimStart().startsWith('{')) return;
+  try { JSON.parse(stored.content); } catch {
+    fail(`Published OpenAPI ${local.artifactId} version ${stored.version} is flow-style YAML that looks like JSON. The registry may be unable to compare it. Ask a registry administrator to review the stored version and preserve its history before retrying. Ojak will not rewrite it automatically.`, undefined, 'UPSTREAM_ERROR');
+  }
+}
+
 /** 이 내용이 최신 버전으로 등록되어 있는지 본다. AsyncAPI는 참조하는 스키마의 버전도 같아야 한다. */
 async function published(c, refs, version) {
-  if (!sameContent(await fetchContract(c.artifactId, version), c)) return false;
+  const stored = await fetchContract(c.artifactId, version);
+  requireComparableStoredOpenapi(c, stored);
+  if (!sameContent(stored, c)) return false;
   if (!refs.length) return true;
   const key = (r) => `${r.name} ${r.artifactId} ${r.version}`, old = await api('GET', `${artifact(c.artifactId)}/versions/${version}/references`);
   return isDeepStrictEqual(old.map(key).sort(), refs.map(key).sort());
@@ -280,6 +291,17 @@ async function newest(id) {
 
 /** 이 커밋의 계약이 등록된 버전. 옛 커밋을 배포하거나 되돌릴 때 최신 버전으로 잘못 기록하지 않게 한다. */
 export async function versionOfContent(c) {
+  // A representation-only re-export intentionally creates no new version.
+  // Prefer the current equivalent version, otherwise retain the exact-content
+  // lookup for historical revisions. Never guess a historical semantic match.
+  if (codeFirstOpenapi(c)) {
+    const current = await latest(c.artifactId);
+    if (current) {
+      const stored = await fetchContract(c.artifactId, current);
+      requireComparableStoredOpenapi(c, stored);
+      if (sameContent(stored, c)) return current;
+    }
+  }
   const query = new URLSearchParams({ groupId: GROUP, artifactId: c.artifactId, orderby: 'globalId', order: 'desc', limit: '1', ...(c.type === 'JSON' && { canonical: 'true', artifactType: 'JSON' }) });
   const { versions } = await api('POST', `/search/versions?${query}`, undefined, { 'content-type': c.contentType ?? CONTENT_TYPE[c.type] }, c.content);
   return versions[0] ? String(versions[0].version) : null;
