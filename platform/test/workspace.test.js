@@ -90,3 +90,104 @@ test('A separately installed CLI locates the checkout and refuses incomplete exa
     assert.equal(result.stdout, dir + '/');
   }
 });
+
+function multiApp(t) {
+  const root = mkdtempSync(join(tmpdir(), 'ojak-multi-app-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const put = (file, value) => writeFileSync(join(root, file), value);
+  for (const dir of ['specs', 'apps/shop', 'backend/billing/api', 'backend/billing/domain', 'shared/client', 'build-logic']) {
+    mkdirSync(join(root, dir), { recursive: true });
+  }
+  put('apps/shop/ojak.yaml', 'service: checkout\nlanguage: typescript\noutput: src/api\n');
+  put('backend/billing/api/ojak.yaml', 'service: billing\nlanguage: kotlin\noutput: src/main/kotlin\n');
+  const yaml = [
+    'apps:',
+    '  checkout:',
+    '    manifest: apps/shop/ojak.yaml',
+    '  billing:',
+    '    manifest: backend/billing/api/ojak.yaml',
+    '    modules: [backend/billing/domain]',
+    '    deploymentUnit: billing-api',
+    'libraries:',
+    '  shared-client: shared/client',
+    'buildOnly:',
+    '  conventions: build-logic',
+    '',
+  ].join('\n');
+  return { root, yaml, put, configure: (text) => put('ojak.workspace.yaml', text), catalog: () => loadCatalog(root) };
+}
+
+test('An explicit workspace separates application identity, modules, libraries and build logic', (t) => {
+  const w = multiApp(t);
+  const original = w.catalog();
+  assert.equal(original.workspace, undefined);
+  const serviceIds = original.projects.map((p) => p.name).sort();
+  w.configure(w.yaml);
+  const catalog = w.catalog();
+  assert.deepEqual(catalog.workspace, {
+    apps: [
+      { id: 'billing', manifest: 'backend/billing/api/ojak.yaml', directory: 'backend/billing/api', modules: ['backend/billing/domain'], deploymentUnit: 'billing-api' },
+      { id: 'checkout', manifest: 'apps/shop/ojak.yaml', directory: 'apps/shop', modules: [], deploymentUnit: 'checkout' },
+    ],
+    libraries: [{ id: 'shared-client', directory: 'shared/client' }],
+    buildOnly: [{ id: 'conventions', directory: 'build-logic' }],
+  });
+  assert.deepEqual(catalog.projects.map((p) => p.name).sort(), serviceIds);
+  assert.deepEqual(catalog.projects.map((p) => p.file), original.projects.map((p) => p.file));
+  assert.deepEqual([...catalog.owned], [...original.owned]);
+  assert.deepEqual([...catalog.byId], [...original.byId]);
+  assert.equal(catalog.local('shared-client'), undefined);
+  assert.equal(catalog.local('conventions'), undefined);
+  assert.equal(loadCatalog(w.root, [], [], true).workspace, undefined);
+});
+
+test('Invalid explicit workspace mappings fail before a catalog is returned', (t) => {
+  const w = multiApp(t);
+  const cases = [
+    [w.yaml.replace('manifest: apps/shop/ojak.yaml', 'manifest: apps/renamed/ojak.yaml'), /checkout.*existing file/],
+    [w.yaml.replace('manifest: apps/shop/ojak.yaml', 'manifest: backend/billing/api/ojak.yaml'), /checkout.*billing/],
+    [w.yaml.replace('modules: [backend/billing/domain]', 'modules: [shared/client]'), /shared\/client.*billing.*shared-client/],
+    [w.yaml.replace('shared-client: shared/client', 'checkout: shared/client'), /checkout.*already declared/],
+    [w.yaml.replace('shared-client: shared/client', 'shared-client: ../outside'), /shared-client.*repository-relative/],
+    [w.yaml.replace('modules: [backend/billing/domain]', 'modules: [backend/billing/domain, backend/billing/domain]'), /backend\/billing\/domain.*already mapped/],
+    [w.yaml.replace('  checkout:\n    manifest: apps/shop/ojak.yaml\n', ''), /checkout.*not listed/],
+    [w.yaml.replace('deploymentUnit: billing-api', 'type: ignored'), /billing.*unknown.*type/],
+    [w.yaml.replace('modules: [backend/billing/domain]', 'modules: null'), /billing.*must be a list/],
+    [w.yaml.replace('deploymentUnit: billing-api', 'deploymentUnit: null'), /billing.*must be a name/],
+    [w.yaml.replace('shared-client: shared/client', 'shared-client: shared/missing'), /shared-client.*existing directory/],
+
+    [w.yaml.replace('  conventions: build-logic', '  conventions: build-logic\n  conventions: build-logic'), /keys must be unique|duplicate/i],
+  ];
+  for (const [fixture, expected] of cases) {
+    w.configure(fixture);
+    assert.throws(w.catalog, expected);
+  }
+});
+
+test('Workspace identities do not change when app directories move together with their manifests', (t) => {
+  const w = multiApp(t);
+  w.configure(w.yaml);
+  const original = w.catalog().workspace.apps.find((a) => a.id === 'checkout');
+  mkdirSync(join(w.root, 'apps/new-shop'), { recursive: true });
+  w.put('apps/new-shop/ojak.yaml', readFileSync(join(w.root, 'apps/shop/ojak.yaml'), 'utf8'));
+  rmSync(join(w.root, 'apps/shop'), { recursive: true });
+  w.configure(w.yaml.replace('apps/shop/ojak.yaml', 'apps/new-shop/ojak.yaml'));
+  const moved = w.catalog().workspace.apps.find((a) => a.id === 'checkout');
+  assert.equal(moved.id, original.id);
+  assert.equal(moved.deploymentUnit, original.deploymentUnit);
+  assert.equal(moved.directory, 'apps/new-shop');
+});
+
+test('An invalid workspace is reported by the CLI before local generation', (t) => {
+  const w = multiApp(t);
+  mkdirSync(join(w.root, 'platform'));
+  copyFileSync(repo + 'platform/policy.yaml', join(w.root, 'platform/policy.yaml'));
+  w.configure(w.yaml.replace('manifest: apps/shop/ojak.yaml', 'manifest: missing/ojak.yaml'));
+  const result = spawnSync(process.execPath, [repo + 'platform/ojak.js', 'update', 'checkout', '--local'], {
+    cwd: w.root, encoding: 'utf8', env: { ...process.env, OJAK_ROOT: w.root },
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr + result.stdout, /ojak\.workspace\.yaml: apps\.checkout\.manifest must point to an existing file/);
+  assert.ok(!existsSync(join(w.root, 'apps/shop/ojak.lock.json')));
+  assert.ok(!existsSync(join(w.root, 'apps/shop/src')));
+});

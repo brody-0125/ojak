@@ -8,6 +8,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- Validate an optional explicit workspace topology for local apps, shared libraries and build-only modules without changing existing contract ownership or deployment records.
+
 - Opt-in code-first contract declarations and export receipts bind staged specs and overlays to the current checkout and CI pipeline without changing contract identity.
 
 - Strict request comparisons report changed unsupported JSON Schema assertions for manual review, without changing the default deployment policy.

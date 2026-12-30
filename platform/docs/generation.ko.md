@@ -71,6 +71,29 @@ uses:
 - `uses`에 `output`을 적은 서비스의 모듈에 공통 패키지가 없으면 그 모듈의 빌드 파일에 추가할 내용을 알려 줍니다. Rust는 서비스의 `Cargo.toml`에 있는지만 확인합니다.
 - 브라우저 앱의 코드를 앱 밖의 패키지에 만들 때는 최상위 `owned`도 그 패키지 안으로 정합니다. 그대로 두면 패키지의 코드가 앱의 `http.ts`를 import합니다.
 
+#### 명시적 워크스페이스 구성
+
+저장소 루트에 `ojak.workspace.yaml`을 선택적으로 두고 앱과 관련 빌드 디렉터리를 저장소 배치와 분리해 정의할 수 있습니다. 앱 ID는 기존에 발견된 `ojak.yaml`의 `service`와 일치해야 합니다.
+
+```yaml
+apps:
+  checkout:
+    manifest: apps/shop/ojak.yaml
+  billing:
+    manifest: backend/billing/api/ojak.yaml
+    modules:
+      - backend/billing/domain
+    deploymentUnit: billing-api
+libraries:
+  shared-client: shared/client
+buildOnly:
+  conventions: build-logic
+```
+
+모든 경로는 저장소 내부의 실제 위치를 가리키는 상대 경로입니다. 워크스페이스를 명시할 경우 발견된 모든 로컬 서비스 명세를 한 번씩 나열해야 합니다. 서비스 명세가 없는 라이브러리나 빌드 전용 폴더는 별도 서비스를 만들지 않으며, 같은 디렉터리를 여러 항목에 지정할 수 없습니다. 명세 파일을 이동하더라도 앱 ID는 그대로 유지할 수 있습니다.
+
+Ojak은 파일을 생성하기 전에 로컬 카탈로그를 읽는 과정에서 이 구성을 검증합니다. 계약 소유권, 출력 경로, 잠금 파일 및 실제 배포 기록은 변경하지 않습니다. 배포 단위는 메타데이터이며 기본값은 앱 ID입니다. 이 파일이 없는 저장소는 기존과 동일하게 동작합니다. 빌드 도구별 탐색, 공유 클라이언트 소유권, 모듈 위치에 따른 명령 대상 선택 및 앱별 배포는 아직 별도 작업입니다. 명령 대상은 기존 서비스 명세를 기준으로 정합니다.
+
 ### 확장 헤더
 
 ```yaml

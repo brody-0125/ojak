@@ -71,6 +71,29 @@ In a monorepo, each service or app keeps an `ojak.yaml` in its own folder. `ojak
 - If the module of a service with its own `output` lacks the common package, `ojak` shows what to add to the build file of that module. For Rust it checks only the `Cargo.toml` of the service.
 - When the code of a browser app goes to a package outside the app, set the top-level `owned` inside that package too. Otherwise the package imports `http.ts` from the app.
 
+#### Explicit workspace topology
+
+An optional root `ojak.workspace.yaml` describes applications and related build directories independently of the repository layout. Each app ID must match the `service` in its existing, discovered `ojak.yaml`.
+
+```yaml
+apps:
+  checkout:
+    manifest: apps/shop/ojak.yaml
+  billing:
+    manifest: backend/billing/api/ojak.yaml
+    modules:
+      - backend/billing/domain
+    deploymentUnit: billing-api
+libraries:
+  shared-client: shared/client
+buildOnly:
+  conventions: build-logic
+```
+
+All paths refer to existing locations within the repository; use physical repository-relative paths. An explicit workspace must list every discovered local service manifest exactly once. Libraries and build-only directories without their own service manifest do not create services, and the same directory cannot be assigned to multiple entries. App IDs remain stable when their manifest moves.
+
+Ojak validates this topology when loading a local catalog, before generating files. It does not change contract ownership, output paths, locks, or actual deployment records. The deployment unit is metadata, defaulting to the app ID. Existing repositories without the file behave as before. Build-tool discovery, shared-client ownership, module-aware command selection, and scoped deployment remain separate work; command selection still uses the original service manifest.
+
 ### Extension headers
 
 ```yaml
