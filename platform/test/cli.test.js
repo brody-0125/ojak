@@ -164,6 +164,64 @@ test('mock registers GraphQL-only and JSON-event-only catalogs in the local stac
   }
 });
 
+test('Sealed AsyncAPI references advance with a payload-only change in the disposable registry', async (t) => {
+  assert.equal(registry.REGISTRY_URL, 'http://127.0.0.1:8070', 'Only use the disposable integration registry.');
+  assert.equal(process.env.KEYCLOAK_REALM_URL, 'http://localhost:8180/realms/platform');
+  assert.equal(process.env.OJAK_CLIENT_ID, 'ojak-ci');
+  const root = mkdtempSync(`${tmpdir()}/ojak-event-codefirst-`), group = `test-event-codefirst-${randomUUID()}`;
+  t.after(async () => { try { await dropGroups(group); } finally { rmSync(root, { recursive: true, force: true }); } });
+  const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.email=fixture@example.invalid', '-c', 'user.name=Fixture', ...args], { encoding: 'utf8' }).trim();
+  git('init', '-q');
+  for (const dir of ['specs/json-schema', 'specs/asyncapi']) mkdirSync(`${root}/${dir}`, { recursive: true });
+  writeFileSync(`${root}/ojak.yaml`, 'service: provider\n');
+  const schema = `${root}/specs/json-schema/provider.changed.v1.schema.json`, api = `${root}/specs/asyncapi/provider.yaml`;
+  const payload = (extra = {}) => ({ $schema: 'http://json-schema.org/draft-07/schema#', title: 'Changed', type: 'object',
+    required: ['id'], properties: { id: { type: 'string' }, ...extra } });
+  const asyncapi = 'asyncapi: 3.0.0\ninfo: {title: Provider events, version: 1.0.0, contact: {name: Fixture}}\nservers: {local: {host: localhost:9092, protocol: kafka}}\nchannels:\n  changed:\n    address: commerce.provider.changed.v1\n    description: Fixture update\n    messages:\n      Changed: {$ref: "#/components/messages/Changed"}\noperations:\n  publishChanged: {action: send, channel: {$ref: "#/channels/changed"}}\ncomponents:\n  messages:\n    Changed:\n      name: commerce.provider.changed.v1\n      contentType: application/json\n      bindings: {kafka: {key: {type: string, description: id}, bindingVersion: 0.5.0}}\n      payload:\n        $ref: "../json-schema/provider.changed.v1.schema.json"\n# $ref: ../json-schema/decoy.schema.json\n';
+  writeFileSync(schema, JSON.stringify(payload())); writeFileSync(api, asyncapi);
+  writeFileSync(`${root}/ojak-contracts.yaml`, 'contracts:\n  - {artifactId: commerce.provider.changed.v1, owner: provider, type: JSON, path: specs/json-schema/provider.changed.v1.schema.json, source: code-first, exporter: fixture@1}\n  - {artifactId: provider-asyncapi, owner: provider, type: ASYNCAPI, path: specs/asyncapi/provider.yaml, source: code-first, exporter: fixture@1}\n');
+  git('add', '.'); git('commit', '-qm', 'event export v1');
+  let pipeline = 1;
+  const run = (...args) => spawnSync(process.execPath, [`${SOURCE}platform/ojak.js`, ...args], {
+    cwd: root, encoding: 'utf8', timeout: 20000, env: {
+      PATH: process.env.PATH, HOME: root, XDG_CACHE_HOME: `${root}/cache`, NODE_OPTIONS: '--dns-result-order=ipv4first',
+      CI: 'true', GITHUB_SHA: git('rev-parse', 'HEAD'), GITHUB_RUN_ID: String(pipeline),
+      REGISTRY_URL: registry.REGISTRY_URL, REGISTRY_GROUP: group, KEYCLOAK_REALM_URL: process.env.KEYCLOAK_REALM_URL,
+      OJAK_CLIENT_ID: 'ojak-ci', OJAK_CLIENT_SECRET: process.env.OJAK_CLIENT_SECRET,
+    },
+  });
+  const ok = (...args) => { const r = run(...args); assert.equal(r.status, 0, args.join(' ') + '\n' + r.stdout + r.stderr); return r.stdout; };
+  const versions = () => registry.every(`/search/versions?groupId=${group}&orderby=globalId&order=asc`, 'versions');
+  const references = async (version) => (await registry.api('GET', `/groups/${group}/artifacts/provider-asyncapi/versions/${version}/references`))
+    .map((r) => [r.name, r.groupId, r.artifactId, String(r.version)]);
+  const ref = (version) => [['../json-schema/provider.changed.v1.schema.json', group, 'commerce.provider.changed.v1', version]];
+  ok('seal-contracts');
+  assert.match(ok('publish'), /2 new, 0 new versions, 0 unchanged/);
+  assert.deepEqual(await references('1'), ref('1'));
+  assert.match(ok('publish'), /0 new, 0 new versions, 2 unchanged/);
+  writeFileSync(schema, JSON.stringify(payload({ note: { type: 'string' } })));
+  assert.equal(readFileSync(api, 'utf8'), asyncapi);
+  git('add', 'specs/json-schema/provider.changed.v1.schema.json'); git('commit', '-qm', 'event payload only'); pipeline++;
+  ok('seal-contracts');
+  assert.match(ok('publish'), /0 new, 2 new versions, 0 unchanged/);
+  assert.deepEqual(await references('1'), ref('1'));
+  assert.deepEqual(await references('2'), ref('2'));
+  const registered = await versions();
+  assert.equal(registered.length, 4);
+  assert.equal(readFileSync(api, 'utf8'), asyncapi);
+  assert.match(ok('publish'), /0 new, 0 new versions, 2 unchanged/);
+  assert.deepEqual(await versions(), registered);
+  // An incomplete reference must not publish the changed payload first.
+  writeFileSync(schema, JSON.stringify(payload({ another: { type: 'string' } })));
+  writeFileSync(api, asyncapi.replace('provider.changed.v1.schema.json', 'provider.missing.v1.schema.json'));
+  ok('seal-contracts');
+  const missing = run('publish');
+  assert.equal(missing.status, 2, missing.stdout + missing.stderr);
+  assert.match(missing.stderr, /Refers to a schema that is not published/);
+  assert.deepEqual(await versions(), registered);
+  assert.deepEqual(await references('2'), ref('2'));
+});
+
 test('Sealed code-first GraphQL re-exports preserve the registered version, consumer lock and deployment gates', async (t) => {
   assert.equal(registry.REGISTRY_URL, 'http://127.0.0.1:8070', 'Only use the disposable integration registry.');
   assert.equal(process.env.KEYCLOAK_REALM_URL, 'http://localhost:8180/realms/platform');

@@ -1357,6 +1357,46 @@ test('Code-first OpenAPI comparison ignores only representation changes', async 
   assert.ok(!sameContent({ ...old, content: 'x-number: 0.1' }, { ...equivalent, content: '{x-number: 0.1}' }));
 });
 
+test('AsyncAPI registry references use parsed values instead of source spelling', async () => {
+  const { schemaRefs } = await import(pathToFileURL(join(dirname(realpathSync(cli)), 'lib/specs.js')).href);
+  const a = '../json-schema/provider.changed.v1.schema.json', b = '../json-schema/provider.updated.v1.schema.json';
+  const header = 'asyncapi: 3.0.0\n';
+  const forms = [
+    `components:\n  messages:\n    Changed:\n      payload:\n        $ref: ${a}\n`,
+    `components:\n  messages:\n    Changed:\n      payload:\n        '$ref': '${a}'\n`,
+    `components:\n  messages:\n    Changed:\n      payload:\n        $ref: "${a}"\n`,
+    `components: {messages: {Changed: {payload: {$ref: ${a}}}}}\n`,
+    `channels: {changed: {messages: {m: {payload: {schemaFormat: 'application/schema+json;version=draft-07', schema: {$ref: "${a}"}}}}}}\n`,
+  ];
+  for (const text of forms) assert.deepEqual(schemaRefs(header + text), [a], text);
+  const doc = { asyncapi: '3.0.0', components: { messages: {
+    // A named message or schema field can have the same name as a reserved keyword.
+    examples: { payload: { $ref: a }, examples: [{ payload: { $ref: '../json-schema/decoy.json' } }] },
+    default: { payload: { type: 'object', properties: { examples: { $ref: b }, default: { $ref: a } },
+      example: { $ref: '../json-schema/example.json' } } },
+    Alias: { $ref: '#/components/messages/examples' },
+  } }, 'x-data': { $ref: '../json-schema/extension.json' }, description: '$ref: ../json-schema/prose.json' };
+  assert.deepEqual(schemaRefs(JSON.stringify(doc)), [a, b]);
+  assert.deepEqual(schemaRefs(header + '# $ref: ../json-schema/comment.json\n' + forms[0]), [a]);
+  assert.deepEqual(schemaRefs(header + 'components: { messages: { a: { $ref: "#/components/messages/Other" } } }\n'), []);
+});
+
+test('A sealed event export with a missing reference stops before registry mutation', async (t) => {
+  const { run, home, calls } = await fixture(t);
+  for (const dir of ['specs/json-schema', 'specs/asyncapi']) mkdirSync(join(home, dir), { recursive: true });
+  writeFileSync(join(home, 'ojak.yaml'), 'service: provider\n');
+  writeFileSync(join(home, 'specs/json-schema/provider.changed.v1.schema.json'), JSON.stringify({ type: 'object', properties: { id: { type: 'string' } } }));
+  writeFileSync(join(home, 'specs/asyncapi/provider.yaml'), 'asyncapi: 3.0.0\ninfo: {title: Provider, version: 1.0.0, contact: {name: Fixture}}\nchannels:\n  changed:\n    address: commerce.provider.changed.v1\n    description: Fixture\n    messages: {Changed: {$ref: "#/components/messages/Changed"}}\noperations:\n  publishChanged: {action: send, channel: {$ref: "#/channels/changed"}}\ncomponents:\n  messages:\n    Changed:\n      name: commerce.provider.changed.v1\n      contentType: application/json\n      bindings: {kafka: {key: {type: string, description: id}}}\n      payload: {$ref: "../json-schema/provider.missing.v1.schema.json"}\n');
+  writeFileSync(join(home, 'ojak-contracts.yaml'), 'contracts:\n  - {artifactId: commerce.provider.changed.v1, owner: provider, type: JSON, path: specs/json-schema/provider.changed.v1.schema.json, source: code-first, exporter: fixture@1}\n  - {artifactId: provider-asyncapi, owner: provider, type: ASYNCAPI, path: specs/asyncapi/provider.yaml, source: code-first, exporter: fixture@1}\n');
+  const git = async (...args) => new Promise((resolve, reject) => execFile('git', ['-C', home, '-c', 'user.email=fixture@example.invalid', '-c', 'user.name=Fixture', ...args], (err, out) => err ? reject(err) : resolve(out.trim())));
+  await git('init', '-q'); await git('commit', '--allow-empty', '-qm', 'fixture');
+  const seal = await run(home, 'seal-contracts'); assert.equal(seal.code, 0, seal.stderr);
+  const missing = await run(home, 'publish');
+  assert.equal(missing.code, 2, missing.stdout + missing.stderr);
+  assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token')), JSON.stringify(calls));
+  assert.match(missing.stderr, /Refers to a schema that is not published: \.\.\/json-schema\/provider\.missing\.v1\.schema\.json/);
+});
+
 test('Code-first GraphQL comparison ignores only GraphQL ignored characters', async () => {
   const { sameContent } = await import(pathToFileURL(join(dirname(realpathSync(cli)), 'lib/specs.js')).href);
   const old = { type: 'GRAPHQL', content: '"""\nStatus\n  details\n"""\ntype Query { status(format: String = "short"): String! count: Int }' };
