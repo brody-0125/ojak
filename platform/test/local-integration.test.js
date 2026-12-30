@@ -1014,3 +1014,98 @@ test('OpenAPI meaning parameter override: consumer-specific impact', async (t) =
   assert.equal(getUser.breaks, false);
   assert.equal(postUser.breaks, false);
 });
+
+test('REST search uses effective parameters across CLI, MCP and portal', async (t) => {
+  const { home, env, run, calls } = await fixture(t);
+  mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+  mkdirSync(join(home, 'platform'));
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: provider\nlanguage: typescript\noutput: src\n');
+  const parameter = (required, description, at = 'query') => ({
+    name: 'q', in: at, required, description, schema: { type: 'string' },
+  });
+  const old = parameter(true, 'shadowedsoleword'), next = parameter(false, 'newsoleword');
+  const ref = (name) => ({ $ref: '#/components/parameters/' + name });
+  const operation = (operationId, parameters) => ({
+    operationId, ...(parameters && { parameters }), responses: { 200: { description: 'OK',
+      content: { 'application/json': { schema: { type: 'object', properties: {
+        value: { type: 'string', description: 'responseonlyword' },
+      } } } } } },
+  });
+  const duplicate = operation('duplicate', [parameter(true, 'replacementphrase')]);
+  duplicate.requestBody = { required: true, content: { 'application/json': { schema: {
+    type: 'object', required: ['note'], properties: { note: { type: 'string', description: 'bodyonlyword' } },
+  } } } };
+  writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify({
+    openapi: '3.1.0', info: { title: 'Fixture', version: '1.0.0' },
+    components: { parameters: { Required: old, Optional: next } },
+    paths: {
+      '/shared': { parameters: [old], post: operation('optional', [next]), get: operation('inherited') },
+      '/duplicate': { parameters: [old], post: duplicate },
+      '/refs': { parameters: [ref('Required')], post: operation('referenced', [ref('Optional')]) },
+      '/locations': { parameters: [old], post: operation('locations', [parameter(true, 'headerphrase', 'header')]) },
+      '/required': { parameters: [next], post: operation('required', [old]) },
+    },
+  }));
+  const client = new Client({ name: 'effective-parameter-search', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], cwd: home, env }));
+  t.after(() => client.close());
+  const inputs = {
+    optional: [], inherited: ['query q'], duplicate: ['query q', 'body note'], referenced: [],
+    locations: ['query q', 'header q'], required: ['query q'],
+  };
+  const queries = {
+    fixture: Object.keys(inputs),
+    shadowedsoleword: ['inherited', 'locations', 'required'],
+    newsoleword: ['optional', 'referenced'],
+  };
+  const failures = [];
+  let checks = 0;
+  const check = (label, actual, expected) => {
+    checks++;
+    if (!isDeepStrictEqual(actual, expected)) failures.push({ label, actual, expected });
+  };
+  for (const mode of ['any', 'query']) {
+    for (const [query, names] of Object.entries(queries)) {
+      const args = mode === 'any' ? ['--any', query] : [query];
+      const result = await run(home, 'search', ...args, '--owner', 'provider', '--json');
+      assert.equal(result.code, 0, result.stderr);
+      const report = JSON.parse(result.out);
+      const mcp = await client.callTool({ name: 'search_contracts', arguments: {
+        owner: 'provider', ...(mode === 'any' ? { anyOf: [[query]] } : { query }),
+      } });
+      assert.equal(mcp.isError ?? false, false, JSON.stringify(mcp));
+      assert.deepEqual(mcp.structuredContent, report);
+      const rows = new Map(report.results.map((row) => [row.name, row]));
+      assert.ok([...rows.keys()].every((name) => Object.hasOwn(inputs, name)));
+      for (const name of Object.keys(inputs))
+        check(mode + ':' + query + ':' + name, rows.has(name) ? rows.get(name).inputs ?? [] : null,
+          names.includes(name) ? inputs[name] : null);
+      if (mode === 'any') for (const row of report.results) assert.deepEqual(row.fields, ['value']);
+    }
+  }
+  // The portal search index shares the same shape; its displayed parameters
+  // already use effective declarations and must agree with that index.
+  const { loadCatalog } = await import('../lib/catalog.js');
+  const { portalData } = await import('../lib/portal.js');
+  const { answer } = await import('../lib/portal-api.js');
+  const snapshot = portalData(loadCatalog(home));
+  for (const [query, names] of Object.entries(queries)) {
+    const response = await answer(snapshot, {}, '/search', new URLSearchParams({ q: query, type: 'operation' }));
+    assert.equal(response.status, 200);
+    const actual = JSON.parse(response.body).items.map((row) => row.name).sort();
+    check('portal:' + query, actual, [...names].sort());
+  }
+  for (const row of snapshot.apis) {
+    const required = row.parameters.filter((p) => p.required).map((p) => p.in + ' ' + p.name);
+    check('portal parameters:' + row.operation, required, inputs[row.operation].filter((p) => !p.startsWith('body ')));
+  }
+  for (const [term, names] of [['bodyonlyword', ['duplicate']], ['responseonlyword', Object.keys(inputs)]]) {
+    const result = await run(home, 'search', term, '--owner', 'provider', '--json');
+    assert.equal(result.code, 0, result.stderr);
+    check('body/response:' + term, JSON.parse(result.out).results.map((r) => r.name).sort(), [...names].sort());
+  }
+  assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token')));
+  console.log('Effective parameter search checks: ' + (checks - failures.length) + '/' + checks);
+  assert.deepEqual(failures, []);
+});
