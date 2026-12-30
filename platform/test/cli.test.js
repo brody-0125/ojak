@@ -164,6 +164,61 @@ test('mock registers GraphQL-only and JSON-event-only catalogs in the local stac
   }
 });
 
+test('Sealed code-first GraphQL re-exports preserve the registered version, consumer lock and deployment gates', async (t) => {
+  assert.equal(registry.REGISTRY_URL, 'http://127.0.0.1:8070', 'Only use the disposable integration registry.');
+  assert.equal(process.env.KEYCLOAK_REALM_URL, 'http://localhost:8180/realms/platform');
+  assert.equal(process.env.OJAK_CLIENT_ID, 'ojak-ci');
+  const root = mkdtempSync(`${tmpdir()}/ojak-graphql-codefirst-`), group = `test-graphql-codefirst-${randomUUID()}`;
+  t.after(async () => { try { await dropGroups(group); } finally { rmSync(root, { recursive: true, force: true }); } });
+  const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.email=fixture@example.invalid', '-c', 'user.name=Fixture', ...args], { encoding: 'utf8' }).trim();
+  git('init', '-q');
+  for (const dir of ['specs/graphql', 'provider', 'consumer']) mkdirSync(`${root}/${dir}`, { recursive: true });
+  writeFileSync(`${root}/provider/ojak.yaml`, 'service: provider\n');
+  writeFileSync(`${root}/consumer/ojak.yaml`, 'service: consumer\nlanguage: typescript\noutput: src\nuses:\n  provider:\n    graphql: consumer/read.graphql\n');
+  writeFileSync(`${root}/consumer/read.graphql`, 'query Read { status }\n');
+  const file = `${root}/specs/graphql/provider.graphql`;
+  const original = '"Status" type Query { status: String! count: Int }\n';
+  writeFileSync(file, original);
+  git('add', '.'); git('commit', '-qm', 'schema first');
+  let pipeline = 1;
+  const run = (...args) => spawnSync(process.execPath, [`${SOURCE}platform/ojak.js`, ...args], {
+    cwd: root, encoding: 'utf8', timeout: 20000, env: {
+      PATH: process.env.PATH, HOME: root, XDG_CACHE_HOME: `${root}/cache`, NODE_OPTIONS: '--dns-result-order=ipv4first',
+      CI: 'true', GITHUB_SHA: git('rev-parse', 'HEAD'), GITHUB_RUN_ID: String(pipeline),
+      REGISTRY_URL: registry.REGISTRY_URL, REGISTRY_GROUP: group, KEYCLOAK_REALM_URL: process.env.KEYCLOAK_REALM_URL,
+      OJAK_CLIENT_ID: 'ojak-ci', OJAK_CLIENT_SECRET: process.env.OJAK_CLIENT_SECRET,
+    },
+  });
+  const ok = (...args) => { const r = run(...args); assert.equal(r.status, 0, args.join(' ') + '\n' + r.stdout + r.stderr); return r.stdout; };
+  const versions = () => registry.every(`/search/versions?groupId=${group}&orderby=globalId&order=asc`, 'versions');
+  const gate = () => JSON.parse(ok('can-i-deploy', 'consumer', '--env', 'prod', '--json'));
+  assert.match(ok('publish'), /1 new, 0 new versions, 0 unchanged/);
+  ok('update', 'consumer'); ok('record-deploy', 'all', '--env', 'prod', '--revision', 'schema-first');
+  const lock = `${root}/consumer/ojak.lock.json`, baselineLock = readFileSync(lock, 'utf8');
+  const baselineVersions = await versions();
+  const baselineGate = gate(), baselineSearch = JSON.parse(ok('search', '--json'));
+  assert.deepEqual([baselineGate.verdict, baselineGate.checked], ['COMPATIBLE', 1]);
+  writeFileSync(`${root}/ojak-contracts.yaml`, 'contracts:\n  - {artifactId: provider-graphql, owner: provider, type: GRAPHQL, path: specs/graphql/provider.graphql, source: code-first, exporter: fixture@1}\n');
+  git('add', 'ojak-contracts.yaml'); git('commit', '-qm', 'declare source'); pipeline++;
+  writeFileSync(file, '# Exported schema\n"Status"\ntype Query {\n status: String!,\n count: Int\n}\n');
+  ok('seal-contracts');
+  assert.doesNotMatch(ok('check'), /specs in this repository differ|new versions are available/);
+  assert.match(ok('publish'), /0 new, 0 new versions, 1 unchanged/);
+  assert.match(ok('propose', 'equivalent'), /No spec differs from the published contracts/);
+  assert.deepEqual(await versions(), baselineVersions);
+  assert.deepEqual(JSON.parse(ok('search', '--json')), baselineSearch);
+  ok('update', 'consumer'); assert.equal(readFileSync(lock, 'utf8'), baselineLock);
+  ok('record-deploy', 'provider', '--env', 'prod', '--revision', 'code-first');
+  const record = await registry.api('GET', `/groups/${group}-deployments/artifacts/prod.provider/versions/branch=latest/content`);
+  assert.deepEqual((typeof record === 'string' ? JSON.parse(record) : record).running.map((r) => [r.revision, r.provides]), [['code-first', { 'provider-graphql': '1' }]]);
+  assert.deepEqual(gate(), baselineGate);
+  writeFileSync(file, 'type Query { count: Int }\n'); ok('seal-contracts');
+  const broken = run('can-i-deploy', 'provider', '--env', 'prod', '--json');
+  assert.equal(broken.status, 1, broken.stdout + broken.stderr);
+  assert.equal(JSON.parse(broken.stdout).verdict, 'INCOMPATIBLE');
+  assert.deepEqual(await versions(), baselineVersions);
+});
+
 test('Sealed code-first OpenAPI re-exports preserve versions, generated clients and deployment gates in the disposable registry', async (t) => {
   assert.equal(registry.REGISTRY_URL, 'http://127.0.0.1:8070', 'Only use the disposable integration registry.');
   assert.equal(process.env.KEYCLOAK_REALM_URL, 'http://localhost:8180/realms/platform');

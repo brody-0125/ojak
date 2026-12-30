@@ -33,7 +33,7 @@ import { requireJava } from '../tools.js';
 import { parameters } from '../parameters.js';
 import { forLanguage } from '../contracts/shapes.js';
 import { branches, objectFields } from '../contracts/unions.js';
-import { codeFirstOpenapi, sameContent, serverUrl } from '../specs.js';
+import { codeFirstComparable, sameContent, serverUrl } from '../specs.js';
 import { newer, VERSION } from '../version.js';
 import { parsed as parse } from '../yamldoc.js';
 
@@ -652,7 +652,7 @@ export async function checkGenerated(catalog, p) {
     else if (!p.lock.contracts[id]) problems.push(`Generated code is missing: ${id}`);
     else if (p.lock.contracts[id].sha256 !== contracts[id].sha256) {
       const localContract = catalog.byId.get(id), locked = p.lock.contracts[id];
-      if (codeFirstOpenapi(localContract) && locked.version) {
+      if (codeFirstComparable(localContract) && locked.version) {
         try {
           const published = await fetchContract(id, locked.version);
           if (locked.sha256 === sha(canonical(published)) && sameContent(published, localContract)) continue;
@@ -671,7 +671,7 @@ export async function checkGenerated(catalog, p) {
       else {
         const published = await fetchContract(id, version), localContract = catalog.byId.get(id);
         if (sha(canonical(published)) !== contracts[id].sha256 &&
-            !(codeFirstOpenapi(localContract) && sameContent(published, localContract))) local.push(id);
+            !(codeFirstComparable(localContract) && sameContent(published, localContract))) local.push(id);
       }
     } catch { /* 위의 설명 */ }
   }

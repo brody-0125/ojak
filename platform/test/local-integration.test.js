@@ -1357,6 +1357,56 @@ test('Code-first OpenAPI comparison ignores only representation changes', async 
   assert.ok(!sameContent({ ...old, content: 'x-number: 0.1' }, { ...equivalent, content: '{x-number: 0.1}' }));
 });
 
+test('Code-first GraphQL comparison ignores only GraphQL ignored characters', async () => {
+  const { sameContent } = await import(pathToFileURL(join(dirname(realpathSync(cli)), 'lib/specs.js')).href);
+  const old = { type: 'GRAPHQL', content: '"""\nStatus\n  details\n"""\ntype Query { status(format: String = "short"): String! count: Int }' };
+  const equivalent = { type: 'GRAPHQL', authored: { source: 'code-first' }, content: '\uFEFF# Exported schema\n"""\n    Status\n      details\n"""\ntype Query {\n  status( format: String = "short" ): String!, # comment\n  count: Int\n}' };
+  assert.ok(sameContent(old, equivalent));
+  assert.ok(sameContent(equivalent, old));
+  assert.ok(!sameContent(old, { ...equivalent, authored: { source: 'schema-first' } }));
+  for (const content of [
+    equivalent.content.replace('Status', 'Other'),
+    equivalent.content.replace('"short"', '"long"'),
+    equivalent.content.replace('String!,', 'String,'),
+    equivalent.content.replace('count: Int', 'count: Float'),
+    equivalent.content.replace('count: Int', 'count: Int @deprecated(reason: "old")'),
+    '"""\nStatus\n  details\n""" type Query { count: Int status(format: String = "short"): String! }',
+    'type Query {',
+  ]) assert.ok(!sameContent(old, { ...equivalent, content }), content);
+});
+
+test('A sealed GraphQL re-export keeps the registered consumer lock and deployment version', async (t) => {
+  const { run, runWithEnv, home, state, env, calls } = await fixture(t);
+  mkdirSync(join(home, 'specs/graphql'), { recursive: true });
+  mkdirSync(join(home, 'consumer'));
+  writeFileSync(join(home, 'ojak.yaml'), 'service: example\n');
+  writeFileSync(join(home, 'consumer/ojak.yaml'), 'service: consumer\nlanguage: typescript\noutput: src\nuses:\n  example:\n    graphql: consumer/read.graphql\n');
+  writeFileSync(join(home, 'consumer/read.graphql'), 'query Read { status }\n');
+  const original = '"Status" type Query { status: String! count: Int }';
+  const file = join(home, 'specs/graphql/example.graphql');
+  state.graphql = original;
+  state.graphqlImpact = { published: true };
+  state.exactVersionLookup = true;
+  writeFileSync(file, original);
+  const git = async (...args) => new Promise((resolve, reject) => execFile('git', ['-C', home, '-c', 'user.email=fixture@example.invalid', '-c', 'user.name=Fixture', ...args], (err, out) => err ? reject(err) : resolve(out.trim())));
+  await git('init', '-q'); await git('commit', '--allow-empty', '-qm', 'initial');
+  const update = await run(home, 'update', 'consumer');
+  assert.equal(update.code, 0, update.stderr + update.out);
+  const lock = join(home, 'consumer/ojak.lock.json'), first = readFileSync(lock, 'utf8');
+  assert.equal(JSON.parse(first).contracts['example-graphql'].version, '1');
+  writeFileSync(join(home, 'ojak-contracts.yaml'), 'contracts:\n  - {artifactId: example-graphql, owner: example, type: GRAPHQL, path: specs/graphql/example.graphql, source: code-first, exporter: fixture@1}\n');
+  writeFileSync(file, '# exported by fixture\n"Status"\ntype Query {\n status: String!,\n count: Int\n}\n');
+  const ci = { CI: 'true', GITHUB_SHA: await git('rev-parse', 'HEAD'), GITHUB_RUN_ID: '123' };
+  assert.equal((await runWithEnv(home, ci, 'seal-contracts')).code, 0);
+  const check = await runWithEnv(home, ci, 'check', 'consumer');
+  assert.equal(check.code, 0, check.stderr + check.out);
+  const misleadingNotice = /not published|new versions are available|specs in this repository differ/i.test(check.out);
+  assert.equal(readFileSync(lock, 'utf8'), first);
+  const lookup = await new Promise((resolve, reject) => execFile(process.execPath, ['--input-type=module', '-e', `import { contracts, versionOfContent } from ${JSON.stringify(pathToFileURL(join(dirname(realpathSync(cli)), 'lib/registry.js')).href)}; console.log(await versionOfContent(contracts(process.argv[1])[0]));`, join(home, 'specs')], { cwd: home, env: { ...env, ...ci }, timeout: 20000 }, (err, out, stderr) => err ? reject(new Error(stderr || err.message)) : resolve(out.trim())));
+  assert.deepEqual({ misleadingNotice, lookup }, { misleadingNotice: false, lookup: '1' });
+  assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token') || path.endsWith('/versions')));
+});
+
 test('A sealed OpenAPI re-export keeps the registered consumer lock and deployment version', async (t) => {
   const { run, runWithEnv, home, state, calls, env } = await fixture(t);
   mkdirSync(join(home, 'specs/openapi'), { recursive: true });
