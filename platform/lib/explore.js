@@ -34,17 +34,31 @@ const restItems = (doc) => Object.entries(doc.paths).flatMap(([path, item]) => M
   name: item[m].operationId, address: `${m.toUpperCase()} ${path}`, summary: short(item[m].summary ?? item[m].description),
   ...(item[m]['x-allowed-callers'] && { restricted: true, allowedCallers: item[m]['x-allowed-callers'] }), ...(item[m]['x-draft'] && { notImplemented: true, reviewers: item[m]['x-draft'] }), ...(item[m].deprecated && { deprecated: true }),
 })));
-const graphqlItems = (content, portal = false) => {
+const graphqlItems = (content, portal = false, includeRootKind = portal) => {
   const schema = buildSchema(content);
   return (portal ? ['query', 'mutation', 'subscription'] : ['query', 'mutation']).flatMap((kind) => {
     const type = schema.getRootType(kind);
-    return Object.values(type?.getFields() ?? {}).map((f) => ({ name: f.name, address: `${type.name}.${f.name}: ${f.type}`, summary: short(f.description), ...(portal && { rootKind: kind }), ...(f.deprecationReason != null && { deprecated: true }) }));
+    return Object.values(type?.getFields() ?? {}).map((f) => ({ name: f.name, address: `${type.name}.${f.name}: ${f.type}`, summary: short(f.description), ...(includeRootKind && { rootKind: kind }), ...(f.deprecationReason != null && { deprecated: true }) }));
   });
 };
+const qualifiedGraphql = (item) => item.address.split(':', 1)[0];
+const graphqlIdentity = (item) => `${item.rootKind}.${item.name}`;
+function graphqlUsageNames(available) {
+  const counts = new Map();
+  for (const item of available) counts.set(item.name, (counts.get(item.name) ?? 0) + 1);
+  return new Map(available.map((item) => [graphqlIdentity(item), counts.get(item.name) > 1 ? qualifiedGraphql(item) : item.name]));
+}
+function matchGraphqlField(available, operation) {
+  const matches = available.filter((item) => item.name === operation || qualifiedGraphql(item) === operation);
+  if (matches.length > 1) fail(`Ambiguous GraphQL field ${shortened(operation)}. Use one of: ${matches.map(qualifiedGraphql).join(', ')}`);
+  return matches[0];
+}
+const graphqlFieldChoices = (available) => [...new Set(available.flatMap((item) => [item.name, qualifiedGraphql(item)]))];
+
 /** 계약 하나가 담은 API, 이벤트, 조회 항목 */
-function items(catalog, c, portal = false) {
+function items(catalog, c, portal = false, includeRootKind = portal) {
   if (c.type === 'OPENAPI') return restItems(catalog.docs.get(c.artifactId));
-  if (c.type === 'GRAPHQL') return graphqlItems(c.content, portal);
+  if (c.type === 'GRAPHQL') return graphqlItems(c.content, portal, includeRootKind);
   const topic = catalog.topics.get(c.artifactId);
   return [{ name: c.artifactId, address: `topic ${c.artifactId}`, summary: short(topic?.purpose ?? topic?.message?.summary) }];
 }
@@ -55,7 +69,7 @@ const shapeOf = (catalog, c, item) => {
 };
 
 /** 호출할 서비스가 이 항목을 지금 쓸 수 있는지, 이미 쓰는지 */
-function standing(catalog, caller, c, item) {
+function standing(catalog, caller, c, item, rootKind) {
   if (!caller) return {};
   const project = catalog.local(caller);
   if (c.type === 'OPENAPI') {
@@ -65,7 +79,10 @@ function standing(catalog, caller, c, item) {
     const access = project && serverOnly(doc, project, [item.name]).length ? 'needs-bff' : c.owner !== caller && restricted(op, caller) ? 'needs-permission' : project || c.owner === caller ? 'ok' : undefined;
     return { ...(access && { access }), ...(project?.apis.some((a) => a.id === c.artifactId && a.operations.includes(item.name)) && { used: true }) };
   }
-  if (c.type === 'GRAPHQL') return project?.queries.some((q) => q.id === c.artifactId) && queried(c, { files: useOf(catalog, project, c.artifactId).queries })?.operations.includes(item.name) ? { used: true } : {};
+  if (c.type === 'GRAPHQL') {
+    if (!project?.queries.some((q) => q.id === c.artifactId)) return {};
+    return selections(c.content, useOf(catalog, project, c.artifactId).queries, true).has(graphqlIdentity({ ...item, rootKind })) ? { used: true } : {};
+  }
   return project?.consumes?.includes(c.artifactId) ? { used: true } : {};
 }
 
@@ -77,10 +94,11 @@ const keyOf = (item) => (item.id === item.name ? item.id : `${item.id} ${item.na
 const unpublished = (catalog, c) => kindOf(c.type) === 'event' && !catalog.topics.get(c.artifactId)?.owner;
 
 /** 검색할 API, 이벤트, 조회 항목. 포털의 검색 색인도 이 목록으로 만든다. */
-export const entries = (catalog, { kind, owner, portal = false } = {}) => catalog.contracts.filter((c) => c.type !== 'ASYNCAPI' && !unpublished(catalog, c) && (!kind || kindOf(c.type) === kind) && (!owner || c.owner === owner)).flatMap((c) => items(catalog, c, portal).map((item) => {
+export const entries = (catalog, { kind, owner, portal = false } = {}) => catalog.contracts.filter((c) => c.type !== 'ASYNCAPI' && !unpublished(catalog, c) && (!kind || kindOf(c.type) === kind) && (!owner || c.owner === owner)).flatMap((c) => items(catalog, c, portal, true).map((item) => {
   let text, shaped;
   const shape = () => (shaped ??= shapeOf(catalog, c, item)), body = () => (text ??= `${[...shape().fields, ...shape().request].flat().join(' ').toLowerCase()} ${shape().text}`);
-  return entry({ id: c.artifactId, kind: kindOf(c.type), owner: c.owner, ...item }, body, { shape, c });
+  const { rootKind, ...visible } = item;
+  return entry({ id: c.artifactId, kind: kindOf(c.type), owner: c.owner, ...(portal ? item : visible) }, body, { shape, c, rootKind });
 }));
 
 /**
@@ -95,14 +113,14 @@ export function search(catalog, { query = '', any, kind, owner, caller, limit, o
   const row = (x, words, fields) => {
     const { inputs, leaves, fields: response, request, truncated } = x.shape();
     const matched = matchedFields([...response, ...request], words);
-    return { ...x.item, ...(inputs.length && { inputs }), ...(matched.length && { matched }), ...(fields && leaves.length && { fields: leaves }), ...(truncated && { truncated }), ...standing(catalog, caller, x.c, x.item) };
+    return { ...x.item, ...(inputs.length && { inputs }), ...(matched.length && { matched }), ...(fields && leaves.length && { fields: leaves }), ...(truncated && { truncated }), ...standing(catalog, caller, x.c, x.item, x.rootKind) };
   };
   if (outline) {
     // 전체를 훑는 목록이라 이름과 요약만 계약마다 묶는다. 필드는 찾은 뒤 any나 get_contract로 읽는다.
     const list = all.toSorted((a, b) => keyOf(a.item).localeCompare(keyOf(b.item))).slice(offset, limit ? offset + limit : undefined);
     const contracts = new Map();
     for (const x of list) {
-      const { id, kind, owner, name, summary } = x.item, { access, used } = standing(catalog, caller, x.c, x.item);
+      const { id, kind, owner, name, summary } = x.item, { access, used } = standing(catalog, caller, x.c, x.item, x.rootKind);
       const tags = [access && access !== 'ok' && access, used && 'already used', x.item.notImplemented && 'not implemented', x.item.deprecated && 'deprecated'].filter(Boolean);
       const found = contracts.get(id) ?? contracts.set(id, { id, kind, owner, operations: [] }).get(id);
       found.operations.push(`${name}: ${summary}${tags.length ? ` [${tags.join(', ')}]` : ''}`);
@@ -112,7 +130,7 @@ export function search(catalog, { query = '', any, kind, owner, caller, limit, o
   if (any?.length) {
     // 점수가 같으면 caller가 지금 부를 수 있는 것이 먼저고, 곧 없어질 것은 나중이다.
     const last = (x) => Number(Boolean(x.item.deprecated));
-    const state = new Map(), blocked = (x) => state.get(x) ?? state.set(x, Number(/^needs/.test(standing(catalog, caller, x.c, x.item).access))).get(x);
+    const state = new Map(), blocked = (x) => state.get(x) ?? state.set(x, Number(/^needs/.test(standing(catalog, caller, x.c, x.item, x.rootKind).access))).get(x);
     const seen = new Map(), matchedAnywhere = new Set();
     const groups = any.map((terms) => {
       const words = terms.map((w) => w.trim().toLowerCase()).filter(Boolean);
@@ -172,11 +190,9 @@ async function read(open, { id, operation, version }) {
   if (c.type === 'GRAPHQL') {
     const available = graphqlItems(c.content);
     if (!operation) return { ...base, operations: available };
-    const qualified = (item) => item.address.split(':', 1)[0];
-    const matches = available.filter((item) => item.name === operation || qualified(item) === operation);
-    if (!matches.length) await known([...new Set(available.flatMap((item) => [item.name, qualified(item)]))]);
-    if (matches.length > 1) fail(`Ambiguous GraphQL field ${shortened(operation)}. Use one of: ${matches.map(qualified).join(', ')}`);
-    const [match] = matches, [rootName] = qualified(match).split('.');
+    const match = matchGraphqlField(available, operation);
+    if (!match) await known(graphqlFieldChoices(available));
+    const [rootName] = qualifiedGraphql(match).split('.');
     return { ...base, operations: [match], format: 'graphql', content: graphqlPart(c.content, rootName, match.name) };
   }
   // 검색 결과는 이벤트의 이름을 ID로 적으므로 같은 값은 받는다.
@@ -203,9 +219,9 @@ function graphqlPart(content, rootName, name) {
 const used = (record, id, api) => (api ? (api.fields && Object.keys(api.fields).length ? api.fields : undefined) : record.uses?.events?.[id]);
 
 /** 적은 필드 가운데 하나라도 읽는 서비스만 남긴다. 필드를 모두 쓴다고 적었거나 적지 않은 서비스는 실제로 읽는지 알 수 없다. */
-function readersOf(c, operation, fields, users) {
+function readersOf(c, operation, fields, users, graphqlItem) {
   if (kindOf(c.type) !== 'event' && !operation) fail('Give the operation together with fields');
-  const { leaves: known, truncated } = c.type === 'GRAPHQL' ? graphqlShape(c, operation) : { leaves: leaves((c.type === 'OPENAPI' ? responseSchema(c, operation) : eventSchema(c)) ?? {}) };
+  const { leaves: known, truncated } = c.type === 'GRAPHQL' ? graphqlShape(c, graphqlItem.name, graphqlItem.rootKind) : { leaves: leaves((c.type === 'OPENAPI' ? responseSchema(c, operation) : eventSchema(c)) ?? {}) };
   for (const field of fields) if (!truncated && !known.some((path) => under(path, field))) fail(`This field is not in the spec: ${shortened(field)}.${fieldHint(field, known)} Available fields: ${known.join(', ')}`, undefined, 'NOT_FOUND', c.artifactId);
   const reads = ({ fields: declared }) => { const list = kindOf(c.type) === 'event' ? declared : declared?.[operation]; return !Array.isArray(list) ? 'unknown' : list.some((f) => fields.some((field) => under(f, field) || under(field, f))) ? 'yes' : 'no'; };
   const all = users.map((u) => ({ ...u, reads: reads(u) }));
@@ -222,25 +238,32 @@ function eitherFields(a, b, before = [], after = []) {
 }
 
 /** 배포한 쿼리가 부르는 조회와 고른 필드. REST의 선언과 같은 모양이다. */
-function queried(c, use) {
+function queried(c, use, names) {
   if (!use?.files?.length) return undefined;
-  const found = selections(c.content, use.files);
+  const found = new Map([...selections(c.content, use.files, true)].map(([key, fields]) => [names.get(key) ?? key, fields]));
   return { operations: [...found.keys()], fields: Object.fromEntries(found) };
 }
 
 /** 배포 기록과 구독 선언에서 이 계약을 쓰는 서비스를 찾는다. fields를 주면 그 응답 필드나 이벤트 필드를 하나라도 읽는 서비스만 찾는다. */
 export async function users(catalog, { id, operation, fields, env = PRODUCTION }) {
   const c = need(catalog, id), found = new Map();
+  const available = c.type === 'GRAPHQL' ? graphqlItems(c.content, true) : undefined;
+  const names = available && graphqlUsageNames(available);
+  const graphqlItem = available && operation ? matchGraphqlField(available, operation) : undefined;
+  if (available && operation) {
+    if (!graphqlItem) unknownApi(id, operation, graphqlFieldChoices(available));
+    operation = names.get(graphqlIdentity(graphqlItem));
+  }
   for (const r of [...(await deployed(env)).values()].flat()) {
     if (!r.consumes[id]) continue;
-    const api = c.type === 'GRAPHQL' ? queried(c, r.uses?.queries?.find((q) => q.id === id)) : r.uses?.apis.find((a) => a.id === id);
+    const api = c.type === 'GRAPHQL' ? queried(c, r.uses?.queries?.find((q) => q.id === id), names) : r.uses?.apis.find((a) => a.id === id);
     if (operation && api && !api.operations.includes(operation)) continue;
     // 같은 서비스라도 계약 버전이 다르면 따로 보여 준다.
     const key = `${r.service} ${r.consumes[id]}`, same = found.get(key);
     if (same) {
       same.revisions.push(r.revision);
       same.fields = eitherFields(same.fields, used(r, id, api), same.operations, api?.operations);
-      if (api) same.operations = [...new Set([...same.operations, ...api.operations])];
+      if (api) same.operations = [...new Set([...(same.operations ?? []), ...api.operations])];
       continue;
     }
     found.set(key, { service: r.service, revisions: [r.revision], deployedVersion: r.consumes[id], ...(api && { operations: api.operations }), ...(used(r, id, api) && { fields: used(r, id, api) }) });
@@ -250,11 +273,11 @@ export async function users(catalog, { id, operation, fields, env = PRODUCTION }
     if (known.length) known.forEach((u) => { u.purpose = s.purpose; }); else found.set(s.service, { service: s.service, purpose: s.purpose });
   }
   // 스펙에서 이미 지웠어도 배포된 서비스가 쓰고 있으면 보여 준다.
-  if (operation && !(c.type === 'OPENAPI' && found.size) && !items(catalog, c).some((i) => i.name === operation)) unknownApi(id, operation, items(catalog, c).map((i) => i.name));
+  if (!available && operation && !(c.type === 'OPENAPI' && found.size) && !items(catalog, c).some((i) => i.name === operation)) unknownApi(id, operation, items(catalog, c).map((i) => i.name));
   const asked = operation && c.type === 'OPENAPI' ? Object.values(catalog.docs.get(id).paths).flatMap((methods) => Object.values(methods)).find((op) => op?.operationId === operation) : undefined;
   const allowed = c.type !== 'OPENAPI' ? [] : operation ? [...(asked?.['x-allowed-callers'] ?? [])].sort() : consumers(c, catalog.contracts);
   const all = [...found.values()].sort((a, b) => a.service.localeCompare(b.service)).map(({ service, ...rest }) => { const team = owningTeam(catalog, service, policy.approval.services); return { service, ...(team && { team }), ...rest }; });
-  return { id, env, owner: c.owner, ...(fields?.length ? readersOf(c, operation, fields, all) : { users: all }), allowedCallers: allowed };
+  return { id, env, owner: c.owner, ...(fields?.length ? readersOf(c, operation, fields, all, graphqlItem) : { users: all }), allowedCallers: allowed };
 }
 
 /** from으로 만든 코드가 to를 배포한 서비스와 통신할 때 생기는 문제를 찾는다. */

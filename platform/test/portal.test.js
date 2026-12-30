@@ -370,3 +370,21 @@ test('portal retains every nested GraphQL list dimension and disjoint consumer f
     assert.deepEqual(read(JSON.parse(response.body)), expected);
   }
 });
+
+test('GraphQL caller search keeps root-specific shape and usage', () => {
+  const schema = `schema { query: ReadRoot mutation: WriteRoot }
+    type ReadRoot { status: ReadStatus }
+    type WriteRoot { status: WriteStatus }
+    type ReadStatus { value: String }
+    type WriteStatus { success: Boolean }`;
+  const original = catalog.byId.get('display-graphql'), contract = { ...original, content: schema };
+  const file = 'root-search-fixture.graphql';
+  writeFileSync(w.root + '/' + file, 'query { status { value } }');
+  const project = { ...catalog.projects.find(p => p.name === 'app'), queries: [{ id: contract.artifactId, files: [file] }] };
+  const fixture = { ...catalog, contracts: [contract], byId: new Map(catalog.byId).set(contract.artifactId, contract), local: name => name === project.name ? project : catalog.local(name) };
+  const rows = search(fixture, { any: [['status']], kind: 'graphql', caller: project.name }).results;
+  assert.deepEqual(rows.map(row => [row.address, row.fields, row.used ?? false]).sort(), [
+    ['ReadRoot.status: ReadStatus', ['value'], true],
+    ['WriteRoot.status: WriteStatus', ['success'], false],
+  ]);
+});

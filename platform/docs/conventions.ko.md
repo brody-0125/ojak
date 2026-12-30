@@ -55,7 +55,7 @@
 | `ojak proposals --json` | `list_proposals` |
 | `ojak lint --json`, `ojak status --json`, `ojak show --versions --json` | 없음 |
 
-GraphQL 계약 조회(`ojak show`, `get_contract`)에서 루트 필드명이 중복되면 `Query.status`, `Mutation.status`처럼 스키마에 선언한 루트 타입명과 필드명을 `RootType.field` 형식으로 적습니다. 중복되지 않는 필드명은 기존처럼 사용할 수 있습니다.
+GraphQL 계약 및 소비자 조회(`ojak show`, `get_contract`, `ojak users`, `find_users`)에서 루트 필드명이 중복되면 `Query.status`, `Mutation.status`처럼 스키마에 선언한 루트 타입명과 필드명을 `RootType.field` 형식으로 적습니다. 중복되지 않는 필드명은 기존처럼 사용할 수 있습니다.
 
 - `safe`는 차단 사유를 찾지 못했을 때 `true`입니다. `can_i_deploy`에서는 `verdict`로 판정 결과를, `allowed`로 환경 정책에 따른 배포 허용 여부를 확인합니다.
 - `problems`는 달라진 곳의 목록이고, 항목마다 `path`, `message`, `level`이 있습니다. `level`이 `block`이면 `safe`가 `false`가 되고, `warn`은 `safe`를 바꾸지 않습니다.

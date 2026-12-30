@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { Client } from '@modelcontextprotocol/client';
-import { buildSchema, validateSchema } from 'graphql';
+import { buildSchema, parse, validate, validateSchema } from 'graphql';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
 const cli = process.env.OJAK_TEST_CLI ?? fileURLToPath(new URL('../ojak.js', import.meta.url));
@@ -42,6 +42,9 @@ async function fixture(t) {
     }
     if (state.mockCatalog && url.pathname.endsWith('/artifacts/mockfixture-openapi/versions/branch=latest')) return json({ name: 'ArtifactNotFoundException' }, 404);
     if (state.record && url.pathname.endsWith('/artifacts/prod.consumer/versions/branch=latest/content')) return json(state.record);
+    for (const [service, record] of Object.entries(state.records ?? {})) {
+      if (url.pathname.endsWith('/artifacts/prod.' + service + '/versions/branch=latest/content')) return json(record);
+    }
     if (state.graphql && url.pathname.endsWith('/artifacts/example-graphql')) return json({ artifactType: 'GRAPHQL', labels: { owner: 'example' } });
     if (state.graphql && url.pathname.endsWith('/artifacts/example-graphql/versions/1/content')) return res.writeHead(200, { 'content-type': 'text/plain' }).end(state.graphql);
     if (state.contract && url.pathname.endsWith('/artifacts/provider-openapi')) return json({ artifactType: 'OPENAPI', labels: { owner: 'provider' } });
@@ -707,4 +710,108 @@ test('CLI and MCP attribute nested GraphQL list paths to the recorded consumer',
     ['page', 'grid[][].other', [], ['consumer']],
   ]);
   assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token')));
+});
+
+async function graphqlConsumerFixture(t, readRoot = 'Query', writeRoot = 'Mutation') {
+  const { run, state, env, home, calls } = await fixture(t);
+  mkdirSync(join(home, 'specs/graphql'), { recursive: true });
+  mkdirSync(join(home, 'platform'));
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: example\nlanguage: typescript\noutput: src\n');
+  state.graphql = `schema { query: ${readRoot} mutation: ${writeRoot} }
+    type ${readRoot} { status: ReadStatus unique: Int page: Page }
+    type ${writeRoot} { status: WriteStatus changeOnly: Int }
+    type ReadStatus { shared: String value: String }
+    type WriteStatus { shared: String success: Boolean }
+    type Page { grid: [[ReadStatus!]!]! scalar: [[String]] }`;
+  writeFileSync(join(home, 'specs/graphql/example.graphql'), state.graphql);
+  const schema = buildSchema(state.graphql);
+  assert.deepEqual(validateSchema(schema), []);
+  const revision = (service, name, text, version = '1') => {
+    if (text) assert.deepEqual(validate(schema, parse(text)), []);
+    return { service, env: 'prod', revision: name, consumes: { 'example-graphql': version }, provides: {},
+      ...(text && { uses: { apis: [], events: {}, queries: [{ id: 'example-graphql', files: [{ file: 'status.graphql', text }] }] } }) };
+  };
+  const records = (running) => {
+    state.records = Object.fromEntries(Object.entries(running).map(([service, revisions]) => [service, { service, env: 'prod', running: revisions }]));
+    state.artifacts = { artifacts: Object.keys(running).map(service => ({ artifactId: 'prod.' + service })), count: Object.keys(running).length };
+  };
+  const client = new Client({ name: 'graphql-consumer-root', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], env, cwd: home }));
+  t.after(() => client.close());
+  const lookup = async (operation, field) => {
+    const cmd = await run(home, 'users', 'example-graphql', ...(operation ? [operation] : []), ...(field ? ['--fields', field] : []), '--env', 'prod', '--json');
+    const mcp = await client.callTool({ name: 'find_users', arguments: { id: 'example-graphql', ...(operation && { operation }), ...(field && { fields: [field] }), env: 'prod' } });
+    if (cmd.code === 0) assert.deepEqual(mcp.structuredContent, JSON.parse(cmd.out));
+    else assert.equal(mcp.isError, true, JSON.stringify(mcp));
+    return { cmd, mcp, result: cmd.code === 0 ? JSON.parse(cmd.out) : null };
+  };
+  t.after(() => assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token'))));
+  return { lookup, revision, records };
+}
+
+for (const [readRoot, writeRoot] of [['Query', 'Mutation'], ['ReadRoot', 'WriteRoot']]) {
+  test(`GraphQL consumer root identity (${readRoot}, ${writeRoot})`, async (t) => {
+    const { lookup, revision, records } = await graphqlConsumerFixture(t, readRoot, writeRoot);
+    records({
+      reader: [revision('reader', 'r1', 'query { alias: status { shared value } unique page { grid { value } scalar } }')],
+      writer: [revision('writer', 'w1', 'mutation { status { shared success } changeOnly }')],
+      both: [revision('both', 'b1', 'query Read { status { ...Fields } } mutation Write { status { success } } fragment Fields on ReadStatus { value }')],
+    });
+    const read = readRoot + '.status', write = writeRoot + '.status';
+    const failures = [];
+    const check = (label, actual, expected) => { try { assert.deepEqual(actual, expected); } catch { failures.push({ label, actual, expected }); } };
+    for (const [operation, field] of [['status', undefined], ['status', 'shared'], ['status', 'value'], ['status', 'success']]) {
+      const { cmd, mcp } = await lookup(operation, field);
+      check('ambiguous code ' + field, cmd.code, 2);
+      check('ambiguity selections ' + field, cmd.stderr.includes(read) && cmd.stderr.includes(write), true);
+      check('MCP ambiguity ' + field, mcp.isError, true);
+    }
+    for (const [operation, field, expected, notReading] of [
+      [read, undefined, [['both', null], ['reader', null]], undefined],
+      [write, undefined, [['both', null], ['writer', null]], undefined],
+      [read, 'value', [['both', 'yes'], ['reader', 'yes']], []],
+      [write, 'success', [['both', 'yes'], ['writer', 'yes']], []],
+      [read, 'shared', [['reader', 'yes']], ['both']],
+      [write, 'shared', [['writer', 'yes']], ['both']],
+      ['unique', undefined, [['reader', null]], undefined],
+      ['changeOnly', undefined, [['writer', null]], undefined],
+      ['page', 'grid[][].value', [['reader', 'yes']], []],
+      ['page', 'scalar', [['reader', 'yes']], []],
+    ]) {
+      const { result } = await lookup(operation, field);
+      check(operation + ':' + field, result?.users.map(u => [u.service, u.reads ?? null]), expected);
+      check(operation + ':' + field + ' notReading', result?.notReading, notReading);
+    }
+    const all = (await lookup()).result;
+    check('both roots field keys', all?.users.find(x => x.service === 'both')?.fields, { [read]: ['value'], [write]: ['success'] });
+    check('unique name retained', all?.users.find(x => x.service === 'reader')?.operations.includes('unique'), true);
+    assert.equal(failures.length, 0, JSON.stringify(failures, null, 2));
+  });
+}
+
+test('GraphQL consumer rolling revisions preserve unknown usage regardless of order', async (t) => {
+  const { lookup, revision, records } = await graphqlConsumerFixture(t);
+  const old = revision('rolling', 'old'), known = revision('rolling', 'new', 'query { status { value } page { scalar } }');
+  const failures = [];
+  for (const running of [[old, known], [known, old]]) {
+    records({ rolling: running });
+    for (const operation of ['Query.status', 'page', 'unique']) {
+      const field = operation === 'unique' ? undefined : operation === 'page' ? 'grid[][].value' : 'shared';
+      const { result, cmd } = await lookup(operation, field);
+      if (operation === 'unique') {
+        // A legacy revision without query declarations may use any operation.
+        assert.deepEqual(result?.users.map(u => [u.service, u.revisions]), [['rolling', ['old']]]);
+        continue;
+      }
+      const actual = result?.users.map(u => [u.service, [...u.revisions].sort(), u.reads]);
+      if (!isDeepStrictEqual(actual, [['rolling', ['new', 'old'], 'unknown']]) || !isDeepStrictEqual(result?.notReading, []))
+        failures.push({ operation, order: running.map(r => r.revision), actual, error: cmd.stderr });
+    }
+  }
+  records({ rolling: [old, revision('rolling', 'new', 'query { status { value } }', '2')] });
+  const { result } = await lookup('Query.status', 'value');
+  if (!isDeepStrictEqual(result?.users.map(u => [u.deployedVersion, u.reads]).sort(), [['1', 'unknown'], ['2', 'yes']]))
+    failures.push({ distinctVersions: result });
+  assert.equal(failures.length, 0, JSON.stringify(failures, null, 2));
 });
