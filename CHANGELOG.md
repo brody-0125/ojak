@@ -18,6 +18,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Reject non-boolean `x-client-policy.idempotent` values during REST client generation so that `"false"` cannot enable retries.
 - Refuse ambiguous JVM application placement during init rather than borrowing another application’s package; preserve an existing service manifest on repeated init.
 
 - Bind AsyncAPI relative schema references from parsed YAML or JSON, not source spelling. Preserve referenced payload version changes and reject missing targets before publication writes.

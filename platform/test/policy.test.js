@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stripTypeScriptTypes } from 'node:module';
+import { parse } from 'yaml';
+import { readOpenapi } from '../lib/overlay.js';
 import { LANGUAGES } from '../lib/languages/index.js';
 import { callPolicies, deployGate } from '../lib/policy.js';
 import { log, policyFetch, registerHeaderProvider, remote, RemoteError, signToken } from '../runtime/node/index.ts';
@@ -55,6 +57,47 @@ for (const [label, inherited, own, expected, hint, method] of [
 });
 test('consumer attempt override rejects a non-repeatable operation', () => {
   assert.throws(() => attempts(retryDoc([key(true)], [key(false)]), { create: { attempts: 3 } }), /could be processed twice/);
+});
+
+function overlaidRetryDoc(hint) {
+  const spec = retryDoc([], []);
+  spec.paths['/things'].get = { operationId: 'read', responses: { 200: { description: 'OK' } } };
+  const overlaid = JSON.stringify({
+    overlay: '1.0.0', info: { title: 'Retry hints', version: '1' }, extends: './fixture.yaml',
+    actions: [{ target: "$.paths['/things'].post", update: { 'x-client-policy': { idempotent: hint } } }],
+  });
+  return parse(readOpenapi('.', 'fixture.yaml', { source: JSON.stringify(spec), overlaid }).content);
+}
+
+for (const hint of ['false', 'true', 1, 0, {}, [], null]) {
+  test('reject non-boolean idempotency hint: ' + JSON.stringify(hint), () => {
+    const doc = overlaidRetryDoc(hint);
+    const error = /create.*fixture.*x-client-policy[.]idempotent.*boolean/;
+    assert.throws(() => attempts(doc), error);
+    assert.throws(() => attempts(doc, { create: { attempts: 3 } }), error);
+    assert.equal(callPolicies('fixture', doc, ['read'], {}, shared)[0].attempts, 2);
+  });
+}
+
+test('boolean overlay hints control retries on an unkeyed POST', async () => {
+  let calls = 0;
+  const server = createServer((req, res) => res.writeHead(++calls === 1 ? 503 : 201).end()).listen(0, '127.0.0.1');
+  await new Promise((resolve, reject) => server.once('listening', resolve).once('error', reject));
+  try {
+    const base = 'http://127.0.0.1:' + server.address().port;
+    for (const hint of [false, true]) {
+      calls = 0;
+      const rows = callPolicies('fixture', overlaidRetryDoc(hint), ['create'], {}, shared);
+      const { text } = LANGUAGES.typescript.policyFile({ places: {}, config: {} }, 'out', 'fixture', rows);
+      const { callPolicies: emitted } = await import('data:text/javascript,' + encodeURIComponent(stripTypeScriptTypes(text)));
+      const response = await policyFetch(base, emitted)(base + '/things', { method: 'POST' });
+      assert.equal(response.status, hint ? 201 : 503);
+      assert.equal(calls, hint ? 2 : 1);
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise((done) => server.close(done));
+  }
 });
 
 test('effective parameter policy reaches generated clients and local runtime, without changing sibling operations', async () => {
