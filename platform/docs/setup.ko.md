@@ -25,6 +25,7 @@ KAFKA_PASSWORD=temp-admin-kafka ojak send-event commerce.order.completed.v1
 - `--data`를 생략할 때만 예시를 사용합니다. `null`을 입력하면 계약에 맞는지 검사합니다. JSON 스키마가 허용하면 토픽 이름을 키로 쓰고 `null` 네 바이트를 보냅니다. Kafka 삭제 표식(tombstone)으로 보내지 않습니다.
 - Protobuf의 `string` 필드에는 JSON 문자열을 입력합니다. 예를 들어 `order_id`에는 `42`나 `{"value":"0042"}`가 아니라 `"0042"`를 입력합니다. 단일 필드에 `null`을 넣으면 해당 필드를 생략합니다. 배열 원소나 맵의 값에는 `null`을 쓸 수 없습니다.
 - Protobuf의 `bool` 필드에는 JSON 불리언 `true` 또는 `false`를 입력합니다. 예를 들어 `commerce.wms.outbound-shortage.v1`의 `continues`에는 문자열 `"false"`가 아니라 `false`를 입력합니다. 단일 필드에 `null`을 넣으면 해당 필드를 생략합니다. 배열 원소나 맵의 값에는 `null`을 쓸 수 없습니다.
+- Protobuf `float`와 `double`에는 숫자나 `"1.25e2"` 같은 십진수 문자열을 입력합니다. 반올림은 허용하지만, `1e39`처럼 `double`로 표현할 수 있어도 `float`의 범위를 넘는 값은 `float` 필드에 넣을 수 없습니다. 특수값은 `"NaN"`, `"Infinity"`, `"-Infinity"`로만 입력합니다. 단일 필드에 `null`을 넣으면 그 필드를 생략합니다. 배열 원소나 맵 값에는 `null`을 쓸 수 없습니다.
 - Protobuf `Timestamp`에는 `2026-01-02T12:04:05.123456789+09:00`처럼 `Z` 또는 UTC 오프셋을 명시한 RFC 3339 문자열을 입력합니다. CLI는 초 단위의 소수점 아래 아홉 자리까지 보존합니다. 단일 필드에 `null`을 넣으면 해당 필드를 생략합니다. 배열 원소나 맵의 값에는 `null`을 쓸 수 없습니다.
 - Protobuf 열거형에는 선언된 이름이나 지원하는 정수를 입력합니다. 예를 들어 `status`에는 `"STATUS_PICKNG"`나 `"1"`이 아니라 `"STATUS_PICKING"` 또는 `1`을 입력합니다. 단일 필드에 `null`을 넣으면 해당 필드를 생략합니다. CLI는 Kafka에 연결하기 전에 배열 원소와 맵의 값도 하나씩 확인합니다.
 - Protobuf의 32비트 정수 필드에는 해당 타입의 범위 안에서 정수를 입력합니다. 예를 들어 `commerce.wms.stock-adjusted.v1`의 `quantity_delta`에는 `1.0`과 `"1e2"`를 입력할 수 있지만 `1.5`와 `2147483648`은 입력할 수 없습니다. 값이 잘못되면 CLI는 Kafka에 연결하기 전에 필드 경로와 허용 범위를 알려 줍니다.
