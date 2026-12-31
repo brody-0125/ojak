@@ -27,6 +27,7 @@ KAFKA_PASSWORD=temp-admin-kafka ojak send-event commerce.order.completed.v1
 - It sends JSON and Protobuf events with the headers `ce_id`, `ce_type`, `ce_source` and `ce_time`. If the topic is missing, it creates the topic.
 - `--data <file>` sends the JSON in a file and `--data -` the JSON from standard input. A value that breaks the contract is not sent.
 - The CLI uses an example only when you omit `--data`. An explicit `null` must satisfy the contract. If the JSON schema allows it, the CLI sends the four bytes of `null` with the topic name as the key. This is not a Kafka tombstone.
+- Use JSON strings for Protobuf `string` fields. For example, set `order_id` to `"0042"`, not `42` or `{"value":"0042"}`. A singular `null` leaves the field unset. A repeated element or map value cannot be `null`.
 - For Protobuf `bool` fields, use JSON `true` or `false`. For example, set `continues` in `commerce.wms.outbound-shortage.v1` to `false`, not `"false"`. A singular `null` leaves the field unset. A repeated element or map value cannot be `null`.
 - For 32-bit Protobuf integer fields, use an integer within the field’s range. For example, `quantity_delta` in `commerce.wms.stock-adjusted.v1` accepts `1.0` and `"1e2"` but not `1.5` or `2147483648`. On invalid input, the CLI reports the field path and range before connecting to Kafka.
 - It stops if `KAFKA_BROKERS` is an address other than `localhost`, so that example events do not get into topics other people use.

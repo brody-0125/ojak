@@ -18,6 +18,8 @@
 
 ### 수정
 
+- `ojak send-event`가 Protobuf `string` 필드에 들어온 잘못된 값을 Kafka에 연결하기 전에 거부합니다. 서로 다른 객체를 같은 주문 ID와 키(`[object Object]`)로 변환하던 문제를 수정했습니다.
+
 - `ojak check`가 오류를 발견한 앱마다 해당 앱을 지정하는 복구 명령을 안내합니다. 다른 앱이나 공유 디렉터리에서 안내를 따라도 엉뚱한 앱의 잠금 파일을 갱신하지 않습니다.
 
 - `ojak send-event --data`에 `null`을 입력하면 예시로 대체하지 않고 계약에 맞는지 검사합니다. JSON 스키마가 허용하면 Kafka 삭제 표식(tombstone)이 아닌 `null` 네 바이트를 보냅니다.
