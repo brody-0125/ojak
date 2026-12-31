@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { deployReport } from '../lib/explore.js';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { apiChanges, canRead, newlyRequired, pairProblems, protoSchema, responseSchema, typeChanges } from '../lib/compatibility/compat.js';
 
@@ -668,6 +669,33 @@ test('Protobuf oneof is local to each nested message and terminates on recursion
 });
 
 for (const openapi of ['3.0.3', '3.1.1']) {
+  test(`OpenAPI ${openapi} compares response header schemas separately from body media types`, () => {
+    const contract = (headers, media = 'application/json') => ({ type: 'OPENAPI', content: JSON.stringify({
+      openapi, components: { headers: { Count: { required: true, ...body(text) } } },
+      paths: { '/x': { get: { operationId: 'x', responses: {
+        200: { description: 'ok', headers, content: { [media]: { schema: text } } },
+      } } } },
+    }) });
+    const compare = (after, before, expected) => {
+      const problems = pairProblems(after, before, use);
+      for (const result of [problems, apiChanges(after, before)]) {
+        assert.deepEqual(result.map(p => [p.level, p.path]), expected);
+      }
+      assert.equal(deployReport([{ contract: 'test-openapi', other: 'reader', problems }], 'api', 'prod').allowed,
+        !expected.some(([level]) => level === 'block'));
+    };
+    const before = contract({ 'X-Count': { $ref: '#/components/headers/Count' } });
+    const changed = contract({ 'x-count': { required: true, ...body({ type: 'integer' }) } });
+    const blocked = [['block', 'x response header X-Count']];
+    compare(changed, before, blocked);
+    compare(contract({ 'x-count': { required: true, ...body(text) } }), before, []);
+    compare(contract({ 'X-Count': { ...body(text) } }), before, blocked);
+    compare(contract({}), before, blocked);
+    compare(contract({}), contract({ 'Content-Type': { required: true, schema: text } }), []);
+    compare(contract({}), contract({ 'cOnTent-tYpe': { required: true, ...body(text) } }), []);
+    compare(contract({ 'Content-Type': { schema: text } }, 'text/csv'), contract({}), [['block', 'x response']]);
+  });
+
   test(`OpenAPI ${openapi} compares 2XX at explicit overrides on either side`, () => {
     const contract = (responses) => ({ type: 'OPENAPI', content: JSON.stringify({
       openapi, paths: { '/x': { get: { operationId: 'x', responses } } },

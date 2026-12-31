@@ -606,13 +606,16 @@ function requestProblems(id, p, c, now, built) {
 
 function responseProblems(id, status, response, known, now, built, fields) {
   const path = `${id} response`, found = [];
-  const headers = (r, doc) => new Map(Object.entries(r.headers ?? {}).map(([name, h]) => [name.toLowerCase(), { name, ...target(h, doc) }])), written = headers(response, now);
+  const headers = (r, doc) => new Map(Object.entries(r.headers ?? {})
+    .filter(([name]) => name.toLowerCase() !== 'content-type')
+    .map(([name, h]) => [name.toLowerCase(), { name, ...target(h, doc) }]));
+  const written = headers(response, now);
   for (const [key, h] of headers(known, built)) {
     const header = written.get(key), at = `${path} header ${h.name}`;
     if (!header) found.push(problem(at, h.required ? 'a required header is missing' : 'an optional header is missing', h.required ? 'block' : 'warn'));
     else {
       if (h.required && !header.required) found.push(problem(at, 'a required header became optional'));
-      found.push(...canRead(resolve(header.schema, now), resolve(h.schema, built), at));
+      found.push(...canRead(resolve(parameterSchema(header), now), resolve(parameterSchema(h), built), at));
     }
   }
   const read = mediaOf(known.content);
