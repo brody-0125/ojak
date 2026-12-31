@@ -22,6 +22,7 @@ KAFKA_PASSWORD=temp-admin-kafka ojak send-event commerce.order.completed.v1
 
 - JSON과 Protobuf 이벤트를 모두 보내고, `ce_id`, `ce_type`, `ce_source`, `ce_time` 헤더를 붙입니다. 토픽이 없으면 만듭니다.
 - `--data <파일>`은 파일의 JSON을, `--data -`는 표준 입력의 JSON을 보냅니다. 계약과 맞지 않는 값은 보내지 않습니다.
+- `--data`를 생략할 때만 예시를 사용합니다. `null`을 입력하면 계약에 맞는지 검사합니다. JSON 스키마가 허용하면 토픽 이름을 키로 쓰고 `null` 네 바이트를 보냅니다. Kafka 삭제 표식(tombstone)으로 보내지 않습니다.
 - Protobuf의 `bool` 필드에는 JSON 불리언 `true` 또는 `false`를 입력합니다. 예를 들어 `commerce.wms.outbound-shortage.v1`의 `continues`에는 문자열 `"false"`가 아니라 `false`를 입력합니다. 단일 필드에 `null`을 넣으면 해당 필드를 생략합니다. 배열 원소나 맵의 값에는 `null`을 쓸 수 없습니다.
 - Protobuf의 32비트 정수 필드에는 해당 타입의 범위 안에서 정수를 입력합니다. 예를 들어 `commerce.wms.stock-adjusted.v1`의 `quantity_delta`에는 `1.0`과 `"1e2"`를 입력할 수 있지만 `1.5`와 `2147483648`은 입력할 수 없습니다. 값이 잘못되면 CLI는 Kafka에 연결하기 전에 필드 경로와 허용 범위를 알려 줍니다.
 - `KAFKA_BROKERS`가 `localhost`가 아닌 주소를 가리키면 멈춥니다. 다른 사람이 쓰는 토픽에 예시 이벤트가 섞이지 않게 하기 위해서입니다.
