@@ -71,14 +71,14 @@ function inputProblems(before, after, path) {
     if (!was.isOneOf && is.isOneOf && !(previous.length === 1 && required(previous[0]))) {
       found.push(warn(at, 'input now requires exactly one non-null field. Check the values you send'));
     }
-    const { problems, inside } = fieldProblems(fields, is.getFields(), at);
+    const { problems, inside } = fieldProblems(fields, is.getFields(), at, was.isOneOf);
     found.push(...problems);
     if (!opened.has(was)) queue.push(...inside);
     opened.add(was);
   }
   return found;
 }
-function fieldProblems(old, now, path) {
+function fieldProblems(old, now, path, wasOneOf) {
   const problems = [], inside = [];
   for (const [name, field] of Object.entries(now)) {
     if (required(field) && !(old[name] && required(old[name]))) problems.push(block(`${path}.${name}`, 'the input became required'));
@@ -88,7 +88,13 @@ function fieldProblems(old, now, path) {
     if (!now[name]) problems.push(warn(at, 'this input is no longer accepted. Check whether you send it'));
     else if (!accepted(field.type, now[name].type)) (required(field) ? problems.push(block(at, `the input type changed from ${field.type} to ${now[name].type}`)) : problems.push(warn(at, `the input type changed from ${field.type} to ${now[name].type}. Check whether you send it`)));
     else {
-      if (itemsRequired(field.type, now[name].type)) problems.push(warn(at, `the input type changed from ${field.type} to ${now[name].type}. Check whether you send null in the list`));
+      // A default covers omission, not an explicit null. OneOf already ruled out null.
+      const losesNull = !wasOneOf && !isNonNullType(field.type) && isNonNullType(now[name].type) && now[name].defaultValue !== undefined;
+      const losesNullItems = itemsRequired(field.type, now[name].type);
+      if (losesNull) {
+        const extra = losesNullItems ? ' or null in the list' : '';
+        problems.push(warn(at, 'this input still allows omission but no longer accepts explicit null' + extra));
+      } else if (losesNullItems) problems.push(warn(at, `the input type changed from ${field.type} to ${now[name].type}. Check whether you send null in the list`));
       inside.push([getNamedType(field.type), getNamedType(now[name].type), at]);
     }
   }
