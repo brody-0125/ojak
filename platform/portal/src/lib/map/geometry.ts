@@ -17,6 +17,7 @@ export const TITLE = 20;
 
 /** 노드의 자리로 묶음과 전체 상자를 구한다. 노드를 끌어서 옮기면 다시 계산한다. */
 export function around(nodes: Placed['nodes']) {
+  if (!nodes.length) return { nodes, groups: [], box: { x: 0, y: 0, w: 1, h: 1 } };
   const cover = (list: Placed['nodes']): Box => {
     const x = Math.min(...list.map((n) => n.x - n.w / 2)),
       y = Math.min(...list.map((n) => n.y - n.h / 2));

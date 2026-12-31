@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Apply relation type and personal data filters to the selected message on the service map. An excluded message no longer adds its neighbors or appears in Mermaid exports.
+
 - Keep `ojak update` and `ojak check` scoped to the current service when its inferred name is `all`. Passing `all` explicitly still selects all services.
 
 - Detect incompatible OpenAPI responses when a provider removes an explicit status such as `200` and falls back to `2XX`. Type reports also show changes when a provider adds an override.

@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { rootFields, selectedFields } from '../lib/contracts/graphql.js';
+import { readFilter } from '../lib/filter.js';
 import { translator } from '../portal/src/i18n/translate.ts';
+import { around } from '../portal/src/lib/map/geometry.ts';
 import { graph, roleOf } from '../portal/src/lib/map/graph.ts';
 import { mermaid } from '../portal/src/lib/map/mermaid.ts';
 
@@ -72,6 +74,41 @@ test('AND와 OR를 섞은 필터로 관계를 고른다', () => {
   assert.deepEqual(ids(draw({ filter: only(is('team', 'front')), depth: 2 })), ['mail', 'order', 'stock', 'web']);
   // 카드를 고르면 서비스를 고르는 조건은 쓰지 않고, 관계를 고르는 조건만 쓴다.
   assert.deepEqual(ids(draw({ focus: 'order', filter: only(is('team', 'front'), is('type', 'event')) })), ['mail', 'order', 'stock']);
+});
+
+test('선택한 메시지가 필터에서 제외되면 이웃과 사용처가 없는 메시지도 그리지 않는다', () => {
+  const sample = { ...data, messages: [...data.messages, message('graphql', 'stock.page', 'stock', ['web'], { personal: true })] };
+  for (const m of sample.messages) {
+    for (const view of ['services', 'events', 'messages']) {
+      for (const depth of [1, 2, 3]) {
+        const at = (filter) => graph(sample, { view, depth, focus: m.id, filter, group: '' }, t);
+        for (const filter of [only(not('type', m.kind)), only(is('personal', !m.personal))]) {
+          assert.deepEqual(at(filter), { nodes: [], lines: [] }, [m.id, view, depth, JSON.stringify(filter)].join(' '));
+        }
+        const included = at(only(is('type', m.kind), is('domain', 'other'), not('team', 'a')));
+        assert.ok(ids(included).includes(m.id));
+        assert.ok(included.lines.every((l) => l.kind === m.kind));
+      }
+    }
+  }
+});
+
+test('선택 뒤에 적용한 필터와 주소에서 복원한 필터가 같은 관계를 표시하고 내보낸다', () => {
+  const selected = { focus: 'order.created', view: 'events', depth: 1 };
+  const original = draw(selected);
+  assert.equal(original.lines.length, 3);
+  for (const personal of [false, true]) {
+    const filter = only(is('personal', personal), any(is('team', 'other'), is('type', 'event')));
+    const current = draw({ ...selected, filter });
+    const url = new URLSearchParams({ ...selected, filter: JSON.stringify(filter) }).toString();
+    const query = new URLSearchParams(url);
+    const restored = draw({ focus: query.get('focus'), view: query.get('view'), depth: Number(query.get('depth')), filter: readFilter(query.get('filter')) });
+    assert.deepEqual(current, personal ? { nodes: [], lines: [] } : original);
+    assert.deepEqual(restored, current);
+    if (personal) assert.deepEqual(around(restored.nodes).box, { x: 0, y: 0, w: 1, h: 1 });
+    assert.equal(mermaid(restored), personal ? 'flowchart LR\n' : mermaid(original));
+  }
+  assert.deepEqual(lines(draw({ ...selected, focus: 'order', filter: only(is('type', 'api')) })), ['order stock api', 'web order api']);
 });
 
 test('Mermaid로 복사한 글에서 스펙의 글이 문법이 되지 않는다', () => {
