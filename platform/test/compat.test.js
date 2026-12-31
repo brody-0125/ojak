@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { deployReport } from '../lib/explore.js';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { apiChanges, canRead, newlyRequired, pairProblems, protoSchema, responseSchema, typeChanges } from '../lib/compatibility/compat.js';
+import { apiChanges, canRead, newlyRequired, operationSchemas, pairProblems, protoSchema, responseSchema, typeChanges } from '../lib/compatibility/compat.js';
 
 const event = (properties, required = []) => ({ type: 'object', properties, required });
 const text = { type: 'string' };
@@ -669,6 +669,29 @@ test('Protobuf oneof is local to each nested message and terminates on recursion
 });
 
 for (const openapi of ['3.0.3', '3.1.1']) {
+  test(`OpenAPI ${openapi} ignores reserved request header parameters after resolving references`, () => {
+    const param = (name, location = 'header') => ({ name, in: location, required: true, schema: text });
+    const contract = (shared, own) => ({ type: 'OPENAPI', content: JSON.stringify({
+      openapi, components: { parameters: { Auth: param('AUTHORIZATION') } },
+      paths: { '/x': { parameters: shared, get: { operationId: 'x', parameters: own,
+        responses: { 200: { description: 'ok' } } } } },
+    }) });
+    const before = contract([], []);
+    const after = contract([param('Accept')], [param('content-Type'), { $ref: '#/components/parameters/Auth' }]);
+    assert.deepEqual(operationSchemas(after, 'x').parameter, operationSchemas(before, 'x').parameter);
+    for (const [provider, consumer] of [[after, before], [before, after]]) {
+      const problems = pairProblems(provider, consumer, use);
+      assert.deepEqual(problems, []);
+      assert.deepEqual(apiChanges(provider, consumer), []);
+      assert.equal(deployReport([{ contract: 'test-openapi', other: 'reader', problems }], 'api', 'prod').allowed, true);
+    }
+    for (const input of [param('Accept-Encoding'), param('X-Authorization'), param('Accept', 'query')]) {
+      const provider = contract([], [input]);
+      assert.deepEqual(operationSchemas(provider, 'x').parameter.required, [input.name]);
+      assert.deepEqual(pairProblems(provider, before, use).map(p => p.level), ['block']);
+    }
+  });
+
   test(`OpenAPI ${openapi} compares response header schemas separately from body media types`, () => {
     const contract = (headers, media = 'application/json') => ({ type: 'OPENAPI', content: JSON.stringify({
       openapi, components: { headers: { Count: { required: true, ...body(text) } } },

@@ -18,6 +18,8 @@
 
 ### 수정
 
+- OpenAPI 호환성 검사에서 요청 헤더 파라미터로 선언한 `Accept`, `Content-Type`, `Authorization` 때문에 배포를 차단하던 문제를 수정했습니다. 인증 조건과 본문의 미디어 타입은 계속 확인합니다.
+
 - OpenAPI 호환성 검사에서 `content`로 정의한 응답 헤더의 스키마도 비교합니다. 응답 헤더 목록의 `Content-Type`은 무시하되 응답 본문의 미디어 타입은 계속 확인합니다.
 
 - `ojak send-event`에서 Protobuf `float`와 `double`에 잘못된 값이나 범위를 넘는 수를 입력하면 0, NaN 또는 무한대로 바뀌어 Kafka에 전송되기 전에 오류를 알립니다.

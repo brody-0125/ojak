@@ -8,7 +8,7 @@ import { keep, under } from '../contracts/fields.js';
 import { queryProblems, schemaTypeChanges } from '../contracts/graphql.js';
 import { unknownApi } from '../fail.js';
 import { branches, withoutCondition } from '../contracts/unions.js';
-import { anyType, isJson, jsonMedia, KINDS, pointed, successAt, successes, target } from '../contracts/openapi.js';
+import { anyType, ignoredHeaderParameter, isJson, jsonMedia, KINDS, pointed, successAt, successes, target } from '../contracts/openapi.js';
 
 const problem = (path, message, level = 'block') => ({ path: path || 'body', message, level });
 
@@ -560,7 +560,10 @@ function findOperation(doc, id) {
 }
 /** path에 적은 공통 파라미터와 components에 둔 요청, 응답, 파라미터까지 채운 API */
 function whole(doc, shared, op) {
-  const parameters = new Map([...(shared.parameters ?? []), ...(op.parameters ?? [])].map((p) => target(p, doc)).map((p) => [`${p.in}:${p.name}`, p]));
+  const parameters = new Map([...(shared.parameters ?? []), ...(op.parameters ?? [])]
+    .map((p) => target(p, doc))
+    .filter((p) => !ignoredHeaderParameter(p))
+    .map((p) => [`${p.in}:${p.name}`, p]));
   return { ...op, parameters: [...parameters.values()], requestBody: target(op.requestBody, doc), responses: Object.fromEntries(Object.entries(op.responses ?? {}).map(([status, r]) => [status, target(r, doc)])) };
 }
 const jsonBody = (content) => jsonMedia(content)?.[1].schema;

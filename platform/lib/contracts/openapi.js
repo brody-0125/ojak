@@ -12,6 +12,9 @@ export const pointed = (doc, ref) => (ref === '#' || ref.startsWith('#/') ? refK
 /** $ref를 끝까지 따라간 내용 */
 export const target = (node, root) => (node?.$ref ? target(pointed(root, node.$ref), root) : node);
 
+/** OpenAPI ignores these Parameter Objects, not the corresponding HTTP headers. */
+export const ignoredHeaderParameter = (p) => p.in === 'header' && /^(accept|content-type|authorization)$/i.test(p.name);
+
 /** Select operation parameters, replacing matching path declarations after resolving references. */
 export function effectiveParameters(doc, shared = [], own = []) {
   const written = own.map((p) => target(p, doc));

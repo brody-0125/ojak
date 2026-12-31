@@ -10,7 +10,7 @@ import { entries } from './explore.js';
 import { leaves } from './contracts/fields.js';
 import { rootFields, selections } from './contracts/graphql.js';
 import { mockUrl, URL_BASE, withExamples } from './mocks.js';
-import { effectiveParameters, jsonMedia, pointed } from './contracts/openapi.js';
+import { effectiveParameters, ignoredHeaderParameter, jsonMedia, pointed } from './contracts/openapi.js';
 import { privacyFields, privacyLevel } from './privacy.js';
 import { serverUrl } from './specs.js';
 import { fillAsyncapi } from './events/topicmodel.js';
@@ -127,11 +127,9 @@ function searchItems(catalog, { services, apis, graphql, events, teams, domains 
 /** 이 저장소의 프로젝트는 쿼리 파일의 경로를, 다른 저장소의 프로젝트는 배포 기록에 남긴 쿼리의 내용을 가진다. */
 const queriesOf = (catalog, project, id) => project.queries.filter((q) => q.id === id).flatMap((q) => q.files.map((file) => (typeof file === 'string' ? { text: readFileSync(`${catalog.root}/${file}`, 'utf8') } : file)));
 
-/** OpenAPI가 파라미터로 보지 않는 헤더 */
-const NOT_PARAMETERS = /^(accept|content-type|authorization)$/i;
 const example = (node) => Object.values(node?.examples ?? {})[0]?.value;
 /** 화면에서 값을 받을 파라미터. 스펙의 예시를 채운다. */
-const inputs = (op) => (op.parameters ?? []).filter((p) => p.in !== 'cookie' && !(p.in === 'header' && NOT_PARAMETERS.test(p.name))).map((p) => ({ name: p.name, in: p.in, required: Boolean(p.required) || p.in === 'path', value: String(example(p) ?? '') }));
+const inputs = (op) => (op.parameters ?? []).filter((p) => p.in !== 'cookie' && !ignoredHeaderParameter(p)).map((p) => ({ name: p.name, in: p.in, required: Boolean(p.required) || p.in === 'path', value: String(example(p) ?? '') }));
 /** 모의 서버에서 골라 받을 수 있는 응답. 고르지 않았을 때의 응답을 앞에 둔다. 순서는 seopdari/mock.js의 mainResponse와 같다. */
 function mockResponses(doc, op) {
   const order = [/^2\d\d$/, /^2xx$/i, /^3\d\d$/, /^default$/], rank = (name) => { const i = order.findIndex((o) => o.test(name)); return i < 0 ? order.length : i; };
