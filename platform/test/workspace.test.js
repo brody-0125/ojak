@@ -267,3 +267,59 @@ test('Check from a module is app-scoped while root and shared checks remain cons
     assert.match(result.stdout, /checkout: A generated file is missing/);
   }
 });
+
+function jvmApplications(t, language = 'java') {
+  const root = mkdtempSync(join(tmpdir(), 'ojak-jvm-apps-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const ext = language === 'java' ? 'java' : 'kt', put = (file, content) => {
+    mkdirSync(join(root, file, '..'), { recursive: true });
+    writeFileSync(join(root, file), content);
+  };
+  put('build.gradle', language === 'kotlin' ? 'plugins { id "org.jetbrains.kotlin.jvm" }\n' : '');
+  put('settings.gradle', "rootProject.name='two-apps'\ninclude ':checkout', ':billing', ':billing-out'\nproject(':checkout').projectDir=file('modules/checkout')\nproject(':billing').projectDir=file('modules/billing')\nproject(':billing-out').projectDir=file('modules/billing/out')\n");
+  for (const [name, pkg] of [['checkout', 'com.checkout.bootstrap'], ['billing', 'org.billing.bootstrap']]) {
+    put(`modules/${name}/build.gradle`, '');
+    const type = name === 'checkout' ? 'CheckoutApplication' : 'BillingApplication';
+    put(`modules/${name}/src/main/${language}/${type}.${ext}`, language === 'java' ? `package ${pkg}; public class ${type} {}\n` : `package ${pkg}\nclass ${type}\n`);
+  }
+  put('modules/billing/out/build.gradle', '');
+  return { root, put, run: (...args) => spawnSync(process.execPath, [repo + 'platform/ojak.js', 'init', '--service', 'billing', ...args], {
+    cwd: root, encoding: 'utf8', env: { ...process.env, OJAK_ROOT: root },
+  }), manifest: () => readFileSync(join(root, 'ojak.yaml'), 'utf8') };
+}
+
+test('JVM init refuses an ambiguous application root before creating any files', (t) => {
+  const w = jvmApplications(t);
+  const result = w.run();
+  assert.notEqual(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stderr + result.stdout, /modules\/billing.*modules\/checkout/);
+  assert.ok(!existsSync(join(w.root, 'ojak.yaml')));
+  assert.ok(!existsSync(join(w.root, 'AGENTS.md')));
+});
+
+for (const language of ['java', 'kotlin']) {
+  test(`JVM init requires a package for blank sibling modules in a multi-app ${language} build`, (t) => {
+    const w = jvmApplications(t, language);
+    const failed = w.run('--output', 'modules/billing/out');
+    assert.notEqual(failed.status, 0, failed.stdout + failed.stderr);
+    assert.match(failed.stderr + failed.stdout, /--package/);
+    assert.ok(!existsSync(join(w.root, 'ojak.yaml')));
+    const explicit = w.run('--output', 'modules/billing/out', '--package', 'org.billing.out');
+    assert.equal(explicit.status, 0, explicit.stdout + explicit.stderr);
+    assert.match(w.manifest(), /package: org\.billing\.out\.client/);
+    assert.match(w.manifest(), new RegExp(`output: modules/billing/out/src/main/${language}`));
+    assert.ok(!existsSync(join(w.root, 'modules/checkout/ojak.yaml')));
+    const saved = w.manifest();
+    const repeated = w.run();
+    assert.equal(repeated.status, 0, repeated.stdout + repeated.stderr);
+    assert.equal(w.manifest(), saved);
+  });
+}
+
+test('JVM init resolves a selected application source module without borrowing another namespace', (t) => {
+  const w = jvmApplications(t);
+  const result = w.run('--output', 'modules/billing');
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(w.manifest(), /package: org\.billing\.bootstrap\.client/);
+  assert.match(w.manifest(), /output: modules\/billing\/src\/main\/java/);
+});
