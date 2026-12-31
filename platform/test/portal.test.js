@@ -419,3 +419,34 @@ for (const openapi of ['3.0.3', '3.1.1']) {
     ]);
   });
 }
+
+for (const openapi of ['3.0.3', '3.1.1']) {
+  test(`OpenAPI ${openapi} history reads parameter content after applying overrides`, () => {
+    const param = schema => ({ name: 'ref', in: 'query', schema });
+    const query = (media, schema) => ({ name: 'ref', in: 'query', content: { [media]: { schema } } });
+    const header = { name: 'ref', in: 'header', schema: { type: 'string' } };
+    const doc = (input, type, shared = []) => ({ type: 'OPENAPI', content: JSON.stringify({
+      openapi, info: { title: 'example', version: '1' },
+      components: { parameters: { Input: input }, schemas: { Value: { type } } },
+      paths: { '/x': { parameters: shared, get: {
+        operationId: 'x', parameters: [header, { $ref: '#/components/parameters/Input' }],
+        responses: { 200: { description: 'OK' } },
+      } } },
+    }) });
+    const ref = { $ref: '#/components/schemas/Value' };
+    const baseline = changesBetween(doc(param(ref), 'string'), doc(param(ref), 'integer')).x;
+    assert.deepEqual(baseline.details, [{ part: 'parameter', kind: 'Changed', path: 'query:ref',
+      values: [{ name: 'type', before: 'string', after: 'integer' }] }]);
+    for (const media of ['application/json', 'application/vnd.test+json', 'text/plain']) {
+      const input = query(media, ref);
+      const before = doc(input, 'string', [param({ type: 'boolean' })]);
+      const after = doc(input, 'integer', [param({ type: 'boolean' })]);
+      assert.deepEqual(changesBetween(before, after).x, baseline);
+      assert.deepEqual(changesBetween(before, before), {});
+      const renamed = doc(query('application/xml', ref), 'string');
+      assert.deepEqual(changesBetween(before, renamed).x.details, []);
+    }
+    const empty = query('application/json', undefined);
+    assert.deepEqual(changesBetween(doc(empty, 'string'), doc(empty, 'string')), {});
+  });
+}
