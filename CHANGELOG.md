@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Detect incompatible OpenAPI responses when a provider removes an explicit status such as `200` and falls back to `2XX`. Type reports also show changes when a provider adds an override.
+
 - Block Protobuf changes that let a writer send multiple fields from the same subscriber `oneof`. The subscriber would keep only the last one.
 
 - `ojak send-event` now rejects invalid 32-bit Protobuf integers before connecting to Kafka instead of truncating fractions or wrapping values outside the field range.

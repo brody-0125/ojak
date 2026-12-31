@@ -714,13 +714,24 @@ function apiProblems(provider, consumer, operationIds, caller, fields = {}) {
     return [...(denied ? [problem(id, 'the caller is not approved')] : []), ...draftFieldProblems(id, p, c, now, built, caller, fields[id]), ...operationProblems(id, p, c, now, built, fields[id])];
   });
 }
+// Split a 2XX range only at explicit overrides in the other contract.
+// Compare the remaining range once, unless every status is already covered.
+function comparisonResponses(responses, other) {
+  const range = responses['2XX'];
+  if (!range) return successes(responses);
+  const codes = new Set([...Object.keys(responses), ...Object.keys(other)].filter(code => /^2\d\d$/.test(code)));
+  const pairs = [...codes].map(code => [code, responses[code] ?? range]);
+  if (codes.size < 100) pairs.push(['2XX', range]);
+  return pairs;
+}
+
 /** 경로 변수의 이름은 보내는 주소에 나오지 않는다. */
 const shapeOf = (path) => path.replace(/\{[^}]+\}/g, '{}');
 const placeOf = (path, name) => [...path.matchAll(/\{([^}]+)\}/g)].findIndex(([, one]) => one === name);
 function operationProblems(id, p, c, now, built, fields) {
   if (shapeOf(p.path) !== shapeOf(c.path) || p.method !== c.method) return [problem(id, `the address changed from ${c.method.toUpperCase()} ${c.path} to ${p.method.toUpperCase()} ${p.path}`)];
   const found = [...securityProblems(id, p, c, now, built), ...forSender([...parameterProblems(id, p, c, now, built), ...requestProblems(id, p, c, now, built)])];
-  const responses = successes(p.op.responses);
+  const responses = comparisonResponses(p.op.responses, c.op.responses);
   if (!responses.length && successes(c.op.responses).length) found.push(problem(`${id} response`, 'the API no longer declares a success response'));
   for (const [status, response] of responses) {
     const known = successAt(c.op.responses, status);
@@ -781,7 +792,7 @@ function apiTypeChanges(after, before) {
     if (!p) continue;
     for (const x of c.op.parameters) compare(`${op.operationId} parameter ${x.name}`, parameterSchema(x), parameterSchema(p.op.parameters.find((y) => y.in === x.in && sentName(y, p.path) === sentName(x, c.path)) ?? {}));
     compare(`${op.operationId} request`, jsonBody(c.op.requestBody?.content), jsonBody(p.op.requestBody?.content));
-    for (const [status, response] of successes(c.op.responses)) compare(`${op.operationId} response`, jsonBody(response.content), jsonBody(successAt(p.op.responses, status)?.content));
+    for (const [status, response] of comparisonResponses(c.op.responses, p.op.responses)) compare(`${op.operationId} response`, jsonBody(response.content), jsonBody(successAt(p.op.responses, status)?.content));
   }
   return found;
 }
