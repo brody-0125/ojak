@@ -17,24 +17,25 @@ import { spawnSync } from 'node:child_process';
 const all = contracts(), events = all.filter((c) => ['JSON', 'PROTOBUF'].includes(c.type));
 const send = (args, env, input) => spawnSync('node', [`${SOURCE}platform/ojak.js`, 'send-event', ...args], { cwd: SOURCE, input, encoding: 'utf8', env: { ...process.env, ...env } });
 
+const capture = (id, args, input) => spawnSync(process.execPath, [
+  '--experimental-test-module-mocks', '--import', new URL('./fixtures/capture-kafka.js', import.meta.url).href,
+  'platform/ojak.js', 'send-event', id, ...args,
+], { cwd: SOURCE, input, encoding: 'utf8' });
+
 for (const id of ['commerce.order.completed.v1', 'commerce.wms.outbound-shortage.v1']) {
   test('send-event uses the example only for omitted data: ' + id, (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'ojak-event-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     const file = join(dir, 'input.json');
     writeFileSync(file, 'null');
-    const run = (args, input) => spawnSync(process.execPath, [
-      '--experimental-test-module-mocks', '--import', new URL('./fixtures/capture-kafka.js', import.meta.url).href,
-      'platform/ojak.js', 'send-event', id, ...args,
-    ], { cwd: SOURCE, input, encoding: 'utf8' });
-    const example = run([]);
+    const example = capture(id, []);
     assert.equal(example.status, 0, example.stderr);
     const contract = events.find((c) => c.artifactId === id);
     const value = JSON.parse(example.stdout.slice(example.stdout.indexOf('\n') + 1));
     assert.deepEqual(example.stderr.match(/^(?:ADMIN|SEND .*)$/gm), ['ADMIN', 'SEND ' + encode(contract, value).toString('hex')]);
 
     for (const [path, input] of [[file], ['-', 'null'], ['-', '[]'], ['-', '{']]) {
-      const result = run(['--data', path], input);
+      const result = capture(id, ['--data', path], input);
       assert.equal(result.status, 2, result.stderr);
       assert.match(result.stderr, input === '{' ? /--data is not JSON/ : /must be (?:a JSON )?object/);
       assert.doesNotMatch(result.stderr, /^(ADMIN|SEND)/m);
@@ -185,4 +186,40 @@ test('send-event rejects a quoted boolean before connecting to Kafka', () => {
   assert.equal(result.status, 2, result.stderr);
   assert.match(result.stderr, /continues must be a boolean/);
   assert.doesNotMatch(result.stderr + result.stdout, /not-for-logs|connect to Kafka/);
+});
+
+test('send-event validates Protobuf strings before conversion', () => {
+  const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { string id = 1; repeated string ids = 2; map<string, string> labels = 3; }' };
+  const type = protobuf.parse(contract.content).root.lookupType('p.M');
+  const value = { id: '0042', ids: ['', '한글'], labels: { x: 'a,b' } };
+  assert.deepEqual(type.toObject(type.decode(encode(contract, value))), value);
+  assert.deepEqual(encode(contract, { id: null }), encode(contract, {}));
+  for (const bad of [42, false, ['a'], { value: 'private' }, null]) {
+    if (bad !== null) assert.throws(() => encode(contract, { id: bad }), /^Error: id must be a string$/);
+    assert.throws(() => encode(contract, { ids: ['a', bad] }), /^Error: ids\[1\] must be a string$/);
+    assert.throws(() => encode(contract, { labels: { secret: bad } }), /^Error: labels\[\*\] must be a string$/);
+  }
+});
+
+test('send-event rejects invalid WMS IDs before Kafka admin or send', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ojak-event-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'input.json');
+  writeFileSync(file, '{"order_id":{"value":"private"}}');
+  const id = 'commerce.wms.outbound-shortage.v1';
+  for (const [path, input, error] of [
+    [file, undefined, /order_id must be a string/],
+    ['-', '{"missing_lines":[{"sku_id":["private"]}]}', /missing_lines\[0\]\.sku_id must be a string/],
+  ]) {
+    const result = capture(id, ['--data', path], input);
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, error);
+    assert.doesNotMatch(result.stderr + result.stdout, /private|^(ADMIN|SEND)/m);
+  }
+  for (const key of ['A', 'B']) {
+    const result = capture(id, ['--data', '-'], JSON.stringify({ order_id: key }));
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes('key ' + key + ')'));
+    assert.match(result.stderr, /^SEND /m);
+  }
 });

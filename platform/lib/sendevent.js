@@ -46,7 +46,8 @@ function forProtobuf(type, value, numbers, at = '', label = 'The event') {
     const range = ranges.get(field.type);
     const one = (x, key) => {
       const path = at + name + (field.map ? '[*]' : field.repeated ? `[${key}]` : '');
-      if (x === null && !field.map && !field.repeated && (range || field.type === 'bool')) return null;
+      if (x === null && !field.map && !field.repeated && (range || field.type === 'bool' || field.type === 'string')) return null;
+      if (field.type === 'string' && typeof x !== 'string') fail(`${path} must be a string`);
       if (field.type === 'bool' && typeof x !== 'boolean') fail(`${path} must be a boolean`);
       if (range) {
         const [min, max] = range;
