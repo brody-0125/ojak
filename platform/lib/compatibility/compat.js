@@ -335,8 +335,29 @@ function sameKind(a, b) {
 /** readOnly 필드는 요청에, writeOnly 필드는 응답에 쓰지 않는다. */
 const hidden = (schema, strict) => [schema, ...(schema?.allOf ?? [])].some((s) => s?.[strict ? 'readOnly' : 'writeOnly'] === true);
 
+// A oneof belongs to one message. Only the grouping matters, not its name.
+const PROTO_ONEOFS = Symbol('Protobuf oneofs');
+function oneofProblems(writer, reader, path) {
+  if (!reader[PROTO_ONEOFS]) return [];
+  // Each independent tag is a separate choice. Members of one writer group cannot coexist.
+  const choices = new Map(Object.values(writer.properties ?? {}).map(field => [field['x-number'], field['x-number']]));
+  for (const [group, members] of writer[PROTO_ONEOFS] ?? []) {
+    for (const [, number] of members) if (choices.has(number)) choices.set(number, group);
+  }
+  const found = [];
+  for (const [group, members] of reader[PROTO_ONEOFS]) {
+    const shared = members.filter(([name, number]) => Object.hasOwn(reader.properties, name) && choices.has(number));
+    if (new Set(shared.map(([, number]) => choices.get(number))).size < 2) continue;
+    for (const [name] of shared) {
+      found.push(problem(path ? `${path}.${name}` : name, `the writer can send multiple members of oneof ${group}, but the reader keeps only the last one`));
+    }
+  }
+  return found;
+}
+
 function fieldsRead(w, r, path, seen, strict) {
-  const found = [], written = Object.fromEntries(Object.entries(w.properties ?? {}).filter(([, schema]) => !hidden(schema, strict)));
+  const found = oneofProblems(w, r, path);
+  const written = Object.fromEntries(Object.entries(w.properties ?? {}).filter(([, schema]) => !hidden(schema, strict)));
   for (const [name, schema] of Object.entries(r.properties ?? {})) {
     const at = path ? `${path}.${name}` : name;
     if (hidden(schema, strict)) {
@@ -516,7 +537,10 @@ export function protoSchema(text) {
       if (!node) throw Object.assign(new Error(`Unreadable Protobuf type: ${field.type} of ${type.name}.${field.name}`), { expected: true });
       return node instanceof protobuf.Enum ? { type: 'string', enum: Object.keys(node.values), 'x-numbers': node.values } : shape(node, [...parents, here]);
     };
+    const groups = type.oneofsArray.filter(group => group.fieldsArray.length > 1)
+      .map(group => [group.name, group.fieldsArray.map(field => [field.name, field.id])]);
     return here.value = { type: 'object', title: type.name, required: [],
+      ...(groups.length && { [PROTO_ONEOFS]: groups }),
       properties: Object.fromEntries(type.fieldsArray.map((f) => {
         const privacy = /@privacy (\w+)/.exec(f.comment ?? '')?.[1], value = one(f);
         return [f.name, { ...(f.map ? { type: 'object', additionalProperties: value, 'x-key': f.keyType } : f.repeated ? { type: 'array', items: value } : value), 'x-number': f.id, ...(privacy && { 'x-privacy': privacy }) }];
