@@ -149,6 +149,13 @@ export function graph({ services, messages, domains }: Data, s: State, t: Transl
   const visible = (m: Message) => s.view === 'messages' || (s.view === 'events' && m.kind === 'event');
   const unused = (m: Message) => !m.users.some((u) => u.service !== m.owner);
   const known = (ids: string[]) => ids.filter((id) => byId.has(id));
+  // 넓히면 다른 팀과 도메인의 서비스도 나와야 하므로 서비스를 고르는 조건을 뺀다. 제외한 팀과 도메인은 카드를 골랐을 때만 다시 나온다.
+  const { pairs, messages: usable } = fitting(
+    onlyConditions(s.filter, (x) => !isPlace(x) || (!s.focus && x.comparison === 'NOT_EQUALS')),
+  );
+  // 선택한 메시지가 관계 조건에 맞지 않으면 그 메시지에서 이웃을 찾지 않는다.
+  if (focused && !usable.includes(focused)) return { nodes: [], lines: [] };
+
   // 카드를 골랐으면 그 카드에서, 아니면 필터에 맞는 관계와 서비스에서 넓혀 간다. 관계를 고르는 조건이 있으면 남은 관계가 없는 서비스는 뺀다.
   // 쓰는 곳이 없는 메시지도 노드로 그리는 화면에서는 제공하는 서비스를 남긴다.
   const start = new Set(
@@ -162,10 +169,6 @@ export function graph({ services, messages, domains }: Data, s: State, t: Transl
             ...(conditionsOf(s.filter).every(isPlace) ? services.filter(fitsFilter(s.filter)).map((x) => x.id) : []),
           ]),
   );
-  // 넓히면 다른 팀과 도메인의 서비스도 나와야 하므로 서비스를 고르는 조건을 뺀다. 제외한 팀과 도메인은 카드를 골랐을 때만 다시 나온다.
-  const { pairs, messages: usable } = fitting(
-    onlyConditions(s.filter, (x) => !isPlace(x) || (!s.focus && x.comparison === 'NOT_EQUALS')),
-  );
   let near = start;
   if (narrowed(s))
     for (let i = s.focus && !focused ? 0 : 1; i < s.depth; i += 1) {
@@ -178,7 +181,7 @@ export function graph({ services, messages, domains }: Data, s: State, t: Transl
     }
   // 한 단계면 고른 것에 닿는 관계만, 그보다 멀면 보이는 서비스 사이의 관계를 모두 그린다.
   const wide = narrowed(s) && s.depth > 1;
-  const own = focused ? allPairs.filter((p) => p.message === focused) : s.focus ? [] : matched.pairs;
+  const own = focused ? pairs.filter((p) => p.message === focused) : s.focus ? [] : matched.pairs;
   const touches = (p: Pair) => !focused && Boolean(s.focus) && (p.from === s.focus || p.to === s.focus);
   const others = pairs.filter(
     (p) => p.message !== focused && near.has(p.from) && near.has(p.to) && (wide || touches(p)),
@@ -189,7 +192,7 @@ export function graph({ services, messages, domains }: Data, s: State, t: Transl
   const drawn = (m: Message) => m === focused || visible(m);
   const lonely = (m: Message) =>
     drawn(m) && unused(m) && near.has(m.owner) && (m === focused || wide || (!focused && start.has(m.owner)));
-  const candidates = [...(s.focus ? usable : matched.messages), ...(wide ? usable : []), ...(focused ? [focused] : [])];
+  const candidates = [...(s.focus ? usable : matched.messages), ...(wide ? usable : [])];
   const shown = [...new Set([...seen.map((p) => p.message).filter(drawn), ...candidates.filter(lonely)])];
   const domainOf = (id: string) => byId.get(id)?.domain,
     far = (a: string, b: string) => domainOf(a) !== domainOf(b),
