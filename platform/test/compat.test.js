@@ -632,3 +632,37 @@ test('Strict request tuple allOf branch permutations preserve compatibility', ()
   }
   assert.deepEqual(mismatches, []);
 });
+
+const messageContract = (fields) => ({ type: 'PROTOBUF', content: 'syntax="proto3"; package p; message M {' + fields + '}' });
+const choiceFields = 'string a=1; string b=2;';
+const independent = messageContract(choiceFields);
+const exclusive = messageContract('oneof choice {' + choiceFields + '}');
+const lost = (writer, reader, fields) => pairProblems(writer, reader, { fields })
+  .filter((p) => p.level === 'block' && p.message.includes('oneof')).map(p => p.path).sort();
+
+test('Protobuf oneof reports competing tag numbers only in the lossy direction', () => {
+  for (const fields of [undefined, 'all', ['b', 'a']]) assert.deepEqual(lost(independent, exclusive, fields), ['a', 'b']);
+  assert.deepEqual(pairProblems(independent, exclusive, { fields: ['a'] }), []);
+  assert.deepEqual(pairProblems(exclusive, independent), []);
+  assert.deepEqual(pairProblems(exclusive, exclusive), []);
+  assert.deepEqual(pairProblems(messageContract('oneof renamed {string b=2; string a=1;}'), exclusive), []);
+  assert.deepEqual(pairProblems(independent, messageContract('optional string a=1; optional string b=2;')), []);
+});
+
+test('Protobuf oneof tracks split groups, not group names or unrelated fields', () => {
+  const reader = messageContract('oneof choice {string a=1; string b=2; string c=3;} string d=4;');
+  const writer = messageContract('oneof choice {string a=1; string b=2;} oneof other {string c=3; string d=4;}');
+  assert.deepEqual(lost(writer, reader), ['a', 'b', 'c']);
+  assert.deepEqual(pairProblems(writer, reader, { fields: ['a', 'b', 'd'] }), []);
+  assert.deepEqual(lost(writer, reader, ['b', 'c']), ['b', 'c']);
+  assert.deepEqual(lost(messageContract('string a=1; string b=3;'), exclusive), []);
+  assert.ok(pairProblems(messageContract('string a=1; string b=3;'), exclusive).some(p => p.path === 'b' && p.level === 'block'));
+});
+
+test('Protobuf oneof is local to each nested message and terminates on recursion', () => {
+  const wrap = fields => messageContract('repeated Item lines=1; map<string, Item> tags=2; message Item {' + fields + ' Item child=3;}');
+  const writer = wrap(choiceFields), reader = wrap('oneof value {' + choiceFields + '}');
+  assert.deepEqual(lost(writer, reader), ['lines[].a', 'lines[].b', 'tags{}.a', 'tags{}.b']);
+  assert.deepEqual(lost(writer, reader, ['lines[].a', 'lines[].b']), ['lines[].a', 'lines[].b']);
+  assert.deepEqual(pairProblems(reader, reader), []);
+});

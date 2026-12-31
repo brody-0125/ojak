@@ -45,6 +45,18 @@ async function fixture(t) {
     for (const [service, record] of Object.entries(state.records ?? {})) {
       if (url.pathname.endsWith('/artifacts/prod.' + service + '/versions/branch=latest/content')) return json(record);
     }
+    if (state.protoImpact) {
+      const { id, content } = state.protoImpact;
+      if (url.searchParams.get('groupId') === 'local-tests') {
+        if (url.pathname.endsWith('/search/artifacts')) return json({ artifacts: [{ artifactId: id, artifactType: 'PROTOBUF', labels: { owner: 'mockfixture' } }], count: 1 });
+        if (url.pathname.endsWith('/search/versions')) return json({ versions: [{ artifactId: id, version: '1', globalId: 1, state: 'ENABLED', createdOn: '2026-01-01T00:00:00Z' }], count: 1 });
+      }
+      if (url.pathname.endsWith('/artifacts/' + id + '/versions/branch=latest/content')) return res.writeHead(200, { 'content-type': 'text/plain' }).end(content);
+      if (url.pathname.endsWith('/artifacts/' + id)) return json({ artifactType: 'PROTOBUF', labels: { owner: 'mockfixture' } });
+      if (url.pathname.endsWith('/artifacts/' + id + '/versions/branch=latest')) return json({ version: '1' });
+      if (url.pathname.endsWith('/artifacts/' + id + '/versions/1/content')) return res.writeHead(200, { 'content-type': 'text/plain' }).end(content);
+      if (req.method === 'POST' && url.searchParams.get('dryRun') === 'true' && url.pathname.endsWith('/artifacts/' + id + '/versions')) return json({ version: '2' });
+    }
     if (state.graphqlImpact && url.pathname.endsWith('/artifacts/example-graphql/versions/branch=latest')) return state.graphqlImpact.published ? json({ version: '1' }) : json({ name: 'ArtifactNotFoundException' }, 404);
     if (state.graphqlImpact && url.pathname.endsWith('/artifacts/example-graphql/versions/branch=latest/content')) return res.writeHead(200, { 'content-type': 'text/plain' }).end(state.graphql);
     if (state.graphqlImpact && req.method === 'POST' && url.searchParams.get('dryRun') === 'true' && (url.pathname.endsWith('/artifacts/example-graphql/versions') || url.pathname.endsWith('/groups/local-tests/artifacts'))) return json({ version: '2' });
@@ -1621,4 +1633,39 @@ const wrongApi: Promise<number[]> = api.getDates();
 `);
   assert.equal(readFileSync(spec, 'utf8'), source);
   assert.ok(calls.every(([method, path]) => method === 'GET' || path.endsWith('/protocol/openid-connect/token')), JSON.stringify(calls));
+});
+
+test('CLI and MCP block a Protobuf writer that can overwrite deployed oneof members', async (t) => {
+  const { run, home, state, env, calls } = await fixture(t);
+  const id = 'commerce.mockfixture.changed.v1', fields = 'string a=1; string b=2;';
+  const proto = body => 'syntax="proto3"; package commerce.mockfixture.v1; message Changed {' + body + '}';
+  mkdirSync(join(home, 'specs/proto/commerce/mockfixture/v1'), { recursive: true });
+  mkdirSync(join(home, 'platform'));
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: mockfixture\nlanguage: typescript\noutput: src\n');
+  writeFileSync(join(home, 'specs/proto/commerce/mockfixture/v1/changed.proto'), proto(fields));
+  state.protoImpact = { id, content: proto('oneof choice {' + fields + '}') };
+  const revision = (revision, selection) => ({
+    service: 'consumer', env: 'prod', revision, consumes: { [id]: '1' }, provides: {},
+    uses: { apis: [], events: selection ? { [id]: selection } : {}, queries: [] },
+  });
+  state.artifacts = { artifacts: [{ artifactId: 'prod.consumer' }], count: 1 };
+  state.record = { service: 'consumer', env: 'prod', running: [revision('both', ['a', 'b']), revision('one', ['a']), revision('all', 'all'), revision('unknown')] };
+  const result = await run(home, 'impact', '--env', 'prod', '--json');
+  assert.equal(result.code, 1, result.stderr + JSON.stringify(calls));
+  const report = JSON.parse(result.out), contract = report.contracts.find(c => c.id === id);
+  assert.ok(contract, JSON.stringify(report));
+  assert.equal(contract.registryViolations, undefined);
+  const users = Object.fromEntries(contract.users.map(u => [u.revision, u]));
+  assert.deepEqual(users.both.problems.filter(p => p.level === 'block').map(p => p.path).sort(), ['a', 'b']);
+  assert.equal(users.both.breaks, true);
+  assert.equal(users.one.breaks, false);
+  assert.equal(users.all.unsure, 'all');
+  assert.equal(users.unknown.unsure, 'undeclared');
+  assert.equal(report.safe, false);
+  const client = new Client({ name: 'proto-oneof-impact', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], env, cwd: home }));
+  t.after(() => client.close());
+  const mcp = await client.callTool({ name: 'check_impact', arguments: { env: 'prod' } });
+  assert.deepEqual(mcp.structuredContent, report, JSON.stringify(mcp.content));
 });

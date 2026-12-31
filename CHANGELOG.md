@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Block Protobuf changes that let a writer send multiple fields from the same subscriber `oneof`. The subscriber would keep only the last one.
+
 - `ojak send-event` now rejects invalid 32-bit Protobuf integers before connecting to Kafka instead of truncating fractions or wrapping values outside the field range.
 - Reject non-boolean `x-client-policy.idempotent` values during REST client generation so that `"false"` cannot enable retries.
 - Refuse ambiguous JVM application placement during init rather than borrowing another application’s package; preserve an existing service manifest on repeated init.
