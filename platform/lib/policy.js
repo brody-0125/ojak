@@ -22,6 +22,7 @@ const SAFE = ['get', 'head', 'put', 'delete'];
 function values(given, where, allowed = VALUES) {
   for (const [key, value] of Object.entries(given)) {
     if (!allowed.includes(key)) fail(`${where}: unknown value: ${key}. Allowed values: ${allowed.join(', ')}`);
+    if (key === 'idempotent' && typeof value !== 'boolean') fail(`${where}: x-client-policy.idempotent must be a boolean (true or false without quotes)`);
     if (VALUES.includes(key) && (!Number.isInteger(value) || value < 1)) fail(`${where}: ${key} is a whole number of 1 or more`);
   }
   return given;

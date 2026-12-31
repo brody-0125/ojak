@@ -64,6 +64,7 @@ uses:
 ```
 
 - Only requests that give the same result when sent again are retried: GET, HEAD, PUT, DELETE and requests with a required `Idempotency-Key` header after operation-level parameter overrides. Header names are matched without regard to case; ambiguous declarations of that header do not imply repeatability. A same-named query parameter does not qualify. For a POST that only reads, the provider writes `x-client-policy: { idempotent: true }`. Others are sent once.
+- Use an unquoted boolean for `x-client-policy.idempotent`. Set it to `false` to disable retries even for a GET. Omit the field to use the method and header rules. Client generation rejects strings such as `"false"`, numbers, lists, objects and explicit `null`.
 - Retries happen only on connection failure, timeout, 429, 502, 503 and 504. Waits vary slightly, and if `Retry-After` gives seconds, that long is waited. If waiting would exceed the total limit, the call fails at once.
 - If an exception exceeds the limits in `http.limits` (10 s, 3 attempts), no code is generated.
 - When the shared defaults change, `ojak check` reports it without failing. Run `ojak update` to apply the new values.
