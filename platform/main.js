@@ -10,6 +10,7 @@ import { overlayOf } from './lib/overlay.js';
 import { newerCommit, onDefaultBranch, requireOwner, SUPERSEDED } from './lib/ci.js';
 import { deployGate, policy, PRODUCTION } from './lib/policy.js';
 import { newer, VERSION } from './lib/version.js';
+import { workspaceTarget } from './lib/workspace.js';
 
 let command, args, options;
 /** 프로젝트 폴더나 그 안쪽 폴더에서 실행하면 서비스 이름을 적지 않아도 된다. 저장소 안에서 가장 가까운 ojak.yaml을 쓴다. */
@@ -344,9 +345,10 @@ const commands = {
   },
   async update() {
     const { generate, guidance } = await import('./lib/generation/codegen.js'), { exclusive } = await import('./lib/exclusive.js');
-    const source = sourceOf(options), name = args[0] ?? here() ?? 'all';
+    const source = sourceOf(options);
     const made = await exclusive(async () => {
       const catalog = await openCatalog({ proposal: options.proposal });
+      const name = args[0] ?? (catalog.workspace ? workspaceTarget(catalog.root, catalog.workspace, process.cwd()) : here() ?? 'all');
       const projects = name === 'all' ? catalog.projects.filter((p) => !p.external && p.language) : [catalog.project(name)];
       if (projects.some((p) => !p.language)) fail(`The ojak.yaml of ${name} has no language. Set the language to generate code`);
       if (!projects.length) return noService(catalog.root, 'There is no service to generate code for.') ?? [];
@@ -364,7 +366,8 @@ const commands = {
   },
   async check() {
     const { checkGenerated } = await import('./lib/generation/codegen.js'), { deprecatedUses } = await import('./lib/deployment/impact.js');
-    const catalog = await openCatalog({ locked: true }), name = args[0] ?? here() ?? 'all';
+    const catalog = await openCatalog({ locked: true });
+    const name = args[0] ?? (catalog.workspace ? workspaceTarget(catalog.root, catalog.workspace, process.cwd(), { checking: true }) : here() ?? 'all');
     (await import('./lib/readable.js')).requireReadable(catalog.own, catalog.docs);
     const projects = name === 'all' ? catalog.projects.filter((x) => !x.external) : [catalog.project(name)];
     requireOwner(projects.map((p) => p.name), { reading: true });

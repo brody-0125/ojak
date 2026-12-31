@@ -191,3 +191,79 @@ test('An invalid workspace is reported by the CLI before local generation', (t) 
   assert.ok(!existsSync(join(w.root, 'apps/shop/ojak.lock.json')));
   assert.ok(!existsSync(join(w.root, 'apps/shop/src')));
 });
+
+function workspaceCommands(t) {
+  const w = multiApp(t);
+  mkdirSync(join(w.root, 'platform'));
+  copyFileSync(repo + 'platform/policy.yaml', join(w.root, 'platform/policy.yaml'));
+  // No contracts or generator invocations are needed to test project selection.
+  w.put('backend/billing/api/ojak.yaml', 'service: billing\nlanguage: typescript\noutput: src/api\nconfiguration: none\n');
+  w.put('apps/shop/ojak.yaml', 'service: checkout\nlanguage: typescript\noutput: src/api\nconfiguration: none\n');
+  w.configure(w.yaml);
+  return { ...w, run: (dir, ...args) => spawnSync(process.execPath, [repo + 'platform/ojak.js', 'update', ...args, '--local'], {
+    cwd: join(w.root, dir), encoding: 'utf8', env: { ...process.env, OJAK_ROOT: w.root },
+  }) };
+}
+
+test('Update from a declared sibling module targets only its own application', (t) => {
+  const w = workspaceCommands(t);
+  const result = w.run('backend/billing/domain');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /billing:/);
+  assert.doesNotMatch(result.stdout, /checkout:/);
+  assert.ok(existsSync(join(w.root, 'backend/billing/api/ojak.lock.json')));
+  assert.ok(!existsSync(join(w.root, 'apps/shop/ojak.lock.json')));
+});
+
+test('Implicit update from shared and unassigned directories requires an explicit app', (t) => {
+  const w = workspaceCommands(t);
+  for (const dir of ['shared/client', 'build-logic', 'backend']) {
+    const result = w.run(dir);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr + result.stdout, /billing.*checkout/);
+  }
+  assert.ok(!existsSync(join(w.root, 'apps/shop/ojak.lock.json')));
+  assert.ok(!existsSync(join(w.root, 'backend/billing/api/ojak.lock.json')));
+  const selected = w.run('shared/client', 'checkout');
+  assert.equal(selected.status, 0, selected.stderr);
+  assert.match(selected.stdout, /checkout:/);
+  assert.doesNotMatch(selected.stdout, /billing:/);
+  assert.ok(existsSync(join(w.root, 'apps/shop/ojak.lock.json')));
+  assert.ok(!existsSync(join(w.root, 'backend/billing/api/ojak.lock.json')));
+});
+
+test('Overlapping app directory declarations require explicit selection instead of guessing', (t) => {
+  const w = workspaceCommands(t);
+  w.configure(w.yaml.replace('manifest: apps/shop/ojak.yaml', 'manifest: apps/shop/ojak.yaml\n    modules: [backend/billing]'));
+  const result = w.run('backend/billing/domain');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr + result.stdout, /billing.*checkout/);
+});
+
+test('Root update remains workspace-wide and explicit app paths stay stable', (t) => {
+  const w = workspaceCommands(t);
+  const root = w.run('.');
+  assert.equal(root.status, 0, root.stderr);
+  assert.match(root.stdout, /billing:/);
+  assert.match(root.stdout, /checkout:/);
+  const nested = w.run('apps/shop');
+  assert.equal(nested.status, 0, nested.stderr);
+  assert.match(nested.stdout, /checkout:/);
+  assert.doesNotMatch(nested.stdout, /billing:/);
+});
+
+test('Check from a module is app-scoped while root and shared checks remain conservative', (t) => {
+  const w = workspaceCommands(t);
+  w.put('apps/shop/ojak.lock.json', JSON.stringify({ contracts: {}, files: { 'src/api/missing.ts': 'missing' } }));
+  const check = (dir, ...args) => spawnSync(process.execPath, [repo + 'platform/ojak.js', 'check', ...args], {
+    cwd: join(w.root, dir), encoding: 'utf8', env: { ...process.env, OJAK_ROOT: w.root },
+  });
+  const selected = check('backend/billing/domain');
+  assert.equal(selected.status, 0, selected.stdout + selected.stderr);
+  assert.doesNotMatch(selected.stdout, /checkout: A generated file is missing/);
+  for (const dir of ['.', 'shared/client', 'backend']) {
+    const result = check(dir);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stdout, /checkout: A generated file is missing/);
+  }
+});
