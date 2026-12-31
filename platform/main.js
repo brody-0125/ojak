@@ -489,14 +489,14 @@ const commands = {
     for (const [service, url] of Object.entries(urls)) console.log(`${variableOf(service, service.endsWith('-events') ? 'TOPICS' : 'URL').padEnd(20)} ${url}`);
   },
   async 'send-event'() {
-    const { sendEvent } = await import('./lib/sendevent.js'), event = need(args[0], 'The event');
+    const { sendEvent, parseEventData } = await import('./lib/sendevent.js'), event = need(args[0], 'The event');
     let given;
     if (options.data) {
       if (options.data !== '-' && !existsSync(options.data)) fail(`The file of --data does not exist: ${options.data}`);
       const text = readFileSync(options.data === '-' ? 0 : options.data, 'utf8');
-      try { given = JSON.parse(text); } catch (e) { fail(`--data is not JSON: ${e.message}`); }
+      try { given = parseEventData(text); } catch (e) { fail(`--data is not JSON: ${e.message}`); }
     }
-    const { id, key, value, brokers } = await sendEvent(await openCatalog(), event, given);
+    const { id, key, value, brokers } = await sendEvent(await openCatalog(), event, given?.value, given?.numbers);
     console.log(`Sent ${event} to ${brokers.join(', ')} (ce_id ${id}, key ${key})\n${JSON.stringify(value, null, 2)}`);
   },
   async 'contract-test'() {

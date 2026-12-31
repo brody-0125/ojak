@@ -26,6 +26,7 @@ KAFKA_PASSWORD=temp-admin-kafka ojak send-event commerce.order.completed.v1
 
 - It sends JSON and Protobuf events with the headers `ce_id`, `ce_type`, `ce_source` and `ce_time`. If the topic is missing, it creates the topic.
 - `--data <file>` sends the JSON in a file and `--data -` the JSON from standard input. A value that breaks the contract is not sent.
+- For 32-bit Protobuf integer fields, use an integer within the field’s range. For example, `quantity_delta` in `commerce.wms.stock-adjusted.v1` accepts `1.0` and `"1e2"` but not `1.5` or `2147483648`. On invalid input, the CLI reports the field path and range before connecting to Kafka.
 - It stops if `KAFKA_BROKERS` is an address other than `localhost`, so that example events do not get into topics other people use.
 - The receiving service needs a Kafka account and permission to read the topic. Add the subscription to the spec, then run `platform/local/up.sh` again with the folder that has those `specs`. It creates both. The user is the service name and the password is `temp-<service>-kafka`.
 - If there is a service that `up.sh` has not seen before, it creates Kafka again, so the events in the topics are gone. It applies the topics and permissions again.
