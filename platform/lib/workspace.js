@@ -94,3 +94,11 @@ export function workspaceTarget(root, workspace, dir, { checking = false } = {})
   const candidates = (apps.length > 1 ? apps : workspace.apps.map((app) => app.id)).join(', ');
   fail(`Cannot select one app from ${location}. Specify an app or all. Available apps: ${candidates || '(none)'}`);
 }
+
+/** Suggest a single-app update. A positional "all" would select the entire workspace. */
+export function updateHint(service, flags = '') {
+  const suffix = flags ? ' ' + flags : '';
+  return service === 'all'
+    ? `ojak update${suffix} from a directory that selects only the service named "all"`
+    : `ojak update ${service}${suffix}`;
+}
