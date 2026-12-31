@@ -666,3 +666,38 @@ test('Protobuf oneof is local to each nested message and terminates on recursion
   assert.deepEqual(lost(writer, reader, ['lines[].a', 'lines[].b']), ['lines[].a', 'lines[].b']);
   assert.deepEqual(pairProblems(reader, reader), []);
 });
+
+for (const openapi of ['3.0.3', '3.1.1']) {
+  test(`OpenAPI ${openapi} compares 2XX at explicit overrides on either side`, () => {
+    const contract = (responses) => ({ type: 'OPENAPI', content: JSON.stringify({
+      openapi, paths: { '/x': { get: { operationId: 'x', responses } } },
+    }) });
+    const string = body(event({ v: text, w: text }, ['v', 'w']));
+    const integer = body(event({ v: { type: 'integer' }, w: text }, ['v', 'w']));
+    const old = contract({ 200: string, '2XX': integer }), range = contract({ '2XX': integer });
+    const blocks = (problems) => problems.filter(p => p.level === 'block').map(p => p.path);
+    for (const [after, before] of [[range, old], [old, range]]) {
+      assert.deepEqual(blocks(apiChanges(after, before)), ['x response.v']);
+      assert.deepEqual(blocks(pairProblems(after, before, { ...use, fields: { x: ['v'] } })), ['x response.v']);
+      assert.deepEqual(pairProblems(after, before, { ...use, fields: { x: ['w'] } }), []);
+      assert.deepEqual(typeChanges(after, before).map(p => p.path), ['x response.v']);
+    }
+    const header = { required: true, schema: text };
+    const headers = contract({ 201: { ...integer, headers: { 'X-Id': header } }, '2XX': integer });
+    assert.deepEqual(blocks(pairProblems(range, headers, use)), ['x response header X-Id']);
+    assert.deepEqual(pairProblems(old, old, use), []);
+    assert.deepEqual(pairProblems(contract({ 201: integer }), old, use), []);
+    assert.deepEqual(blocks(pairProblems(contract({ 201: integer }), contract({ 200: integer }), use)), ['x 201']);
+    assert.deepEqual(blocks(apiChanges(range, contract({ '2XX': string }))), ['x response.v']);
+    assert.deepEqual(pairProblems(contract({ 200: integer }), contract({ default: integer }), use), []);
+  });
+}
+
+test('OpenAPI ignores an unreachable 2XX fallback when all statuses have overrides', () => {
+  const exact = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [200 + i, body(text)]));
+  const explicit = api({ responses: exact });
+  const redundant = api({ responses: { ...exact, '2XX': body({ type: 'integer' }) } });
+  assert.deepEqual(pairProblems(redundant, explicit, use), []);
+  assert.deepEqual(apiChanges(redundant, explicit), []);
+  assert.deepEqual(typeChanges(redundant, explicit), []);
+});

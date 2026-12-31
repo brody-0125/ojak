@@ -1669,3 +1669,48 @@ test('CLI and MCP block a Protobuf writer that can overwrite deployed oneof memb
   const mcp = await client.callTool({ name: 'check_impact', arguments: { env: 'prod' } });
   assert.deepEqual(mcp.structuredContent, report, JSON.stringify(mcp.content));
 });
+
+test('CLI and MCP check a removed HTTP 200 override against the remaining 2XX response', async (t) => {
+  const { run, home, env, state } = await fixture(t);
+  mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+  mkdirSync(join(home, 'platform'));
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: provider\nlanguage: typescript\noutput: src\n');
+  mkdirSync(join(home, 'future'));
+  writeFileSync(join(home, 'future/ojak.yaml'), 'service: future\nlanguage: typescript\noutput: src\nuses:\n  provider:\n    apis:\n      getItem: [v]\n');
+  const json = type => ({ description: 'OK', content: { 'application/json': {
+    schema: { type: 'object', required: ['v'], properties: { v: { type } } },
+  } } });
+  const spec = responses => ({
+    openapi: '3.1.1', info: { title: 'Items', version: '1.0.0' },
+    paths: { '/items': { get: { operationId: 'getItem', responses } } },
+  });
+  state.contract = spec({ 200: json('string'), '2XX': json('integer') });
+  state.meaningAfter = spec({ '2XX': json('integer') });
+  state.publishedContract = true;
+  writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify(state.meaningAfter));
+  state.artifacts = { artifacts: [{ artifactId: 'prod.consumer' }], count: 1 };
+  state.record = { service: 'consumer', env: 'prod', running: [
+    { service: 'consumer', env: 'prod', revision: 'v1', consumes: { 'provider-openapi': '1' }, provides: {},
+      uses: { apis: [{ id: 'provider-openapi', operations: ['getItem'], fields: { getItem: ['v'] } }], events: {}, queries: [] } },
+  ] };
+  const client = new Client({ name: 'status-override', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], env, cwd: home }));
+  t.after(() => client.close());
+  const gate = await run(home, 'can-i-deploy', 'provider', '--env', 'prod', '--json');
+  const report = JSON.parse(gate.out);
+  const mcp = await client.callTool({ name: 'can_i_deploy', arguments: { service: 'provider', env: 'prod' } });
+  assert.deepEqual(mcp.structuredContent, report);
+  assert.deepEqual([gate.code, report.checked, report.verdict, report.allowed], [1, 1, 'INCOMPATIBLE', false]);
+  const result = await run(home, 'impact', '--env', 'prod', '--json');
+  const impact = JSON.parse(result.out);
+  const checked = await client.callTool({ name: 'check_impact', arguments: { env: 'prod' } });
+  assert.deepEqual(checked.structuredContent, impact);
+  assert.equal(result.code, 1);
+  const users = impact.contracts.find(c => c.id === 'provider-openapi').users;
+  const current = users.find(u => u.service === 'consumer'), future = users.find(u => u.service === 'future');
+  assert.equal(current.breaks, true);
+  assert.deepEqual(current.problems.map(p => p.path), ['getItem response.v']);
+  assert.deepEqual([future.breaks, future.problems], [false, []]);
+  assert.deepEqual(future.problemsWhenDeployed.map(p => p.path), ['getItem response.v']);
+});
