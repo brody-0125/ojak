@@ -21,7 +21,7 @@ import { contracts, PROPOSAL, proposed, registered } from './registry.js';
 import { PLACE, readPlace, requirePlaces } from './places.js';
 import { CLIENTS } from './orval.js';
 import { fillTopics } from './events/topicmodel.js';
-import { workspaceOf } from './workspace.js';
+import { updateHint, workspaceOf } from './workspace.js';
 
 // 스펙이 모두 있는 예시 저장소에는 platform/policy.yaml과 specs/가 함께 있다. 그 밖의 저장소는 자기 스펙만 가지거나, 플랫폼 저장소처럼 스펙이 없다.
 const complete = (dir) => existsSync(`${dir}/platform/policy.yaml`) && existsSync(`${dir}/specs`);
@@ -53,7 +53,7 @@ export async function openCatalog({ proposal, locked, published } = {}, root = R
     if (!locked || !e.withdrawn) throw e;
     // 거둔 제안으로 만든 코드는 배포할 수 없다. 어느 파일에서 무엇을 뺄지 알린다.
     const using = catalog.projects.filter((p) => usedProposals(p).some((u) => u.name === n));
-    return fail(`${e.message}. Remove its APIs from ${using.map((p) => p.file).join(', ')}, and run ${using.map((p) => `ojak update ${p.name}`).join(' and ')}`, undefined, 'NOT_FOUND');
+    return fail(`${e.message}. Remove its APIs from ${using.map((p) => p.file).join(', ')}, and run ${using.map((p) => updateHint(p.name)).join(' and ')}`, undefined, 'NOT_FOUND');
   })))).flat();
   return { ...loadCatalog(root, others, found), stale, proposed: new Map(found.map((c) => [c.artifactId, c])) };
 }

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { loadCatalog } from '../lib/catalog.js';
+import { updateHint } from '../lib/workspace.js';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const example = repo + 'examples/commerce/';
@@ -203,7 +204,7 @@ function workspaceCommands(t) {
   const run = (dir, ...args) => spawnSync(process.execPath, [repo + 'platform/ojak.js', ...args], {
     cwd: join(w.root, dir), encoding: 'utf8', env: { ...process.env, OJAK_ROOT: w.root },
   });
-  return { ...w, run: (dir, ...args) => run(dir, 'update', ...args, '--local'), check: (dir, ...args) => run(dir, 'check', ...args) };
+  return { ...w, run: (dir, ...args) => run(dir, 'update', ...args, '--local'), update: (dir, ...args) => run(dir, 'update', ...args), check: (dir, ...args) => run(dir, 'check', ...args) };
 }
 
 for (const [dir, workspace] of [['backend/billing/api', true], ['backend/billing/domain', true], ['backend/billing/api', false]]) {
@@ -235,6 +236,56 @@ for (const [dir, workspace] of [['backend/billing/api', true], ['backend/billing
     assert.notEqual(readFileSync(join(w.root, sibling), 'utf8'), stale);
   });
 }
+
+for (const dir of ['apps/shop', '.', 'shared/client']) {
+  test('check recovery targets the requested service from ' + dir, (t) => {
+    const w = workspaceCommands(t);
+    const stale = JSON.stringify({ contracts: {}, files: { 'src/api/missing.ts': 'missing' } });
+    w.put('backend/billing/api/ojak.lock.json', stale);
+    const sibling = 'apps/shop/ojak.lock.json';
+    if (dir !== '.') w.put(sibling, stale);
+    const result = w.check(dir, 'billing');
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stdout, /Run ojak update billing and commit/);
+    assert.doesNotMatch(result.stdout, /Run ojak update (and|all|checkout) /);
+    const repair = w.update(dir, 'billing');
+    assert.equal(repair.status, 0, repair.stderr);
+    assert.equal(w.check(dir, 'billing').status, 0);
+    if (dir === '.') assert.ok(!existsSync(join(w.root, sibling)));
+    else assert.equal(readFileSync(join(w.root, sibling), 'utf8'), stale);
+  });
+}
+
+test('update hints keep source flags on the same app', () => {
+  for (const flags of ['--local', '--proposal expiring']) {
+    assert.equal(updateHint('billing', flags), 'ojak update billing ' + flags);
+    assert.equal(updateHint('all', flags), 'ojak update ' + flags + ' from a directory that selects only the service named "all"');
+  }
+});
+
+test('workspace-wide checks suggest updates only for the failing apps', (t) => {
+  const w = workspaceCommands(t);
+  w.put('backend/billing/api/ojak.lock.json', JSON.stringify({ contracts: {}, files: { 'src/api/missing.ts': 'missing' } }));
+  const result = w.check('apps/shop', 'all');
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, /Run ojak update billing and commit/);
+  assert.doesNotMatch(result.stdout, /Run ojak update (and|all|checkout) /);
+});
+
+test('check recovery never turns the inferred service named all into a selector', (t) => {
+  const w = workspaceCommands(t);
+  w.put('backend/billing/api/ojak.yaml', 'service: all\nlanguage: typescript\noutput: src/api\nconfiguration: none\n');
+  w.configure(w.yaml.replace('  billing:', '  all:'));
+  w.put('backend/billing/api/ojak.lock.json', JSON.stringify({ contracts: {}, files: { 'src/api/missing.ts': 'missing' } }));
+  const dir = 'backend/billing/domain';
+  const result = w.check(dir);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, /ojak update .*directory.*only.*"all"/);
+  assert.doesNotMatch(result.stdout, /ojak update all/);
+  assert.equal(w.update(dir).status, 0);
+  assert.equal(w.check(dir).status, 0);
+  assert.ok(!existsSync(join(w.root, 'apps/shop/ojak.lock.json')));
+});
 
 test('Update from a declared sibling module targets only its own application', (t) => {
   const w = workspaceCommands(t);

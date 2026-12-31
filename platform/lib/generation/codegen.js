@@ -27,6 +27,7 @@ import { generateOrval, ownedFile as orvalFile, usesOrval } from '../orval.js';
 import { clashes, ownedFiles, placeProblems, ignoredSettings } from '../places.js';
 import { forGenerator, requireKotlinSafe, requireSafe } from '../safety.js';
 import { exclusive } from '../exclusive.js';
+import { updateHint } from '../workspace.js';
 import { ignoredByGit, ignoredOutput } from '../gitignore.js';
 import { restoring } from '../lock.js';
 import { requireJava } from '../tools.js';
@@ -167,7 +168,7 @@ const contractIds = (p) => [...new Set([...usedContracts(p), ...p.produces])].fi
 function notProvided(p, id) {
   if (p.produces.includes(id)) return `${p.name} publishes ${id}, but its schema file is not in specs/. Restore the file, or remove the event from specs/asyncapi/${p.name}.yaml`;
   const at = p.queries.find((q) => q.id === id)?.service ?? p.apis.find((a) => a.id === id)?.service, used = p.lock?.contracts?.[id]?.version;
-  return `${id} is no longer provided. Remove ${at ? `uses.${at} from ${p.file}` : `the subscription from specs/asyncapi/${p.name}.yaml and events in ${p.file}`} and the code that uses it, and run ojak update ${p.name}.${used ? ` To read the version it used, run ojak show ${id} --version ${used}` : ''}`;
+  return `${id} is no longer provided. Remove ${at ? `uses.${at} from ${p.file}` : `the subscription from specs/asyncapi/${p.name}.yaml and events in ${p.file}`} and the code that uses it, and run ${updateHint(p.name)}.${used ? ` To read the version it used, run ojak show ${id} --version ${used}` : ''}`;
 }
 
 /** 한 서비스가 쓰는 계약을 읽는다. source가 local이면 아직 등록하지 않은 specs/를 쓴다. */
@@ -431,7 +432,7 @@ export function approvalGuide(caller, target, doc, denied, command) {
   return `These APIs need approval: ${denied.join(', ')}\nOpen an MR that adds ${caller} to x-allowed-callers of the APIs in specs/openapi/${target}.overlay.yaml. After ${teamOf(doc) ?? `the team that owns ${target}`} approves it, run ${command} again.`;
 }
 /** ojak.yaml에 직접 적은 API 가운데 승인되지 않은 것 */
-const unapproved = (p, api, doc) => { const { denied } = callable(doc, p.name, api.operations, api.id); return denied.length ? [approvalGuide(p.name, api.service, doc, denied, `ojak update ${p.name}`)] : []; };
+const unapproved = (p, api, doc) => { const { denied } = callable(doc, p.name, api.operations, api.id); return denied.length ? [approvalGuide(p.name, api.service, doc, denied, updateHint(p.name))] : []; };
 
 async function install(root, { p, at, contracts, events, apis, models }, work) {
   const base = `${root}/${p.dir}`;

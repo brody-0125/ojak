@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Keep the failing app in each `ojak check` recovery command. Following the suggestion from another app or a shared directory no longer targets the wrong lockfile.
+
 - Validate explicit `null` in `ojak send-event --data` instead of sending an example. A nullable JSON contract sends the four bytes of `null`, not a Kafka tombstone.
 
 - Apply relation type and personal data filters to the selected message on the service map. An excluded message no longer adds its neighbors or appears in Mermaid exports.

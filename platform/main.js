@@ -10,7 +10,7 @@ import { overlayOf } from './lib/overlay.js';
 import { newerCommit, onDefaultBranch, requireOwner, SUPERSEDED } from './lib/ci.js';
 import { deployGate, policy, PRODUCTION } from './lib/policy.js';
 import { newer, VERSION } from './lib/version.js';
-import { workspaceTarget } from './lib/workspace.js';
+import { updateHint, workspaceTarget } from './lib/workspace.js';
 
 let command, args, options;
 /** 프로젝트 폴더나 그 안쪽 폴더에서 실행하면 서비스 이름을 적지 않아도 된다. 저장소 안에서 가장 가까운 ojak.yaml을 쓴다. */
@@ -377,7 +377,7 @@ const commands = {
     const projects = name === undefined ? catalog.projects.filter((x) => !x.external) : [catalog.project(name)];
     requireOwner(projects.map((p) => p.name), { reading: true });
     if (!projects.length && !existsSync(`${catalog.root}specs`)) return noService(catalog.root, 'There is no service to check.');
-    let count = 0, waiting = 0, ungenerated = false, unseen = false;
+    let count = 0, waiting = 0, unseen = false;
     // 전체를 확인할 때는 지금 고치는 서비스의 알림만 자세히 적는다. 문제는 어느 서비스든 모두 적는다.
     const quiet = name === undefined && !process.env.CI, others = [];
     let changed;
@@ -389,19 +389,25 @@ const commands = {
       const drafts = usedProposals(p), merged = drafts.length ? new Set((await (await import('./lib/explore.js')).listProposals().catch(() => [])).filter((x) => x.status === 'merged').map((x) => `${x.name} ${x.id}`)) : new Set();
       const isMerged = (u) => merged.has(`${u.name} ${u.id}`), proposal = drafts.find((u) => !isMerged(u))?.name, done = new Set(drafts.filter(isMerged).map((u) => u.id));
       const published = updates.filter((id) => !local.includes(id) && !done.has(id)), shown = published.find((id) => !id.endsWith('-asyncapi') && p.lock.contracts[id]?.version);
-      if (published.length) tell(`new versions are available (ojak update ${p.name}${proposal ? ` --proposal ${proposal}` : ''}): ${published.join(', ')}${shown ? `. To see what changed: ojak diff ${shown} --from ${p.lock.contracts[shown].version} --caller ${p.name}` : ''}`);
-      if (local.length) tell(`the specs in this repository differ from the published ones (ojak update ${p.name} --local generates from them): ${local.join(', ')}`);
+      const update = updateHint(p.name, proposal ? `--proposal ${proposal}` : '');
+      if (published.length) tell(`new versions are available (${update}): ${published.join(', ')}${shown ? `. To see what changed: ojak diff ${shown} --from ${p.lock.contracts[shown].version} --caller ${p.name}` : ''}`);
+      if (local.length) tell(`the specs in this repository differ from the published ones (${updateHint(p.name, '--local')} generates from them): ${local.join(', ')}`);
       if (ignored.length) tell(`these entries of ojak.yaml have no effect: ${ignored.join('; ')}`);
       const old = deprecatedUses(catalog, p);
       if (old.length) tell(`the provider plans to remove these APIs or fields (deprecated). ojak show <contract> <API> shows the descriptions, which may name a replacement: ${old.join('; ')}`);
       if (undeclared.length) tell(`used fields are not declared, so all fields count as used. Add a field list or all to ojak.yaml: ${undeclared.join(', ')}${undeclared.some((id) => p.consumes.includes(id)) ? `. To stop receiving an event, also remove its receive operation from specs/asyncapi/${p.name}.yaml` : ''}`);
-      for (const u of drafts) tell(isMerged(u) ? `the proposal ${u.name} is merged, but the code was generated before that. To move to the published version, run ojak update ${p.name}: ${u.id}` : `has code generated from the spec of proposal ${u.name}. It cannot be deployed until the proposal is merged: ${u.id}`);
+      for (const u of drafts) tell(isMerged(u) ? `the proposal ${u.name} is merged, but the code was generated before that. To move to the published version, run ${updateHint(p.name)}: ${u.id}` : `has code generated from the spec of proposal ${u.name}. It cannot be deployed until the proposal is merged: ${u.id}`);
       if (notices.length && quiet) changed ??= (await import('./lib/touched.js')).touched(catalog, projects);
       if (notices.length && changed?.size && !changed.has(p.name)) others.push(`${p.name} (${notices.length})`);
       else for (const line of notices) console.log(line);
       for (const problem of [...problems, ...hidden, ...denied]) console.log(`${p.name}: ${problem}`);
       count += problems.length;
-      ungenerated ||= problems.some((x) => x.startsWith('Generated code is missing'));
+      if (problems.length) {
+        console.log(`${p.name}: Run ${update} and commit the changed files together.`);
+        if (problems.some((x) => x.startsWith('Generated code is missing'))) {
+          console.log(`${p.name}: Generate code for contracts that are not published yet with ${updateHint(p.name, '--local')}.`);
+        }
+      }
       waiting += denied.length + hidden.length;
       unseen ||= hidden.length > 0;
     }
@@ -412,10 +418,7 @@ const commands = {
     await warnRequired(required);
     if (broken) console.log(`${broken} item(s) violate the spec rules.`);
     if (unseen) console.log('Correct .gitignore and commit the generated files.');
-    if (count || !unseen) console.log(count ? 'Run ojak update and commit the changed files together.' : 'Generated code matches ojak.yaml and ojak.lock.json.');
-    const proposed = count && projects.flatMap(usedProposals)[0]?.name;
-    if (proposed) console.log(`Until the proposal is merged, generate services that use it with ojak update <service> --proposal ${proposed}.`);
-    if (ungenerated) console.log('Generate code for contracts that are not published yet with ojak update --local.');
+    if (!count && !unseen) console.log('Generated code matches ojak.yaml and ojak.lock.json.');
     if (count || waiting || broken) process.exitCode = 1;
   },
   async sync() {
