@@ -6,13 +6,13 @@ import { SOURCE } from './support.js';
 import { eventSchema, mainMessage } from '../lib/compatibility/compat.js';
 import { messageChecker } from '../lib/datacontracts.js';
 import { eventMock, exampleOf } from '../lib/mockexamples.js';
-import { encode, keyOf } from '../lib/sendevent.js';
+import { encode, keyOf, parseEventData } from '../lib/sendevent.js';
 import { parse } from 'yaml';
 import { contracts } from '../lib/specs.js';
 import { spawnSync } from 'node:child_process';
 
 const all = contracts(), events = all.filter((c) => ['JSON', 'PROTOBUF'].includes(c.type));
-const send = (args, env) => spawnSync('node', [`${SOURCE}platform/ojak.js`, 'send-event', ...args], { cwd: SOURCE, encoding: 'utf8', env: { ...process.env, ...env } });
+const send = (args, env, input) => spawnSync('node', [`${SOURCE}platform/ojak.js`, 'send-event', ...args], { cwd: SOURCE, input, encoding: 'utf8', env: { ...process.env, ...env } });
 
 test('모든 이벤트는 계약의 예시로 보낼 수 있다', () => {
   assert.ok(events.some((c) => c.type === 'PROTOBUF') && events.some((c) => c.type === 'JSON'));
@@ -56,4 +56,65 @@ test('이 컴퓨터의 Kafka가 아니면 보내지 않는다', () => {
 test('모의 이벤트에도 생성된 코드가 요구하는 헤더가 있다', () => {
   const mock = parse(eventMock(all.find((c) => c.type === 'ASYNCAPI' && c.owner === 'order'), all).schema);
   for (const channel of Object.values(mock.channels)) for (const message of Object.values(channel.messages)) for (const { headers } of message.examples) assert.deepEqual(Object.keys(headers).sort(), ['ce_id', 'ce_source', 'ce_time', 'ce_type']);
+});
+
+for (const scalar of ['int32', 'sint32', 'sfixed32', 'uint32', 'fixed32']) {
+  test('send-event preserves exact integers and rejects lossy conversions for ' + scalar, () => {
+    const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { ' + scalar + ' count = 1; }' };
+    const type = protobuf.parse(contract.content).root.lookupType('p.M');
+    const [min, max] = ['uint32', 'fixed32'].includes(scalar) ? [0, 4294967295] : [-2147483648, 2147483647];
+    for (const count of [min, max, String(min), String(max), 0, '42', '1e2', '1.0', '2.50E+1', '1200e-2', '0e-400']) {
+      assert.equal(type.decode(encode(contract, { count })).count, Number(count));
+    }
+    assert.equal(Object.hasOwn(type.decode(encode(contract, { count: null })), 'count'), false);
+    for (const count of [min - 1, max + 1, String(min - 1), String(max + 1), 1.5, -1.5, true, false, [], {}, '', ' ', ' 1', '0x10', 'bad', '1.00000000000000001', '1e-400', '1e99999999', '10e-2']) {
+      assert.throws(() => encode(contract, { count }), (e) => e.expected && e.message.startsWith('count must be an integer in the ' + scalar + ' range'));
+    }
+  });
+}
+
+test('send-event identifies nested and repeated fields without printing map keys or values', () => {
+  const shipment = events.find((c) => c.artifactId === 'commerce.wms.outbound-shipped.v1');
+  const packages = [{ lines: [{ quantity: 7 }, { quantity: 2147483648 }] }];
+  assert.throws(() => encode(shipment, { packages }), /packages\[0\]\.lines\[1\]\.quantity must be an integer/);
+  const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { map<string, uint32> counts = 1; repeated sint32 changes = 2; map<string, M> groups = 3; }' };
+  const type = protobuf.parse(contract.content).root.lookupType('p.M');
+  const body = encode(contract, { counts: { a: '4294967295' }, changes: ['-2.5e1', 0] });
+  assert.deepEqual(type.toObject(type.decode(body)), { counts: { a: 4294967295 }, changes: [-25, 0] });
+  for (const bad of [null, 'private-value', -1, 4294967296]) {
+    assert.throws(() => encode(contract, { counts: { secret: bad } }), (e) =>
+      e.expected && e.message === 'counts[*] must be an integer in the uint32 range (0 to 4294967295)');
+  }
+  assert.throws(() => encode(contract, { changes: [1, null] }), /changes\[1\] must be an integer/);
+  assert.throws(() => encode(contract, { groups: { secret: { changes: [0, 1.5] } } }), /groups\[\*\]\.changes\[1\] must be an integer/);
+});
+
+test('send-event checks original numeric literals at each collection entry', () => {
+  const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { map<string, uint32> counts = 1; repeated int32 changes = 2; }' };
+  const fromJson = (text) => {
+    const { value, numbers } = parseEventData(text);
+    return encode(contract, value, numbers);
+  };
+  assert.throws(() => fromJson('{"counts":{"a":1,"b":-1e-400}}'), /counts\[\*\] must be an integer/);
+  assert.throws(() => fromJson('{"changes":[1,1.00000000000000001]}'), /changes\[1\] must be an integer/);
+  const type = protobuf.parse(contract.content).root.lookupType('p.M');
+  const body = fromJson('{"counts":{"a":2.5e1},"changes":[1.0,1e2]}');
+  assert.deepEqual(type.toObject(type.decode(body)), { counts: { a: 25 }, changes: [1, 100] });
+});
+
+test('send-event leaves enum, int64 and JSON conversion alone', () => {
+  const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { enum Kind { NONE = 0; SALE = 1; } Kind kind = 1; int64 id = 2; }' };
+  const type = protobuf.parse(contract.content).root.lookupType('p.M');
+  const value = { id: '9007199254740993', kind: 'SALE' };
+  assert.deepEqual(type.toObject(type.decode(encode(contract, value)), { enums: String, longs: String }), value);
+  const json = { type: 'JSON', content: '{"type":"object","properties":{"count":{"type":"number"}}}' };
+  assert.deepEqual(JSON.parse(encode(json, { count: 1.5 })), { count: 1.5 });
+});
+
+test('send-event rejects a fractional JSON number even when it rounds to an integer', () => {
+  const input = '{"quantity_delta":1.00000000000000001,"sku_id":"not-for-logs"}';
+  const result = send(['commerce.wms.stock-adjusted.v1', '--data', '-'], { KAFKA_BROKERS: '127.0.0.1:1' }, input);
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stderr, /quantity_delta must be an integer in the int32 range/);
+  assert.doesNotMatch(result.stderr + result.stdout, /not-for-logs|1\.00000000000000001|connect to Kafka/);
 });

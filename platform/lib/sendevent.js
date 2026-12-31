@@ -11,29 +11,66 @@ import { isDeadLetter } from './names.js';
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 const TIMESTAMP = 'google.protobuf.Timestamp';
 
+// Keep decimal literals alongside parsed numbers: JSON.parse can round a fraction to an integer.
+export function parseEventData(text) {
+  const numbers = new WeakMap();
+  const value = JSON.parse(text, function (key, v, { source }) {
+    if (typeof v === 'number' && /[.eE]/.test(source)) {
+      if (!numbers.has(this)) numbers.set(this, new Map());
+      numbers.get(this).set(key, source);
+    }
+    return v;
+  });
+  return { value, numbers };
+}
+
+function decimalInteger(value) {
+  if (typeof value !== 'string') return value;
+  const match = /^[+-]?(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(value);
+  if (!match) return NaN;
+  // Check the digits to the right of the shifted point before converting to binary64.
+  const [, whole, fraction = '', exponent = '0'] = match;
+  const places = fraction.length - Number(exponent);
+  if (places > 0 && /[1-9]/.test((whole + fraction).slice(-places))) return NaN;
+  return Number(value);
+}
+
+const signed32 = [-2147483648, 2147483647], unsigned32 = [0, 4294967295];
+const ranges = new Map([['int32', signed32], ['sint32', signed32], ['sfixed32', signed32], ['uint32', unsigned32], ['fixed32', unsigned32]]);
+
 /** 시각은 JSON에서 ISO 8601로 적으므로 Protobuf의 초와 나노초로 바꾼다. 값마다 형식이 맞는지도 확인한다. */
-function forProtobuf(type, value, at = '') {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) fail(`${at.slice(0, -1) || 'The event'} must be a JSON object`);
+function forProtobuf(type, value, numbers, at = '', label = 'The event') {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) fail(`${label} must be a JSON object`);
   return Object.fromEntries(Object.entries(value).map(([name, v]) => {
     const field = Object.hasOwn(type.fields, name) ? type.fields[name] : fail(`The event has no such field: ${at}${name}. Fields: ${Object.keys(type.fields).join(', ')}`);
-    const one = (x) => {
+    const range = ranges.get(field.type);
+    const one = (x, key) => {
+      const path = at + name + (field.map ? '[*]' : field.repeated ? `[${key}]` : '');
+      if (range) {
+        if (x === null && !field.map && !field.repeated) return null;
+        const [min, max] = range;
+        const raw = numbers?.get(field.map || field.repeated ? v : value)?.get(String(key)) ?? x;
+        const n = decimalInteger(raw);
+        if (!Number.isInteger(n) || n < min || n > max) fail(`${path} must be an integer in the ${field.type} range (${min} to ${max})`);
+        return n;
+      }
       if (field.type === TIMESTAMP) { const ms = Date.parse(x); return Number.isNaN(ms) ? fail(`${at}${name} must be an ISO 8601 time: ${x}`) : { seconds: Math.floor(ms / 1000), nanos: (((ms % 1000) + 1000) % 1000) * 1e6 }; }
       const inner = field.resolve().resolvedType;
-      return inner instanceof protobuf.Type ? forProtobuf(inner, x, `${at}${name}.`) : x;
+      return inner instanceof protobuf.Type ? forProtobuf(inner, x, numbers, path + '.', at + name) : x;
     };
     if (field.repeated && !Array.isArray(v)) fail(`${at}${name} must be an array`);
     if (field.map && (v === null || typeof v !== 'object' || Array.isArray(v))) fail(`${at}${name} must be a JSON object`);
-    return [name, field.map ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, one(x)])) : field.repeated ? v.map(one) : one(v)];
+    return [name, field.map ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, one(x, k)])) : field.repeated ? v.map(one) : one(v, name)];
   }));
 }
 
 /** 계약의 형식으로 만든 본문. 계약과 다른 값이면 알리고 멈춘다. */
-export function encode(contract, value) {
+export function encode(contract, value, numbers) {
   let body;
   if (contract.type === 'PROTOBUF') {
     const { root, package: name } = protobuf.parse(contract.content, { keepCase: true });
     root.addJSON(protobuf.common.get('google/protobuf/timestamp.proto').nested);
-    const type = mainMessage(root, name), message = type.fromObject(forProtobuf(type, value)), wrong = type.verify(message);
+    const type = mainMessage(root, name), message = type.fromObject(forProtobuf(type, value, numbers)), wrong = type.verify(message);
     if (wrong) fail(`The event differs from the contract: ${wrong}`);
     body = Buffer.from(type.encode(message).finish());
   } else body = Buffer.from(JSON.stringify(value));
@@ -48,13 +85,13 @@ export const keyOf = (value, field) => value[Object.keys(value).find((name) => n
  * 이벤트 하나를 보내고 보낸 내용을 돌려준다. given이 없으면 계약의 예시를 보낸다.
  * 다른 서비스가 받는 Kafka에 거짓 이벤트를 보내지 않도록 이 컴퓨터의 Kafka에만 보낸다.
  */
-export async function sendEvent(catalog, id, given) {
+export async function sendEvent(catalog, id, given, numbers) {
   if (isDeadLetter(id)) fail(`${id} keeps events that a service could not handle, so it has no contract. Send an event the service subscribes to`);
   const contract = catalog.byId.get(id) ?? unknownContract(id, [...catalog.topics.keys()]), topic = catalog.topics.get(id);
   if (!topic || !['JSON', 'PROTOBUF'].includes(contract.type)) fail(`${id} is not an event. Give the name of an event, such as ${[...catalog.topics.keys()].find((t) => catalog.byId.has(t))}`);
   const { brokers } = kafkaConfig(), far = brokers.filter((b) => !LOCAL.test(b.trim()));
   if (far.length) fail(`ojak send-event sends only to Kafka on this computer, so that no other service receives a made-up event. KAFKA_BROKERS is ${brokers.join(',')}`);
-  const value = given ?? topic.message?.examples?.find((e) => e.payload !== undefined)?.payload ?? exampleOf(eventSchema(contract)), body = encode(contract, value);
+  const value = given ?? topic.message?.examples?.find((e) => e.payload !== undefined)?.payload ?? exampleOf(eventSchema(contract)), body = encode(contract, value, numbers);
   await withAdmin(async (admin) => {
     if (!(await admin.listTopics()).includes(id)) await admin.createTopics({ waitForLeaders: true, topics: [{ topic: id, numPartitions: topic.kafka.partitions, replicationFactor: 1 }] });
   });

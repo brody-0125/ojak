@@ -22,6 +22,7 @@ KAFKA_PASSWORD=temp-admin-kafka ojak send-event commerce.order.completed.v1
 
 - JSON과 Protobuf 이벤트를 모두 보내고, `ce_id`, `ce_type`, `ce_source`, `ce_time` 헤더를 붙입니다. 토픽이 없으면 만듭니다.
 - `--data <파일>`은 파일의 JSON을, `--data -`는 표준 입력의 JSON을 보냅니다. 계약과 맞지 않는 값은 보내지 않습니다.
+- Protobuf의 32비트 정수 필드에는 해당 타입의 범위 안에서 정수를 입력합니다. 예를 들어 `commerce.wms.stock-adjusted.v1`의 `quantity_delta`에는 `1.0`과 `"1e2"`를 입력할 수 있지만 `1.5`와 `2147483648`은 입력할 수 없습니다. 값이 잘못되면 CLI는 Kafka에 연결하기 전에 필드 경로와 허용 범위를 알려 줍니다.
 - `KAFKA_BROKERS`가 `localhost`가 아닌 주소를 가리키면 멈춥니다. 다른 사람이 쓰는 토픽에 예시 이벤트가 섞이지 않게 하기 위해서입니다.
 - 받는 서비스에는 Kafka 계정과 토픽을 읽을 권한이 필요합니다. 스펙에 구독을 적은 뒤 그 `specs`가 있는 폴더를 넣어 `platform/local/up.sh`를 다시 실행하면 둘 다 생깁니다. 계정은 서비스 이름, 비밀번호는 `temp-<서비스>-kafka`입니다.
 - 처음 보는 서비스가 있으면 `up.sh`가 Kafka를 다시 만들어 토픽에 있던 이벤트가 사라집니다. 토픽과 권한은 다시 적용합니다.
