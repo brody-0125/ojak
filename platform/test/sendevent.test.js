@@ -118,3 +118,37 @@ test('send-event rejects a fractional JSON number even when it rounds to an inte
   assert.match(result.stderr, /quantity_delta must be an integer in the int32 range/);
   assert.doesNotMatch(result.stderr + result.stdout, /not-for-logs|1\.00000000000000001|connect to Kafka/);
 });
+
+test('send-event preserves explicit WMS booleans and leaves singular null unset', () => {
+  const contract = events.find((c) => c.artifactId === 'commerce.wms.outbound-shortage.v1');
+  const { root, package: name } = protobuf.parse(contract.content, { keepCase: true });
+  root.addJSON(protobuf.common.get('google/protobuf/timestamp.proto').nested);
+  const type = mainMessage(root, name);
+  for (const continues of [false, true]) {
+    const decoded = type.decode(encode(contract, { continues }));
+    assert.ok(Object.hasOwn(decoded, 'continues'));
+    assert.equal(decoded.continues, continues);
+  }
+  assert.deepEqual(encode(contract, { continues: null }), encode(contract, {}));
+  for (const continues of ['false', '0', 'not-a-bool', 1, 0, [], {}]) {
+    assert.throws(() => encode(contract, { continues }), /^Error: continues must be a boolean$/);
+  }
+});
+
+test('send-event checks each Protobuf boolean without printing map keys or values', () => {
+  const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { repeated bool flags = 1; map<string, bool> byId = 2; map<string, M> groups = 3; }' };
+  const type = protobuf.parse(contract.content).root.lookupType('p.M');
+  const value = { flags: [false, true], byId: { a: false }, groups: { b: { flags: [true] } } };
+  assert.deepEqual(type.toObject(type.decode(encode(contract, value))), value);
+  for (const bad of ['private-value', 0, null]) {
+    assert.throws(() => encode(contract, { byId: { secret: bad } }), /^Error: byId\[\*\] must be a boolean$/);
+    assert.throws(() => encode(contract, { groups: { secret: { flags: [true, bad] } } }), /^Error: groups\[\*\]\.flags\[1\] must be a boolean$/);
+  }
+});
+
+test('send-event rejects a quoted boolean before connecting to Kafka', () => {
+  const result = send(['commerce.wms.outbound-shortage.v1', '--data', '-'], { KAFKA_BROKERS: '127.0.0.1:1' }, '{"continues":"false","order_id":"not-for-logs"}');
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stderr, /continues must be a boolean/);
+  assert.doesNotMatch(result.stderr + result.stdout, /not-for-logs|connect to Kafka/);
+});
