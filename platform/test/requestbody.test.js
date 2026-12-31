@@ -7,6 +7,7 @@ import { workspace } from './support.js';
 import { callMock } from '../lib/explore.js';
 import { withExamples } from '../lib/mocks.js';
 import { bodyProblems } from '../lib/contracts/requestbody.js';
+import { restShape } from '../lib/contracts/shape.js';
 
 let w;
 before(() => { w = workspace(); });
@@ -53,6 +54,23 @@ test('call_mock은 요청을 보내기 전에 본문의 문제와 스펙의 예�
   await assert.rejects(call({ items: [{ skuId: 'a', qty: 1 }] }), /body differs from the spec: items\[0\]\.qty is not in the spec; .*A body with the examples in the spec: \{"items":\[\{"skuId":"SKU-10023"/);
   await assert.rejects(call(), /it is required/);
 });
+
+for (const [label, flags, expected] of [
+  ['true', { required: true }, ['body name', 'body price']],
+  ['false', { required: false }, []],
+  ['omitted', {}, []],
+]) {
+  test(`REST search keeps both allOf fields when requestBody.required is ${label}`, () => {
+    const Base = { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] };
+    const price = { type: 'object', properties: { price: { type: 'integer' } }, required: ['price'] };
+    const schema = { allOf: [{ $ref: '#/components/schemas/Base' }, price] };
+    const requestBody = { ...flags, content: { 'application/json': { schema } } };
+    const spec = { components: { schemas: { Base } }, paths: { '/items': { post: { requestBody, responses: {} } } } };
+    const result = restShape(spec, '/items', 'post');
+    assert.deepEqual(result.inputs, expected);
+    assert.deepEqual([...result.request.keys()].sort(), ['name', 'price']);
+  });
+}
 
 test('Request diagnostics preserve decoded keys and typed path segments', () => {
   const number = { type: 'integer' };

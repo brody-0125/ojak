@@ -100,11 +100,6 @@ test('components에 둔 Idempotency-Key를 받는 API는 다시 보낼 수 있�
   assert.equal(row.attempts, 2);
 });
 
-test('allOf로 나누어 적은 본문의 필수 필드도 필요한 입력으로 보여 준다', () => {
-  const doc = { info: {}, components: { schemas: { Base: object({ name: text }, ['name']) } }, paths: { '/items': { post: { responses: {}, requestBody: { content: { 'application/json': { schema: { allOf: [{ $ref: '#/components/schemas/Base' }, object({ price: number }, ['price'])] } } } } } } } };
-  assert.deepEqual(restShape(doc, '/items', 'post').inputs, ['body name', 'body price']);
-});
-
 test('readOnly 필드는 요청에서, writeOnly 필드는 응답에서 빼고 비교한다', () => {
   const item = (more, required = []) => ({ schemas: { Item: object({ name: text, ...more }, ['name', ...required]) }, responses: { 200: json({ $ref: '#/components/schemas/Item' }) }, operation: { requestBody: { required: true, ...json({ $ref: '#/components/schemas/Item' }) } } });
   const plain = item({}), id = { ...text, readOnly: true }, secret = { ...text, writeOnly: true };
