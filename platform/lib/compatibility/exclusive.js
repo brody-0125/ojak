@@ -82,7 +82,11 @@ export function exclusiveEvidence(writer, reader) {
   if ((!choices.length && !(values && reader.anyOf)) || sameAlternatives(writer, reader)) return;
   const provenDisjoint = choices.every(pairwiseDisjoint);
   if (!values && provenDisjoint) return;
-  const unknown = { unresolved: true };
+  return requestEvidence(writer, reader, provenDisjoint);
+}
+
+export function requestEvidence(writer, reader, provenDisjoint = false) {
+  const values = finite(writer), unknown = { unresolved: true };
   if (!supported(writer, { left: 128 }) || !supported(reader, { left: 128 })) return provenDisjoint ? undefined : unknown;
   // Ajv is already used by the platform. Compile only bounded schemas in the
   // supported subset and remove the temporary entries after each comparison.

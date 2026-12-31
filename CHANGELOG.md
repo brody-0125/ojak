@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- OpenAPI 3.1 request checks now distinguish Boolean schemas from missing schemas. A local reference to `false` no longer causes a false block when a provider starts accepting strings.
+
 - API change history now distinguishes parameters with the same name in different locations. Reordering them no longer shows a type change.
 
 - OpenAPI compatibility checks no longer block deployments for `Accept`, `Content-Type` or `Authorization` declared as request header parameters. Security requirements and body media types are still checked.

@@ -2,7 +2,7 @@
 // Apicurio의 규칙은 한 계약의 버전끼리 비교하고, 여기서는 실제로 쓰는 API와 이벤트만 비교한다.
 import protobuf from 'protobufjs';
 import { isDeepStrictEqual as equal } from 'node:util';
-import { exclusiveEvidence } from './exclusive.js';
+import { exclusiveEvidence, requestEvidence } from './exclusive.js';
 import { parsed as parse } from '../yamldoc.js';
 import { keep, under } from '../contracts/fields.js';
 import { queryProblems, schemaTypeChanges } from '../contracts/graphql.js';
@@ -411,7 +411,8 @@ function requestRef(schema, root) {
   if (!Object.keys(assertions).length && !unknown.length) return undefined;
   return { ...annotations, allOf: [{ $ref }, assertions], [REF_COMPOSED]: true, ...(unknown.length && { [REF_REVIEW]: unknown }) };
 }
-const requestSchema = (schema, doc) => resolve(schema, doc, [], { left: MAX_REFS }, /^3\.1(?:\.|$)/.test(doc.openapi ?? ''));
+const is31 = doc => /^3\.1(?:\.|$)/.test(doc.openapi ?? '');
+const requestSchema = (schema, doc) => resolve(schema, doc, [], { left: MAX_REFS }, is31(doc));
 
 const MAX_REFS = 50_000;
 
@@ -471,14 +472,49 @@ function requestAssertions(schema, doc, path = [], found = new Map()) {
   if (!schema.oneOf && !schema.anyOf) for (const [value, { schema: child }] of schema[KINDS]?.values ?? []) requestAssertions(child, doc, [...path, ['variant', value]], found);
   return found;
 }
-function compareRequest(was, is, built, now, path) {
-  const writer = requestSchema(was, built), reader = requestSchema(is, now);
+// A Boolean at a request boundary is a schema, not an absent object.
+// Follow aliases with annotations only. Keep assertion siblings on the requestRef path.
+function booleanRequest(schema, doc) {
+  if (!is31(doc)) return;
+  if (typeof schema === 'boolean') return schema;
+  if (!schema?.$ref) return;
+  const seen = new Set();
+  while (schema?.$ref && !seen.has(schema.$ref)) {
+    if (Object.keys(schema).some(k => k !== '$ref' && !refAnnotations.has(k) && !k.startsWith('x-'))) return;
+    seen.add(schema.$ref);
+    schema = pointed(doc, schema.$ref);
+  }
+  if (typeof schema === 'boolean') return schema;
+}
+
+function compareBoolean(writer, reader, path) {
+  if (writer === false || reader === true) return [];
+  if (reader === false && writer === true) return [problem(path, 'the new request schema rejects every value')];
+  // Ignore the component label, but retain recursive markers and assertions.
+  const { [NAME]: oldName, ...old } = writer;
+  const { [NAME]: newName, ...next } = reader;
+  if (writer === true && Object.keys(next).every(k => refAnnotations.has(k) || k.startsWith('x-'))) return [];
+  const siblings = old[REF_REVIEW] ?? next[REF_REVIEW];
+  if (siblings) return [confirm(path, `adjacent reference constraints require manual review: ${siblings.join(', ')}`)];
+  const evidence = requestEvidence(old, reader === false ? { allOf: [false] } : next);
+  if (evidence.exact) return [];
+  if (Object.hasOwn(evidence, 'witness')) return [problem(path, 'the new request schema rejects a previously accepted value')];
+  return [confirm(path, 'Boolean request schema changed. Check compatibility manually')];
+}
+
+function compareRequest(was, is, built, now, path, fallback) {
+  const writer = requestSchema(was ?? fallback, built), reader = requestSchema(is, now);
   const before = requestAssertions(writer, built), after = requestAssertions(reader, now);
   const review = [...new Set([...before.keys(), ...after.keys()])].flatMap((at) => {
     const old = before.get(at), next = after.get(at);
     const changed = unsupportedRequest.filter((key) => !equal(old?.get(key), next?.get(key)) || Boolean(old?.has(key)) !== Boolean(next?.has(key)));
     return changed.length ? [confirm(requestAssertionPath(path, JSON.parse(at)), `unsupported request assertions changed: ${changed.join(', ')}. Check compatibility manually`)] : [];
   });
+  const old = booleanRequest(was, built), next = booleanRequest(is, now);
+  if (was != null && is != null && (old !== undefined || next !== undefined)) {
+    const changes = compareBoolean(old ?? writer, next ?? reader, path);
+    return [...changes, ...review];
+  }
   return [...canRead(writer, reader, path, [], true), ...review];
 }
 
@@ -608,7 +644,7 @@ function requestProblems(id, p, c, now, built) {
   if (!media) return [...found, problem(path, 'the consumer request body declares no media type')];
   const [type, mine] = media, wanted = findMedia(body.content, type) ?? (anyType(type) ? jsonMedia(body.content) : undefined);
   if (!wanted) return [...found, problem(path, `the ${type} body is not accepted. Accepted: ${listed(body.content)}`)];
-  return [...found, ...compareRequest(mine.schema ?? { type: 'object' }, wanted[1].schema, built, now, path)];
+  return [...found, ...compareRequest(mine.schema, wanted[1].schema, built, now, path, { type: 'object' })];
 }
 
 function responseProblems(id, status, response, known, now, built, fields) {
