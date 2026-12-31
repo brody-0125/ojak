@@ -752,3 +752,52 @@ test('OpenAPI ignores an unreachable 2XX fallback when all statuses have overrid
   assert.deepEqual(apiChanges(redundant, explicit), []);
   assert.deepEqual(typeChanges(redundant, explicit), []);
 });
+
+test('OpenAPI 3.1 Boolean request schemas keep their direction through local references', () => {
+  const schemas = [false, true, text, { type: 'integer' }];
+  const ajv = new Ajv2020({ strict: false });
+  const checks = schemas.map(schema => ajv.compile(schema));
+  const values = ['hi', 1, null, true, [], {}];
+  for (const openapi of ['3.1.0', '3.1.1']) for (const parameter of [false, true]) {
+    const doc = (value, reference) => {
+      const schema = reference ? { $ref: '#/components/schemas/Input', description: 'Input' } : value;
+      const input = parameter ? { parameters: [{ name: 'q', in: 'query', required: true, schema }] }
+        : { requestBody: { ...body(schema), required: true } };
+      return { type: 'OPENAPI', content: JSON.stringify({
+        openapi, components: { schemas: { Input: value } },
+        paths: { '/x': { post: { operationId: 'x', ...input, responses: { 204: {} } } } },
+      }) };
+    };
+    for (const oldRef of [false, true]) for (const newRef of [false, true]) {
+      for (const [i, old] of schemas.entries()) for (const [j, next] of schemas.entries()) {
+        const lost = values.some(value => checks[i](value) && !checks[j](value));
+        const was = doc(old, oldRef), now = doc(next, newRef);
+        const problems = pairProblems(now, was, use);
+        const report = deployReport([{ contract: 'example-openapi', other: 'reader', problems }], 'api', 'prod');
+        const label = JSON.stringify({ openapi, parameter, oldRef, newRef, old, next });
+        assert.equal(report.checked, 1);
+        assert.equal(report.allowed, !lost, label);
+        assert.equal(apiChanges(now, was).some(p => p.level === 'block'), lost, label);
+        if (!lost) assert.deepEqual(problems, [], label);
+      }
+    }
+  }
+});
+
+test('Boolean request checks preserve missing schemas, reference assertions and empty writers', () => {
+  const doc = (schema, openapi = '3.1.1') => ({ type: 'OPENAPI', content: JSON.stringify({
+    openapi, components: { schemas: { Never: false, Alias: { $ref: '#/components/schemas/Never' }, Any: true } },
+    paths: { '/x': { post: { operationId: 'x', requestBody: body(schema), responses: { 204: {} } } } },
+  }) });
+  const changes = (old, next, version) => pairProblems(doc(next, version), doc(old, version), use);
+  assert.deepEqual(changes(text, { $ref: '#/components/schemas/Alias' }).map(p => p.level), ['block']);
+  assert.deepEqual(changes({ $ref: '#/components/schemas/Alias' }, text), []);
+  assert.deepEqual(changes(true, {}), []);
+  assert.deepEqual(changes(text, undefined), []);
+  assert.deepEqual(changes(undefined, false), []);
+  assert.deepEqual(changes(text, false, '3.0.3'), []);
+  assert.deepEqual(changes({ allOf: [text, { type: 'integer' }] }, false).map(p => p.level), ['warn']);
+  const sibling = { $ref: '#/components/schemas/Any', pattern: '^abc' };
+  assert.ok(changes(true, sibling).some(p => p.level === 'warn'));
+  assert.deepEqual(canRead(text, false), []);
+});
