@@ -2,7 +2,7 @@
 // 문서는 parsed()가 함께 쓰는 것이므로 만든 결과를 문서 객체에 붙여 기억한다.
 import { createRequire } from 'node:module';
 import { eventSchema } from '../compatibility/compat.js';
-import { effectiveParameters, pointed, successes } from './openapi.js';
+import { effectiveParameters, ignoredHeaderParameter, pointed, successes } from './openapi.js';
 
 const graphql = () => createRequire(import.meta.url)('graphql');
 /** 자기 자신을 참조하는 타입이 있어 깊이를 제한한다. */
@@ -71,7 +71,7 @@ export function restShape(doc, path, method) {
     const body = at(doc, op.requestBody), schemas = Object.values(body?.content ?? {}).map((media) => at(doc, media.schema));
     for (const schema of schemas) walk(doc, schema, '', request);
     const parameters = effectiveParameters(doc, item.parameters, op.parameters);
-    const inputs = [...parameters.filter((p) => p.required).map((p) => `${p.in} ${p.name}`), ...bodyInputs(doc, body, schemas)];
+    const inputs = [...parameters.filter((p) => p.required && !ignoredHeaderParameter(p)).map((p) => `${p.in} ${p.name}`), ...bodyInputs(doc, body, schemas)];
     return shape(response, request, inputs, [doc.info?.title, op.description, ...parameters.flatMap((p) => [p.name, p.description])]);
   });
 }

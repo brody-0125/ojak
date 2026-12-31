@@ -1125,7 +1125,7 @@ test('REST search uses effective parameters across CLI, MCP and portal', async (
 });
 
 for (const version of ['3.0.3', '3.1.0']) {
-  test(`REST search reports only unconditional body inputs (${version})`, async (t) => {
+  test(`REST search reports only required parameters and unconditional body inputs (${version})`, async (t) => {
     const { home, env, run, calls } = await fixture(t);
     mkdirSync(join(home, 'specs/openapi'), { recursive: true });
     mkdirSync(join(home, 'platform'));
@@ -1142,8 +1142,13 @@ for (const version of ['3.0.3', '3.1.0']) {
     const ref = { $ref: '#/components/requestBodies/Referenced' };
     const q = { name: 'q', in: 'query', required: true, schema: { type: 'string' } };
     const optionalQ = { ...q, required: false };
+    const header = (name) => ({ ...q, name, in: 'header' });
+    const auth = { $ref: '#/components/parameters/Auth' };
     const cases = {
       noBody: [undefined, ['query q']],
+      ignoredHeaders: [undefined, [], [optionalQ, auth, header('Content-Type'), header('Accept')]],
+      mixedHeaders: [body(true, object(['id'])), ['query q', 'query Accept', 'header Accept-Encoding', 'body id'],
+        [auth, { ...q, name: 'Accept' }, header('Accept-Encoding')]],
       defaultOptional: [body(undefined, object(['id'], { id: { description: 'optionalfieldword' } })), ['query q']],
       explicitOptional: [body(false, object(['id'], { id: { description: 'optionalfieldword' } })), ['query q']],
       single: [body(true, object(['id', 'server'], { server: { readOnly: true } })), ['query q', 'body id']],
@@ -1155,7 +1160,7 @@ for (const version of ['3.0.3', '3.1.0']) {
     };
     const referenced = body(true, { allOf: [object(['id']), object(['note', 'server'], { server: { readOnly: true } })] });
     const doc = { openapi: version, info: { title: 'Bodyfixture', version: '1.0.0' },
-      components: { requestBodies: { Referenced: referenced } },
+      components: { parameters: { Auth: header('aUtHoRiZaTiOn') }, requestBodies: { Referenced: referenced } },
       paths: Object.fromEntries(Object.entries(cases).map(([name, [requestBody, , parameters]]) =>
         ['/' + name, { parameters: [q], post: { operationId: name, ...(parameters && { parameters }),
           ...(requestBody && { requestBody }), responses: { 204: { description: 'No content' } } } }])) };
