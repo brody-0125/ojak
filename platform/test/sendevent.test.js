@@ -1,11 +1,11 @@
 // ojak send-event가 만드는 이벤트. Kafka에 연결하지 않는 시험이다.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import protobuf from 'protobufjs';
-import { SOURCE } from './support.js';
+import { SOURCE, workspace } from './support.js';
 import { eventSchema, mainMessage } from '../lib/compatibility/compat.js';
 import { messageChecker } from '../lib/datacontracts.js';
 import { eventMock, exampleOf } from '../lib/mockexamples.js';
@@ -17,10 +17,10 @@ import { spawnSync } from 'node:child_process';
 const all = contracts(), events = all.filter((c) => ['JSON', 'PROTOBUF'].includes(c.type));
 const send = (args, env, input) => spawnSync('node', [`${SOURCE}platform/ojak.js`, 'send-event', ...args], { cwd: SOURCE, input, encoding: 'utf8', env: { ...process.env, ...env } });
 
-const capture = (id, args, input) => spawnSync(process.execPath, [
+const capture = (id, args, input, cwd = SOURCE) => spawnSync(process.execPath, [
   '--experimental-test-module-mocks', '--import', new URL('./fixtures/capture-kafka.js', import.meta.url).href,
-  'platform/ojak.js', 'send-event', id, ...args,
-], { cwd: SOURCE, input, encoding: 'utf8' });
+  join(SOURCE, 'platform/ojak.js'), 'send-event', id, ...args,
+], { cwd, input, encoding: 'utf8' });
 
 for (const id of ['commerce.order.completed.v1', 'commerce.wms.outbound-shortage.v1']) {
   test('send-event uses the example only for omitted data: ' + id, (t) => {
@@ -304,4 +304,45 @@ test('send-event rejects WMS enum typos from stdin and files before Kafka admin 
   const ok = capture(topic, ['--data', '-'], '{"status":"STATUS_PICKING"}');
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stderr, /^SEND 1801$/m);
+});
+
+for (const type of ['float', 'double']) {
+  test(`send-event checks ${type} inputs before conversion and preserves explicit special values`, () => {
+    const contract = { type: 'PROTOBUF', content: `syntax = "proto3"; package p;
+      message M { ${type} value = 1; repeated ${type} samples = 2; map<string, ${type}> labels = 3; M nested = 4; }` };
+    const wire = (value) => encode(contract, { value });
+    const read = (value) => type === 'float' ? wire(value).readFloatLE(1) : wire(value).readDoubleLE(1);
+    for (const value of [0, -0, 0.1, '-2.5', '2e4', 'NaN', 'Infinity', '-Infinity']) {
+      assert.equal(read(value), type === 'float' ? Math.fround(Number(value)) : Number(value));
+    }
+    assert.deepEqual(wire(null), encode(contract, {}));
+    if (type === 'float') {
+      assert.equal(read('3.4028235e38'), Math.fround(3.4028235e38));
+      for (const value of [1e39, '-1e39']) assert.throws(() => wire(value), /value must be/);
+    } else assert.equal(read('1e308'), 1e308);
+    for (const value of [true, false, {}, [], [1], '', ' ', 'invalid', '0x10', '3x', '1e400', JSON.parse('1e400')]) {
+      assert.throws(() => wire(value), (e) => e.expected && e.message.startsWith('value must be'));
+    }
+    assert.throws(() => encode(contract, { nested: { samples: [0, null] } }), /nested\.samples\[1\] must be/);
+    assert.throws(() => encode(contract, { labels: { private: null } }), /labels\[\*\] must be/);
+  });
+}
+
+test('send-event rejects floating-point errors in files and stdin before Kafka', (t) => {
+  const w = workspace();
+  t.after(w.remove);
+  copyFileSync(join(SOURCE, 'platform/policy.yaml'), join(w.root, 'platform/policy.yaml'));
+  w.edit('specs/proto/commerce/wms/v1/stock_adjusted.proto', 'int32 quantity_delta = 2;',
+    'float quantity_delta = 2; map<string, double> reading = 6;');
+  const id = 'commerce.wms.stock-adjusted.v1', file = join(w.root, 'input.json');
+  writeFileSync(file, '{"quantity_delta":1e39}');
+  for (const [path, input, field] of [[file, undefined, 'quantity_delta'], ['-', '{"reading":{"private":"bad-data"}}', 'reading[*]']]) {
+    const result = capture(id, ['--data', path], input, w.root);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes(field + ' must be'), result.stderr);
+    assert.doesNotMatch(result.stderr + result.stdout, /private|bad-data|1e39|^(ADMIN|SEND)/m);
+  }
+  const ok = capture(id, ['--data', '-'], '{"quantity_delta":1.25}', w.root);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stderr, /^SEND 150000a03f$/m);
 });

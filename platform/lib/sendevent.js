@@ -51,16 +51,29 @@ function timestamp(value, path) {
   return { seconds, nanos: Number(fraction.padEnd(9, '0')) };
 }
 
+// Only the named strings may produce a non-finite value. A finite JS
+// number can still overflow when the writer converts it to binary32.
+function floatingPoint(value, type, path) {
+  if (['NaN', 'Infinity', '-Infinity'].includes(value)) return Number(value);
+  if (typeof value === 'string' && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value)) value = Number(value);
+  if (!Number.isFinite(value) || (type === 'float' && !Number.isFinite(Math.fround(value)))) {
+    fail(`${path} must be a number in the ${type} range or "NaN", "Infinity" or "-Infinity"`);
+  }
+  return value;
+}
+
 function forProtobuf(type, value, numbers, at = '', label = 'The event') {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) fail(`${label} must be a JSON object`);
   return Object.fromEntries(Object.entries(value).map(([name, v]) => {
     const field = Object.hasOwn(type.fields, name) ? type.fields[name] : fail(`The event has no such field: ${at}${name}. Fields: ${Object.keys(type.fields).join(', ')}`);
     const range = ranges.get(field.type);
+    const floating = field.type === 'float' || field.type === 'double';
     const one = (x, key) => {
       const path = at + name + (field.map ? '[*]' : field.repeated ? `[${key}]` : '');
-      if (x === null && !field.map && !field.repeated && (range || field.type === TIMESTAMP || field.type === 'bool' || field.type === 'string')) return null;
+      if (x === null && !field.map && !field.repeated && (range || floating || field.type === TIMESTAMP || field.type === 'bool' || field.type === 'string')) return null;
       if (field.type === 'string' && typeof x !== 'string') fail(`${path} must be a string`);
       if (field.type === 'bool' && typeof x !== 'boolean') fail(`${path} must be a boolean`);
+      if (floating) return floatingPoint(x, field.type, path);
       if (range) {
         const [min, max] = range;
         const raw = numbers?.get(field.map || field.repeated ? v : value)?.get(String(key)) ?? x;
