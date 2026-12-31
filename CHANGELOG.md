@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Refuse ambiguous JVM application placement during init rather than borrowing another application’s package; preserve an existing service manifest on repeated init.
+
 - Bind AsyncAPI relative schema references from parsed YAML or JSON, not source spelling. Preserve referenced payload version changes and reject missing targets before publication writes.
 
 - Code-first GraphQL SDL re-exports with identical parsed syntax trees retain the published version and matching consumer lock when only ignored characters change. Receipt validation still checks staged bytes.

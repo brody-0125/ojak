@@ -75,7 +75,10 @@ export function init(options, ci, dir = process.cwd()) {
   if (members.length) fail(`This folder groups several projects (${members.join(', ')}). Run ojak init in the folder of each service. If the whole folder is one service, give its name: ojak init --service ${SERVICE_NAME.test(service) ? service : '<name>'}`);
   // 계약 ID에 쓸 수 있는 글자만 받는다.
   if (!written && !SERVICE_NAME.test(service)) fail(`This service name cannot be used in a contract ID: ${service}. Use letters, digits, - and . as in order-api, with --service`);
-  const { candidates, config: found } = project(dir, options), config = { service, ...found };
+  // Re-running init for an already configured app must not infer a new module or package.
+  const { candidates, config: found } = written?.language && Object.hasOwn(LANGUAGES, written.language)
+    ? { candidates: [], config: written } : project(dir, options);
+  const config = { service, ...found };
   if (config.output && escapes(root, dir, config.output)) fail(`output points outside the repository: ${config.output}`);
   create(`${dir}/ojak.yaml`, `${schemaLine(root, dir)}\n${Object.entries(config).map(([k, v]) => `${k}: ${v}\n`).join('')}`);
   if (schemaState(root) === 'missing' && writeSchema(root)) done.push(relative(dir, `${root}/${FILE}`));

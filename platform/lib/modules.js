@@ -38,16 +38,26 @@ function packageOfModule(dir, sources, extension) {
 /** Kotlin과 Java 프로젝트의 output과 package */
 export function jvmPlace(dir, options, language) {
   const extension = language === 'java' ? '.java' : '.kt', folder = `src/main/${language}`;
-  const named = globSync(`**/${folder}/**/*Application${extension}`, { cwd: dir })[0];
-  // 시작 클래스의 이름이 Application으로 끝나지 않는 프로젝트도 있다.
-  const main = named ?? globSync(`**/${folder}/**/*${extension}`, { cwd: dir }).find((file) => readFileSync(`${dir}/${file}`, 'utf8').includes('@SpringBootApplication')), appModule = main ? main.slice(0, main.indexOf(folder)).replace(/\/$/, '') : '';
+  // Collect entry points before selecting a module; filesystem order is not app ownership.
+  const starts = globSync(`**/${folder}/**/*${extension}`, { cwd: dir })
+    .filter((file) => file.endsWith(`Application${extension}`) || readFileSync(`${dir}/${file}`, 'utf8').includes('@SpringBootApplication'));
+  const roots = [...new Map(starts.map((file) => {
+    const module = file.slice(0, file.indexOf(folder)).replace(/\/$/, ''), pkg = packageIn(`${dir}/${file}`);
+    return [JSON.stringify([module, pkg]), { module, pkg }];
+  })).values()];
+  const appModules = [...new Set(roots.map((app) => app.module))].sort();
+  const available = appModules.map((module) => module || '.').join(', ');
+  if (!options.output && appModules.length > 1) fail(`Several JVM application modules found: ${available}. Run ojak init in the app folder or give --output and --package explicitly`);
   const { module, candidates = [] } = options.output ? {} : outModule(dir);
-  const output = options.output ? (options.output.includes('src/main/') ? options.output : posix.join(options.output, folder)) : posix.join(module ?? appModule, folder);
+  const output = options.output ? (options.output.includes('src/main/') ? options.output : posix.join(options.output, folder)) : posix.join(module ?? appModules[0] ?? '', folder);
   const chosen = output.slice(0, output.indexOf('src/main/')).replace(/\/$/, '');
-  const app = main && packageIn(`${dir}/${main}`);
-  // 비어 있는 모듈은 Application의 패키지에서 그 모듈의 이름만 바꾼다. commerce.order.api는 commerce.order.infrastructure가 된다.
-  const beside = () => { const parts = app.split('.'), last = posix.basename(appModule); return [...(parts.length > 1 && parts.at(-1) === last ? parts.slice(0, -1) : parts), ...outName(chosen).split(/[^A-Za-z0-9_]+/)].filter(Boolean).join('.'); };
-  const base = options.package ?? (chosen === appModule && app ? app : packageOfModule(dir, output, extension) ?? (app && beside())) ?? fail('The base package is unknown. Give it like --package commerce.recommend');
+  const matching = roots.filter((app) => app.module === chosen);
+  const selected = matching.length === 1 ? matching[0] : roots.length === 1 ? roots[0] : undefined;
+  const app = selected?.pkg;
+  // An empty module can borrow the package only when the application is unique.
+  const beside = () => { const parts = app.split('.'), last = posix.basename(selected.module); return [...(parts.length > 1 && parts.at(-1) === last ? parts.slice(0, -1) : parts), ...outName(chosen).split(/[^A-Za-z0-9_]+/)].filter(Boolean).join('.'); };
+  const inferred = matching.length > 1 ? undefined : app && selected.module === chosen ? app : packageOfModule(dir, output, extension) ?? (app && beside());
+  const base = options.package ?? inferred ?? fail(`The base package is unknown${roots.length > 1 ? ` or ambiguous across JVM applications: ${available}` : ''}. Give it like --package commerce.recommend`);
   return { output, package: `${base}.client`, candidates };
 }
 
