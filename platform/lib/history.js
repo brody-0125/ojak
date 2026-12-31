@@ -37,6 +37,38 @@ function difference(before, after, part) {
   ];
 }
 
+// Share keys across versions. Qualify a label only after seeing both lists:
+// adding a header named like an existing query must not rename the query.
+function operationDetails(before, after, id) {
+  const names = new Map();
+  let next = 0;
+  const parameterKey = ({ name, in: location }) => {
+    if (!names.has(name)) names.set(name, new Map());
+    const locations = names.get(name);
+    if (!locations.has(location)) {
+      // Keep punctuation in real names out of the nested field path syntax.
+      locations.set(location, `p${next++}`);
+    }
+    return locations.get(location);
+  };
+  const [old, now] = [before, after].map((c) => operationSchemas(c, id, parameterKey));
+  const labels = new Map(), used = new Set(names.keys());
+  for (const [name, locations] of names) {
+    for (const [location, key] of locations) {
+      let label = name;
+      if (locations.size > 1) {
+        // A literal parameter may itself be named "query:ref".
+        do { label = `${location}:${label}`; } while (used.has(label));
+        used.add(label);
+      }
+      labels.set(key, label);
+    }
+  }
+  const parameters = difference(old.parameter, now.parameter, 'parameter');
+  for (const detail of parameters) detail.path = detail.path.replace(/^p\d+/, (key) => labels.get(key));
+  return [...parameters, ...difference(old.request, now.request, 'request'), ...difference(old.response, now.response, 'response')];
+}
+
 /** 계약 하나의 두 버전에서 바뀐 것. API는 이름마다, 이벤트는 빈 이름 하나로 담는다. */
 export function changesBetween(before, after) {
   if (after.type !== 'OPENAPI') {
@@ -46,8 +78,7 @@ export function changesBetween(before, after) {
   const problems = apiChanges(after, before);
   return Object.fromEntries(operationChanges(before.content, after.content).filter((c) => c.kind !== 'Removed').map(({ id, kind }) => {
     if (kind === 'Added') return [id, { kind, breaking: false, details: [] }];
-    const [old, now] = [before, after].map((c) => operationSchemas(c, id));
-    return [id, { kind, breaking: blocking(problems.filter((p) => p.path === id || p.path.startsWith(`${id} `))), details: ['parameter', 'request', 'response'].flatMap((part) => difference(old[part], now[part], part)) }];
+    return [id, { kind, breaking: blocking(problems.filter((p) => p.path === id || p.path.startsWith(`${id} `))), details: operationDetails(before, after, id) }];
   }));
 }
 
