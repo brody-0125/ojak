@@ -21,6 +21,11 @@ const here = () => {
     if (existsSync(`${at}/.git`) || at === dirname(at)) return undefined;
   }
 };
+// Only a positional 'all' selects every project. An inferred 'all' is a service ID.
+function generationTarget(catalog, requested, settings) {
+  if (requested !== undefined) return requested === 'all' ? undefined : requested;
+  return catalog.workspace ? workspaceTarget(catalog.root, catalog.workspace, process.cwd(), settings) : here() ?? undefined;
+}
 /** 서비스가 하나도 없을 때. 플랫폼 저장소와 CI 작업은 서비스가 없어도 성공하고, 그 밖에는 잘못된 폴더에서 실행했다고 알린다. */
 function noService(root, message) {
   if (process.env.CI || existsSync(`${root}platform/policy.yaml`) || existsSync(`${root}specs`)) return console.log(message);
@@ -348,8 +353,8 @@ const commands = {
     const source = sourceOf(options);
     const made = await exclusive(async () => {
       const catalog = await openCatalog({ proposal: options.proposal });
-      const name = args[0] ?? (catalog.workspace ? workspaceTarget(catalog.root, catalog.workspace, process.cwd()) : here() ?? 'all');
-      const projects = name === 'all' ? catalog.projects.filter((p) => !p.external && p.language) : [catalog.project(name)];
+      const name = generationTarget(catalog, args[0]);
+      const projects = name === undefined ? catalog.projects.filter((p) => !p.external && p.language) : [catalog.project(name)];
       if (projects.some((p) => !p.language)) fail(`The ojak.yaml of ${name} has no language. Set the language to generate code`);
       if (!projects.length) return noService(catalog.root, 'There is no service to generate code for.') ?? [];
       return generate(catalog, projects, source).catch((e) => {
@@ -367,14 +372,14 @@ const commands = {
   async check() {
     const { checkGenerated } = await import('./lib/generation/codegen.js'), { deprecatedUses } = await import('./lib/deployment/impact.js');
     const catalog = await openCatalog({ locked: true });
-    const name = args[0] ?? (catalog.workspace ? workspaceTarget(catalog.root, catalog.workspace, process.cwd(), { checking: true }) : here() ?? 'all');
+    const name = generationTarget(catalog, args[0], { checking: true });
     (await import('./lib/readable.js')).requireReadable(catalog.own, catalog.docs);
-    const projects = name === 'all' ? catalog.projects.filter((x) => !x.external) : [catalog.project(name)];
+    const projects = name === undefined ? catalog.projects.filter((x) => !x.external) : [catalog.project(name)];
     requireOwner(projects.map((p) => p.name), { reading: true });
     if (!projects.length && !existsSync(`${catalog.root}specs`)) return noService(catalog.root, 'There is no service to check.');
     let count = 0, waiting = 0, ungenerated = false, unseen = false;
     // 전체를 확인할 때는 지금 고치는 서비스의 알림만 자세히 적는다. 문제는 어느 서비스든 모두 적는다.
-    const quiet = name === 'all' && !process.env.CI, others = [];
+    const quiet = name === undefined && !process.env.CI, others = [];
     let changed;
     const required = newlyRequired(catalog); // 레지스트리의 답을 기다리는 동안 생성 코드를 확인한다.
     for (const p of projects) {

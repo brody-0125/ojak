@@ -200,9 +200,40 @@ function workspaceCommands(t) {
   w.put('backend/billing/api/ojak.yaml', 'service: billing\nlanguage: typescript\noutput: src/api\nconfiguration: none\n');
   w.put('apps/shop/ojak.yaml', 'service: checkout\nlanguage: typescript\noutput: src/api\nconfiguration: none\n');
   w.configure(w.yaml);
-  return { ...w, run: (dir, ...args) => spawnSync(process.execPath, [repo + 'platform/ojak.js', 'update', ...args, '--local'], {
+  const run = (dir, ...args) => spawnSync(process.execPath, [repo + 'platform/ojak.js', ...args], {
     cwd: join(w.root, dir), encoding: 'utf8', env: { ...process.env, OJAK_ROOT: w.root },
-  }) };
+  });
+  return { ...w, run: (dir, ...args) => run(dir, 'update', ...args, '--local'), check: (dir, ...args) => run(dir, 'check', ...args) };
+}
+
+for (const [dir, workspace] of [['backend/billing/api', true], ['backend/billing/domain', true], ['backend/billing/api', false]]) {
+  test('An inferred service named all stays local in ' + dir + (workspace ? '' : ' without a workspace'), (t) => {
+    const w = workspaceCommands(t);
+    w.put('backend/billing/api/ojak.yaml', 'service: all\nlanguage: typescript\noutput: src/api\nconfiguration: none\n');
+    if (workspace) w.configure(w.yaml.replace('  billing:', '  all:'));
+    else rmSync(join(w.root, 'ojak.workspace.yaml'));
+
+    const sibling = 'apps/shop/ojak.lock.json';
+    const first = w.run(dir);
+    assert.equal(first.status, 0, first.stderr);
+    assert.match(first.stdout, /all:/);
+    assert.ok(!existsSync(join(w.root, sibling)));
+
+    const stale = JSON.stringify({ contracts: {}, files: { 'src/api/missing.ts': 'missing' } });
+    w.put(sibling, stale);
+    const check = w.check(dir);
+    assert.equal(check.status, 0, check.stdout + check.stderr);
+    assert.equal(w.run(dir).status, 0);
+    assert.equal(readFileSync(join(w.root, sibling), 'utf8'), stale);
+
+    const wide = w.check(dir, 'all');
+    assert.equal(wide.status, 1, wide.stdout + wide.stderr);
+    assert.match(wide.stdout, /checkout: A generated file is missing/);
+    const update = w.run(dir, 'all');
+    assert.equal(update.status, 0, update.stderr);
+    assert.match(update.stdout, /checkout:/);
+    assert.notEqual(readFileSync(join(w.root, sibling), 'utf8'), stale);
+  });
 }
 
 test('Update from a declared sibling module targets only its own application', (t) => {
@@ -255,9 +286,7 @@ test('Root update remains workspace-wide and explicit app paths stay stable', (t
 test('Check from a module is app-scoped while root and shared checks remain conservative', (t) => {
   const w = workspaceCommands(t);
   w.put('apps/shop/ojak.lock.json', JSON.stringify({ contracts: {}, files: { 'src/api/missing.ts': 'missing' } }));
-  const check = (dir, ...args) => spawnSync(process.execPath, [repo + 'platform/ojak.js', 'check', ...args], {
-    cwd: join(w.root, dir), encoding: 'utf8', env: { ...process.env, OJAK_ROOT: w.root },
-  });
+  const { check } = w;
   const selected = check('backend/billing/domain');
   assert.equal(selected.status, 0, selected.stdout + selected.stderr);
   assert.doesNotMatch(selected.stdout, /checkout: A generated file is missing/);

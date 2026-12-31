@@ -95,6 +95,8 @@ All paths refer to existing locations within the repository; use physical reposi
 
 Ojak validates this topology when loading a local catalog, before generating files. It does not change contract ownership, output paths, locks, or actual deployment records. The deployment unit is metadata, defaulting to the app ID. Existing repositories without the file behave as before. For `ojak update` and `ojak check`, a directory below one declared app or its modules selects that app. The repository root selects all apps. If the directory matches multiple apps, supply an app ID or `all`. From a shared, build-only or otherwise unassigned directory, `check` inspects all apps; `update` requires an explicit app ID or `all` to avoid changing unrelated locks. Explicit app IDs always take precedence. Other CLI commands and MCP tools still use their existing service selection (for example, `add_api` takes the app's service ID). Build-tool discovery, shared-client ownership and scoped deployment remain separate work.
 
+If a service is named `all`, run `ojak update --local` or `ojak check` without a service argument in its manifest directory or a module that belongs only to that app. Only that service is selected. Passing `all` explicitly, as in `ojak check all`, selects every local service.
+
 ### Extension headers
 
 ```yaml
