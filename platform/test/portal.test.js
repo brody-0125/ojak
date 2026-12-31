@@ -388,3 +388,34 @@ test('GraphQL caller search keeps root-specific shape and usage', () => {
     ['WriteRoot.status: WriteStatus', ['success'], false],
   ]);
 });
+
+for (const openapi of ['3.0.3', '3.1.1']) {
+  test(`OpenAPI ${openapi} history keeps parameter locations across both versions`, () => {
+    const p = (location, type, required = false, name = 'ref') => ({ in: location, name, required, schema: { type } });
+    const contract = (parameters, shared = []) => ({ type: 'OPENAPI', content: JSON.stringify({
+      openapi, info: { title: 'example', version: '1' },
+      components: { parameters: { Header: p('header', 'integer', true) } },
+      paths: { '/x': { parameters: shared, get: { operationId: 'x', parameters, responses: { 200: { description: 'OK' } } } } },
+    }) });
+    const q = p('query', 'string'), h = { $ref: '#/components/parameters/Header' };
+    const both = contract([q, h]), one = contract([q]);
+    const compare = (a, b) => changesBetween(a, b).x?.details ?? [];
+    const detail = (kind, path) => ({ part: 'parameter', kind, path });
+    assert.deepEqual(compare(both, contract([h, q])), []);
+    assert.deepEqual(compare(one, both), [detail('Added', 'header:ref')]);
+    assert.deepEqual(compare(both, one), [detail('Removed', 'header:ref')]);
+    assert.deepEqual(compare(both, contract([q, h], [p('query', 'boolean')])), []);
+    const edit = changesBetween(both, contract([p('query', 'boolean'), h])).x;
+    assert.equal(edit.breaking, true);
+    assert.deepEqual(edit.details, [{ ...detail('Changed', 'query:ref'), values: [{ name: 'type', before: 'string', after: 'boolean' }] }]);
+    assert.deepEqual(compare(both, contract([p('query', 'string', true), h])), [
+      { ...detail('Changed', 'query:ref'), values: [{ name: 'required', before: 'false', after: 'true' }] },
+    ]);
+    assert.deepEqual(compare(contract([p('cookie', 'string')]), one), [detail('Added', 'query:ref'), detail('Removed', 'cookie:ref')]);
+    assert.deepEqual(compare(both, contract([q, h, p('query', 'string', false, 'page')])), [detail('Added', 'page')]);
+    const literal = p('query', 'string', false, 'query:ref');
+    assert.deepEqual(compare(contract([h]), contract([h, q, literal])), [
+      detail('Added', 'query:query:ref'), detail('Added', 'query:ref'),
+    ]);
+  });
+}

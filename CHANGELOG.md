@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- API change history now distinguishes parameters with the same name in different locations. Reordering them no longer shows a type change.
+
 - OpenAPI compatibility checks no longer block deployments for `Accept`, `Content-Type` or `Authorization` declared as request header parameters. Security requirements and body media types are still checked.
 
 - OpenAPI compatibility checks now compare response header schemas declared under `content`. They ignore `Content-Type` in the headers map and still check the media type of the response body.

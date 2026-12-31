@@ -576,10 +576,14 @@ export function responseSchema(contract, id) {
   return body && resolve(body, doc);
 }
 
-/** API 하나의 파라미터, 요청 본문, 성공 응답을 참조를 푼 스키마로 돌려준다. 파라미터는 이름을 필드로 하는 객체로 모은다. */
-export function operationSchemas(contract, id) {
+/** API 하나의 파라미터, 요청 본문, 성공 응답을 참조를 푼 스키마로 돌려준다. 파라미터와 필수 여부에 같은 키를 쓴다. */
+export function operationSchemas(contract, id, parameterKey = (p) => p.name) {
   const doc = parse(contract.content), { op } = findOperation(doc, id), body = jsonBody(op.requestBody?.content);
-  const parameter = { properties: Object.fromEntries(op.parameters.map(({ name, schema, description }) => [name, { ...(schema && resolve(schema, doc)), ...(description && { description }) }])), required: op.parameters.filter((p) => p.required).map((p) => p.name) };
+  const params = op.parameters.map((p) => [parameterKey(p), p]);
+  const parameter = {
+    properties: Object.fromEntries(params.map(([key, { schema, description }]) => [key, { ...(schema && resolve(schema, doc)), ...(description && { description }) }])),
+    required: params.filter(([, p]) => p.required).map(([key]) => key),
+  };
   return { parameter, request: body && resolve(body, doc), response: responseSchema(contract, id) };
 }
 
