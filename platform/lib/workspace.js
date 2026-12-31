@@ -81,16 +81,16 @@ export function workspaceOf(root, projects, namePattern) {
   return { apps, libraries: other('libraries'), buildOnly: other('buildOnly') };
 }
 
-/** Resolve only explicit workspace metadata; never infer ownership from build scripts. */
+/** Return one inferred app ID, or undefined for a workspace-wide command. */
 export function workspaceTarget(root, workspace, dir, { checking = false } = {}) {
   const location = relative(realpathSync(root), realpathSync(dir)).split(sep).join('/');
   // At the root (or when OJAK_ROOT was set from outside) preserve workspace-wide commands.
-  if (!location || location === '..' || location.startsWith('../') || isAbsolute(location)) return 'all';
+  if (!location || location === '..' || location.startsWith('../') || isAbsolute(location)) return undefined;
   const inside = (directory) => directory === '.' || location === directory || location.startsWith(directory + '/');
   const apps = workspace.apps.filter((app) => [app.directory, ...app.modules].some(inside)).map((app) => app.id);
   const shared = [...workspace.libraries, ...workspace.buildOnly].some((entry) => inside(entry.directory));
   if (apps.length === 1 && !shared) return apps[0];
-  if (checking && apps.length <= 1) return 'all';
+  if (checking && apps.length <= 1) return undefined;
   const candidates = (apps.length > 1 ? apps : workspace.apps.map((app) => app.id)).join(', ');
   fail(`Cannot select one app from ${location}. Specify an app or all. Available apps: ${candidates || '(none)'}`);
 }
