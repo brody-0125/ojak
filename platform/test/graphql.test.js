@@ -204,3 +204,44 @@ test('selected GraphQL paths preserve nested list depth, aliases and repeated fr
   }
   assert.deepEqual(queryProblems(schema, schema, [{ file: 'page.graphql', text: 'query { page { grid { name } } }' }]), []);
 });
+
+test('defaulted non-null inputs allow omission but warn about explicit null', async () => {
+  for (const [root, wrap, path] of [
+    ['Filter', (x) => x, '$filter.limit'],
+    ['Outer', (x) => ({ nested: x }), '$filter.nested.limit'],
+    ['Batch', (x) => ({ filters: [x] }), '$filter.filters.limit'],
+  ]) {
+    const text = `query Find($filter: ${root}!) { find(filter: $filter) }`;
+    const schema = (field) => `input Filter { limit: ${field} } input Outer { nested: Filter }
+      input Batch { filters: [Filter!]! } type Query { find(filter: ${root}!): Int! }`;
+    const compare = (before, after) => pairProblems({ type: 'GRAPHQL', content: schema(after) },
+      { type: 'GRAPHQL', content: schema(before) }, { queries: [{ file: 'find.graphql', text }] });
+    for (const [before, after, value] of [['Int', 'Int! = 0', 4], ['Int = 10', 'Int! = 10', 4], ['[Int]', '[Int]! = []', [4]]]) {
+      for (const field of [before, after]) {
+        const built = buildSchema(schema(field));
+        assert.deepEqual(validate(built, parse(text)), []);
+        for (const input of [{}, { limit: null }, { limit: value }]) {
+          const result = await graphql({ schema: built, source: text, rootValue: { find: () => 1 }, variableValues: { filter: wrap(input) } });
+          assert.equal(!result.errors, field === before || input.limit !== null);
+        }
+      }
+      const findings = compare(before, after);
+      assert.deepEqual(findings, [{ path: `find.graphql ${path}`, message: 'this input still allows omission but no longer accepts explicit null', level: 'warn' }]);
+      const report = deployReport([{ contract: 'example-graphql', other: 'caller', problems: findings }], 'example', 'prod');
+      assert.deepEqual([report.allowed, report.checked, report.contracts[0].problems], [true, 1, findings]);
+      assert.deepEqual(compare(after, before), []);
+    }
+    assert.deepEqual(compare('Int', 'Int = 10'), []);
+    assert.deepEqual(compare('Int', 'Int!').map((p) => p.level), ['block']);
+    const both = compare('[Int]', '[Int!]! = []');
+    assert.equal(both.length, 1);
+    assert.match(both[0].message, /explicit null.*list/);
+  }
+});
+
+test('removing OneOf does not report a loss of nulls that were already invalid', () => {
+  const query = [{ file: 'x.graphql', text: 'query Q($x: T){ f(x: $x) }' }];
+  const before = 'input T @oneOf { n: Int } type Query { f(x: T): Int }';
+  const after = 'input T { n: Int! = 0 } type Query { f(x: T): Int }';
+  assert.deepEqual(queryProblems(after, before, query), []);
+});
