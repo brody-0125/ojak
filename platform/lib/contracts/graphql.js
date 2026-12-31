@@ -102,16 +102,16 @@ function fieldProblems(old, now, path, wasOneOf) {
 }
 
 /** 쿼리가 고른 필드마다 이전 타입과 새 타입을 비교한다. */
-function selectionProblems(old, now, document, file) {
+function selectionProblems(old, now, document, file, valid) {
   const fragments = new Map(document.definitions.filter((d) => d.kind === g().Kind.FRAGMENT_DEFINITION).map((d) => [d.name.value, d]));
   const found = [];
-  const walk = (set, type, current, path) => {
+  const walk = (set, type, current, path, nullableVariables) => {
     for (const node of set.selections) {
       if (node.kind !== g().Kind.FIELD) {
         const part = node.kind === g().Kind.FRAGMENT_SPREAD ? fragments.get(node.name.value) : node;
         if (part) {
           const condition = part.typeCondition?.name.value;
-          walk(part.selectionSet, condition ? old.getType(condition) : type, condition ? now.getType(condition) : current, path);
+          walk(part.selectionSet, condition ? old.getType(condition) : type, condition ? now.getType(condition) : current, path, nullableVariables);
         }
         continue;
       }
@@ -122,6 +122,18 @@ function selectionProblems(old, now, document, file) {
       if (!before || !after) continue;
       const at = [...path, node.alias?.value ?? name], label = `${file} ${at.join('.')}`;
       if (!readable(before.type, after.type)) { found.push(block(label, `type ${after.type} is read as ${before.type}`)); continue; }
+      // Defaults can make a nullable variable valid at a non-null argument.
+      // Neither an argument default nor a variable default replaces explicit null.
+      for (const arg of node.arguments ?? []) {
+        if (arg.value.kind !== g().Kind.VARIABLE) continue;
+        const variable = arg.value.name.value, key = arg.name.value;
+        const source = nullableVariables.get(variable);
+        if (!source) continue;
+        const from = before.args.find((a) => a.name === key), to = after.args.find((a) => a.name === key);
+        if (from && to && !isNonNullType(from.type) && isNonNullType(to.type)) {
+          found.push(warn(`${label}(${key})`, `this argument no longer accepts explicit null from ${source}`));
+        }
+      }
       const [was, is] = [getNamedType(before.type), getNamedType(after.type)];
       if (isEnumType(was)) {
         const added = values(is).filter((v) => !values(was).includes(v));
@@ -132,11 +144,17 @@ function selectionProblems(old, now, document, file) {
         const added = kinds(now, is).filter((kind) => !kinds(old, was).includes(kind));
         if (added.length) found.push(warn(label, `new types can be returned: ${added.join(', ')}. Check that unknown types are ignored`));
       }
-      if (node.selectionSet) walk(node.selectionSet, was, is, at);
+      if (node.selectionSet) walk(node.selectionSet, was, is, at, nullableVariables);
     }
   };
   for (const operation of document.definitions.filter((d) => d.kind === g().Kind.OPERATION_DEFINITION)) {
-    walk(operation.selectionSet, old.getRootType(operation.operation), now.getRootType(operation.operation), []);
+    const nullableVariables = new Map();
+    for (const { variable, type } of operation.variableDefinitions ?? []) {
+      if (valid && type.kind !== g().Kind.NON_NULL_TYPE) {
+        nullableVariables.set(variable.name.value, `$${variable.name.value}` + (operation.name ? ` in ${operation.name.value}` : ''));
+      }
+    }
+    walk(operation.selectionSet, old.getRootType(operation.operation), now.getRootType(operation.operation), [], nullableVariables);
     for (const { variable, type } of operation.variableDefinitions ?? []) {
       let named = type;
       while (named.type) named = named.type;
@@ -182,7 +200,7 @@ export function queryProblems(after, before, queries) {
     if (error) return [block(name, error)];
     const invalid = validate(now, document).map((e) => block(name, e.message));
     // 이전 스키마에서도 맞지 않는 쿼리는 비교할 타입이 없다.
-    const changed = before === after || validate(old, document).length ? [] : selectionProblems(old, now, document, name);
+    const changed = before === after || validate(old, document).length ? [] : selectionProblems(old, now, document, name, invalid.length === 0);
     return [...new Map([...invalid, ...changed].map((p) => [`${p.path}\n${p.message}`, p])).values()];
   });
 }

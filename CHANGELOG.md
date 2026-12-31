@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Warn when a GraphQL field argument stops accepting explicit null from a nullable variable, even if a default keeps the query valid.
+
 - Preserve nanoseconds in Protobuf timestamps sent by `ojak send-event`. Reject invalid dates, missing time zones and fractions longer than nine digits before connecting to Kafka.
 
 - Warn when a GraphQL input field with a default stops accepting explicit `null`. Omitting the field still works.

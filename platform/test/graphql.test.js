@@ -245,3 +245,48 @@ test('removing OneOf does not report a loss of nulls that were already invalid',
   const after = 'input T { n: Int! = 0 } type Query { f(x: T): Int }';
   assert.deepEqual(queryProblems(after, before, query), []);
 });
+
+test('field arguments can reject explicit null even when both documents validate', async () => {
+  const schema = (type) => `type Query { page: Catalog! } type Catalog { find(limit: ${type}): Int! }`;
+  const rootValue = { page: { find: ({ limit }) => limit ?? -1 } };
+  for (const [arg, variable] of [['Int! = 0', 'Int'], ['Int!', 'Int = 4']]) {
+    const text = `query Read($n: ${variable}) { page { r: find(limit: $n) } }`;
+    const queries = [{ file: 'lookup.graphql', text }];
+    for (const type of ['Int', arg]) {
+      const built = buildSchema(schema(type));
+      assert.deepEqual(validate(built, parse(text)), []);
+      for (const variableValues of [{}, { n: null }, { n: 3 }]) {
+        const result = await graphql({ schema: built, source: text, variableValues, rootValue });
+        assert.equal(!result.errors, type === 'Int' || variableValues.n !== null);
+      }
+    }
+    const contract = (type) => ({ type: 'GRAPHQL', content: schema(type) });
+    const findings = pairProblems(contract(arg), contract('Int'), { queries });
+    assert.deepEqual(findings, [{ path: 'lookup.graphql page.r(limit)', level: 'warn',
+      message: 'this argument no longer accepts explicit null from $n in Read' }]);
+    const report = deployReport([{ contract: 'catalog', other: 'caller', problems: findings }], 'catalog', 'prod');
+    assert.equal(report.allowed, true);
+    assert.deepEqual(report.contracts[0].problems, findings);
+    assert.deepEqual(pairProblems(contract('Int'), contract(arg), { queries }), []);
+  }
+});
+
+test('shared field arguments use the variable declaration of each operation', () => {
+  const schema = (type) => `type Query { find(ids: ${type}): Int }`;
+  const before = schema('[Int!]'), after = schema('[Int!]! = []');
+  const fragment = { file: 'fields.graphql', text: 'fragment Fields on Query { find(ids: $ids) }' };
+  const document = (text) => [{ file: 'read.graphql', text }, fragment];
+  const optional = 'query Optional($ids: [Int!]) { ...Fields ...Fields }';
+  const strict = 'query Strict($ids: [Int!]!) { ...Fields }';
+  for (const text of [optional + strict, strict + optional]) {
+    assert.deepEqual(queryProblems(after, before, document(text)), [{ path: 'read.graphql find(ids)', level: 'warn',
+      message: 'this argument no longer accepts explicit null from $ids in Optional' }]);
+  }
+  assert.deepEqual(queryProblems(after, before, document(strict)), []);
+  assert.deepEqual(queryProblems(schema('[Int!] = []'), before, document(optional)), []);
+  for (const text of ['{ find }', '{ find(ids: [1]) }']) {
+    assert.deepEqual(queryProblems(after, before, [{ file: 'q', text }]), []);
+  }
+  const invalid = queryProblems(schema('[Int!]!'), before, document(optional));
+  assert.deepEqual(invalid.map((p) => p.level), ['block']);
+});
