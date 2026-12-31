@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- API history now shows parameter type changes when the schema is declared under `content`. The compatibility verdict is unchanged.
+
 - OpenAPI 3.1 request checks now distinguish Boolean schemas from missing schemas. A local reference to `false` no longer causes a false block when a provider starts accepting strings.
 
 - API change history now distinguishes parameters with the same name in different locations. Reordering them no longer shows a type change.

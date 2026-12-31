@@ -617,7 +617,9 @@ export function operationSchemas(contract, id, parameterKey = (p) => p.name) {
   const doc = parse(contract.content), { op } = findOperation(doc, id), body = jsonBody(op.requestBody?.content);
   const params = op.parameters.map((p) => [parameterKey(p), p]);
   const parameter = {
-    properties: Object.fromEntries(params.map(([key, { schema, description }]) => [key, { ...(schema && resolve(schema, doc)), ...(description && { description }) }])),
+    properties: Object.fromEntries(params.map(([key, p]) => [key, {
+      ...resolve(parameterSchema(p), doc), ...(p.description && { description: p.description }),
+    }])),
     required: params.filter(([, p]) => p.required).map(([key]) => key),
   };
   return { parameter, request: body && resolve(body, doc), response: responseSchema(contract, id) };
