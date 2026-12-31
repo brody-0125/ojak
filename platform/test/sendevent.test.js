@@ -223,3 +223,44 @@ test('send-event rejects invalid WMS IDs before Kafka admin or send', (t) => {
     assert.match(result.stderr, /^SEND /m);
   }
 });
+
+test('send-event preserves declared enum names, aliases, integer inputs and singular null', () => {
+  const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { enum Kind { option allow_alias = true; NONE = 0; SALE = 1; SOLD = 1; } Kind kind = 1; repeated Kind items = 2; map<string, Kind> tags = 3; }' };
+  const type = protobuf.parse(contract.content).root.lookupType('p.M');
+  const value = { kind: 'NONE', items: ['SALE', 'SOLD', 0], tags: { a: 1, b: 'NONE' } };
+  assert.deepEqual(type.toObject(type.decode(encode(contract, value))), { kind: 0, items: [1, 1, 0], tags: { a: 1, b: 0 } });
+  assert.deepEqual(encode(contract, { kind: null }), encode(contract, {}));
+  assert.throws(() => encode(contract, { kind: 99 }), /differs from the contract: kind: enum value expected/);
+});
+
+test('send-event checks enum names before conversion, including nested and collection values', () => {
+  const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { enum Kind { NONE = 0; SALE = 1; } Kind kind = 1; repeated Kind items = 2; map<string, Kind> tags = 3; map<string, M> groups = 4; }' };
+  for (const bad of ['SAEL', '0', '1', 'toString', '', false, {}, []]) {
+    assert.throws(() => encode(contract, { kind: bad }), /^Error: kind must be a declared enum name or an integer$/);
+  }
+  for (const bad of ['private', null]) {
+    assert.throws(() => encode(contract, { items: ['SALE', bad] }), /^Error: items\[1\] must be a declared enum name or an integer$/);
+    assert.throws(() => encode(contract, { tags: { secret: bad } }), /^Error: tags\[\*\] must be a declared enum name or an integer$/);
+  }
+  assert.throws(() => encode(contract, { groups: { secret: { kind: 'private' } } }), /^Error: groups\[\*\]\.kind must be a declared enum name or an integer$/);
+});
+
+test('send-event rejects WMS enum typos from stdin and files before Kafka admin or send', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ojak-event-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'input.json');
+  writeFileSync(file, '{"lines":[{"grade":"GRADE_PRIVTE"}]}');
+  const topic = 'commerce.wms.outbound-status-changed.v1';
+  for (const [id, path, input, error] of [
+    [topic, '-', '{"status":"STATUS_PICKNG"}', /status must be a declared enum name/],
+    ['commerce.wms.return-inspected.v1', file, undefined, /lines\[0\]\.grade must be a declared enum name/],
+  ]) {
+    const result = capture(id, ['--data', path], input);
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, error);
+    assert.doesNotMatch(result.stderr + result.stdout, /STATUS_PICKNG|GRADE_PRIVTE|^(ADMIN|SEND)/m);
+  }
+  const ok = capture(topic, ['--data', '-'], '{"status":"STATUS_PICKING"}');
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stderr, /^SEND 1801$/m);
+});

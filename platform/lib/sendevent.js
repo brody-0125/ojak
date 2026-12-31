@@ -58,6 +58,13 @@ function forProtobuf(type, value, numbers, at = '', label = 'The event') {
       }
       if (field.type === TIMESTAMP) { const ms = Date.parse(x); return Number.isNaN(ms) ? fail(`${at}${name} must be an ISO 8601 time: ${x}`) : { seconds: Math.floor(ms / 1000), nanos: (((ms % 1000) + 1000) % 1000) * 1e6 }; }
       const inner = field.resolve().resolvedType;
+      if (inner instanceof protobuf.Enum) {
+        if (x === null && !field.map && !field.repeated) return null;
+        // fromObject drops unknown names or replaces them with the first enum value.
+        if (typeof x === 'string' ? !Object.hasOwn(inner.values, x) : !Number.isInteger(x)) {
+          fail(`${path} must be a declared enum name or an integer`);
+        }
+      }
       return inner instanceof protobuf.Type ? forProtobuf(inner, x, numbers, path + '.', at + name) : x;
     };
     if (field.repeated && !Array.isArray(v)) fail(`${at}${name} must be an array`);
