@@ -1,6 +1,9 @@
 // ojak send-event가 만드는 이벤트. Kafka에 연결하지 않는 시험이다.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import protobuf from 'protobufjs';
 import { SOURCE } from './support.js';
 import { eventSchema, mainMessage } from '../lib/compatibility/compat.js';
@@ -13,6 +16,37 @@ import { spawnSync } from 'node:child_process';
 
 const all = contracts(), events = all.filter((c) => ['JSON', 'PROTOBUF'].includes(c.type));
 const send = (args, env, input) => spawnSync('node', [`${SOURCE}platform/ojak.js`, 'send-event', ...args], { cwd: SOURCE, input, encoding: 'utf8', env: { ...process.env, ...env } });
+
+for (const id of ['commerce.order.completed.v1', 'commerce.wms.outbound-shortage.v1']) {
+  test('send-event uses the example only for omitted data: ' + id, (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'ojak-event-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const file = join(dir, 'input.json');
+    writeFileSync(file, 'null');
+    const run = (args, input) => spawnSync(process.execPath, [
+      '--experimental-test-module-mocks', '--import', new URL('./fixtures/capture-kafka.js', import.meta.url).href,
+      'platform/ojak.js', 'send-event', id, ...args,
+    ], { cwd: SOURCE, input, encoding: 'utf8' });
+    const example = run([]);
+    assert.equal(example.status, 0, example.stderr);
+    const contract = events.find((c) => c.artifactId === id);
+    const value = JSON.parse(example.stdout.slice(example.stdout.indexOf('\n') + 1));
+    assert.deepEqual(example.stderr.match(/^(?:ADMIN|SEND .*)$/gm), ['ADMIN', 'SEND ' + encode(contract, value).toString('hex')]);
+
+    for (const [path, input] of [[file], ['-', 'null'], ['-', '[]'], ['-', '{']]) {
+      const result = run(['--data', path], input);
+      assert.equal(result.status, 2, result.stderr);
+      assert.match(result.stderr, input === '{' ? /--data is not JSON/ : /must be (?:a JSON )?object/);
+      assert.doesNotMatch(result.stderr, /^(ADMIN|SEND)/m);
+    }
+  });
+}
+
+test('nullable JSON has no key field and encodes null as data, not a Kafka tombstone', () => {
+  const contract = { type: 'JSON', content: '{"type":["object","null"]}' };
+  assert.deepEqual(encode(contract, null), Buffer.from('null'));
+  assert.equal(keyOf(null, 'orderId'), undefined);
+});
 
 test('모든 이벤트는 계약의 예시로 보낼 수 있다', () => {
   assert.ok(events.some((c) => c.type === 'PROTOBUF') && events.some((c) => c.type === 'JSON'));

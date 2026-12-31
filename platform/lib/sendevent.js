@@ -80,7 +80,7 @@ export function encode(contract, value, numbers) {
 }
 
 /** 순서를 정하는 필드의 값. 바인딩에는 orderId로 적고 Protobuf에는 order_id로 적은 필드도 찾는다. */
-export const keyOf = (value, field) => value[Object.keys(value).find((name) => name === field || protobuf.util.camelCase(name) === field)];
+export const keyOf = (value, field) => value?.[Object.keys(value).find((name) => name === field || protobuf.util.camelCase(name) === field)];
 
 /**
  * 이벤트 하나를 보내고 보낸 내용을 돌려준다. given이 없으면 계약의 예시를 보낸다.
@@ -92,7 +92,10 @@ export async function sendEvent(catalog, id, given, numbers) {
   if (!topic || !['JSON', 'PROTOBUF'].includes(contract.type)) fail(`${id} is not an event. Give the name of an event, such as ${[...catalog.topics.keys()].find((t) => catalog.byId.has(t))}`);
   const { brokers } = kafkaConfig(), far = brokers.filter((b) => !LOCAL.test(b.trim()));
   if (far.length) fail(`ojak send-event sends only to Kafka on this computer, so that no other service receives a made-up event. KAFKA_BROKERS is ${brokers.join(',')}`);
-  const value = given ?? topic.message?.examples?.find((e) => e.payload !== undefined)?.payload ?? exampleOf(eventSchema(contract)), body = encode(contract, value, numbers);
+  const value = given === undefined
+    ? topic.message?.examples?.find((e) => e.payload !== undefined)?.payload ?? exampleOf(eventSchema(contract))
+    : given;
+  const body = encode(contract, value, numbers);
   await withAdmin(async (admin) => {
     if (!(await admin.listTopics()).includes(id)) await admin.createTopics({ waitForLeaders: true, topics: [{ topic: id, numPartitions: topic.kafka.partitions, replicationFactor: 1 }] });
   });
