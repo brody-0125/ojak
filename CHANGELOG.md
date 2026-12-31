@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Reject unknown Protobuf enum names in `ojak send-event` before they can disappear or turn into a default value.
+
 - Reject non-string values for Protobuf `string` fields before `ojak send-event` contacts Kafka. Distinct objects no longer become the same order ID and key (`[object Object]`).
 
 - Keep the failing app in each `ojak check` recovery command. Following the suggestion from another app or a shared directory no longer targets the wrong lockfile.
