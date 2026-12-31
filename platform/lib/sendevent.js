@@ -38,7 +38,19 @@ function decimalInteger(value) {
 const signed32 = [-2147483648, 2147483647], unsigned32 = [0, 4294967295];
 const ranges = new Map([['int32', signed32], ['sint32', signed32], ['sfixed32', signed32], ['uint32', unsigned32], ['fixed32', unsigned32]]);
 
-/** 시각은 JSON에서 ISO 8601로 적으므로 Protobuf의 초와 나노초로 바꾼다. 값마다 형식이 맞는지도 확인한다. */
+function timestamp(value, path) {
+  const match = typeof value === 'string' && /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d{1,9}))?(Z|[+-]\d\d:\d\d)$/.exec(value);
+  const invalid = () => fail(path + ' must be an RFC 3339 timestamp with a timezone and at most 9 fractional digits');
+  if (!match) invalid();
+  const [, time, fraction = '', zone] = match;
+  // Check the local calendar before applying the offset: Date.parse can normalize February 30.
+  const local = new Date(time + 'Z');
+  if (!Number.isFinite(local.getTime()) || !local.getUTCFullYear() || local.toISOString().slice(0, 19) !== time) invalid();
+  const seconds = Date.parse(time + zone) / 1000;
+  if (!Number.isFinite(seconds) || seconds < -62135596800 || seconds > 253402300799) invalid();
+  return { seconds, nanos: Number(fraction.padEnd(9, '0')) };
+}
+
 function forProtobuf(type, value, numbers, at = '', label = 'The event') {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) fail(`${label} must be a JSON object`);
   return Object.fromEntries(Object.entries(value).map(([name, v]) => {
@@ -46,7 +58,7 @@ function forProtobuf(type, value, numbers, at = '', label = 'The event') {
     const range = ranges.get(field.type);
     const one = (x, key) => {
       const path = at + name + (field.map ? '[*]' : field.repeated ? `[${key}]` : '');
-      if (x === null && !field.map && !field.repeated && (range || field.type === 'bool' || field.type === 'string')) return null;
+      if (x === null && !field.map && !field.repeated && (range || field.type === TIMESTAMP || field.type === 'bool' || field.type === 'string')) return null;
       if (field.type === 'string' && typeof x !== 'string') fail(`${path} must be a string`);
       if (field.type === 'bool' && typeof x !== 'boolean') fail(`${path} must be a boolean`);
       if (range) {
@@ -56,7 +68,7 @@ function forProtobuf(type, value, numbers, at = '', label = 'The event') {
         if (!Number.isInteger(n) || n < min || n > max) fail(`${path} must be an integer in the ${field.type} range (${min} to ${max})`);
         return n;
       }
-      if (field.type === TIMESTAMP) { const ms = Date.parse(x); return Number.isNaN(ms) ? fail(`${at}${name} must be an ISO 8601 time: ${x}`) : { seconds: Math.floor(ms / 1000), nanos: (((ms % 1000) + 1000) % 1000) * 1e6 }; }
+      if (field.type === TIMESTAMP) return timestamp(x, path);
       const inner = field.resolve().resolvedType;
       if (inner instanceof protobuf.Enum) {
         if (x === null && !field.map && !field.repeated) return null;

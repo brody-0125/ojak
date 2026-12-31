@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Preserve nanoseconds in Protobuf timestamps sent by `ojak send-event`. Reject invalid dates, missing time zones and fractions longer than nine digits before connecting to Kafka.
+
 - Warn when a GraphQL input field with a default stops accepting explicit `null`. Omitting the field still works.
 
 - Reject unknown Protobuf enum names in `ojak send-event` before they can disappear or turn into a default value.

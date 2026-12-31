@@ -54,13 +54,54 @@ test('모든 이벤트는 계약의 예시로 보낼 수 있다', () => {
   for (const contract of events) assert.deepEqual(messageChecker(contract)(encode(contract, exampleOf(eventSchema(contract)))), [], contract.id);
 });
 
-test('Protobuf의 시각은 ISO 8601로 적고, 받는 쪽은 같은 시각을 읽는다', () => {
-  const contract = events.find((c) => c.type === 'PROTOBUF' && c.content.includes('google.protobuf.Timestamp')), value = exampleOf(eventSchema(contract));
+test('send-event preserves Protobuf seconds and nanos across the epoch and UTC offsets', () => {
+  const contract = events.find((c) => c.artifactId === 'commerce.wms.outbound-shortage.v1');
   const { root, package: name } = protobuf.parse(contract.content, { keepCase: true });
   root.addJSON(protobuf.common.get('google/protobuf/timestamp.proto').nested);
-  const type = mainMessage(root, name), field = Object.values(type.fields).find((f) => f.type === 'google.protobuf.Timestamp').name;
-  assert.equal(Number(type.decode(encode(contract, { ...value, [field]: '2026-01-02T03:04:05.250Z' }))[field].seconds), Date.parse('2026-01-02T03:04:05Z') / 1000);
-  assert.throws(() => encode(contract, { ...value, [field]: 'yesterday' }), /must be an ISO 8601 time: yesterday/);
+  const type = mainMessage(root, name);
+  const decode = (confirmed_at) => type.decode(encode(contract, { confirmed_at })).confirmed_at;
+  for (const [value, seconds, nanos] of [
+    ['0001-01-01T00:00:00Z', -62135596800, 0],
+    ['1969-12-31T23:59:59.999999999Z', -1, 999999999],
+    ['1970-01-01T00:00:00.000000001Z', 0, 1],
+    ['1970-01-01T09:00:00.000000001+09:00', 0, 1],
+    ['1969-12-31T23:00:00.25-01:00', 0, 250000000],
+    ['2000-02-29T00:00:00.250Z', 951782400, 250000000],
+    ['2026-01-02T03:04:05.123456Z', 1767323045, 123456000],
+    ['2026-01-02T03:04:05.123456789Z', 1767323045, 123456789],
+    ['2026-01-02T03:04:05.123456790Z', 1767323045, 123456790],
+    ['9999-12-31T23:59:59.999999999Z', 253402300799, 999999999],
+  ]) {
+    const time = decode(value);
+    assert.deepEqual([Number(time.seconds), time.nanos], [seconds, nanos], value);
+  }
+  assert.deepEqual(encode(contract, { confirmed_at: null }), encode(contract, {}));
+  for (const bad of ['yesterday', 0, true, {}, ['1970-01-01T00:00:00Z'], '2026-01-01', '2026-01-01T00:00:00',
+    '2026-02-30T00:00:00Z', '1900-02-29T00:00:00Z', '2026-01-01T24:00:00Z', '2026-01-01T00:00:00.1234567890Z',
+    '0000-01-01T00:00:00Z', '0001-01-01T00:00:00+00:01', '9999-12-31T23:59:59-00:01', '2026-01-01T00:00:00+24:00']) {
+    assert.throws(() => decode(bad), (e) => e.expected && e.message.startsWith('confirmed_at must be an RFC 3339 timestamp'));
+  }
+});
+
+test('send-event rejects null timestamps in collections and masks map keys', () => {
+  const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { repeated google.protobuf.Timestamp dates = 1; map<string, google.protobuf.Timestamp> times = 2; }' };
+  const date = '2026-01-01T00:00:00Z';
+  assert.throws(() => encode(contract, { dates: [date, null] }), /^Error: dates\[1\] must be an RFC 3339 timestamp/);
+  assert.throws(() => encode(contract, { times: { secret: null } }), /^Error: times\[\*\] must be an RFC 3339 timestamp/);
+});
+
+test('send-event rejects invalid timestamps from file and stdin before Kafka', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ojak-time-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'input.json');
+  const payload = JSON.stringify({ confirmed_at: '2026-02-30T00:00:00Z', order_id: 'not-for-logs' });
+  writeFileSync(file, payload);
+  for (const [path, input] of [[file], ['-', payload]]) {
+    const result = capture('commerce.wms.outbound-shortage.v1', ['--data', path], input);
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /confirmed_at must be an RFC 3339 timestamp/);
+    assert.doesNotMatch(result.stderr + result.stdout, /2026-02-30|not-for-logs|^ADMIN|^SEND/m);
+  }
 });
 
 test('계약과 다른 이벤트는 이유를 알리고 보내지 않는다', () => {
