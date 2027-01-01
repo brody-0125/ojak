@@ -6,6 +6,7 @@ import { after, before, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { builtPortal, NO_PORTAL, workspace } from './support.js';
 import { portalData } from '../lib/portal.js';
+import { answer } from '../lib/portal-api.js';
 
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 const RAW = /<(script|style)\b[^>]*>[\s\S]*?<\/\1>|<!--[\s\S]*?-->|<!doctype[^>]*>/gi;
@@ -43,6 +44,29 @@ before(async () => {
   })));
 });
 after(() => w?.remove());
+test('Event detail and summary distinguish segment deletion from compaction', { skip: NO_PORTAL }, async () => {
+  const sample = w.catalog();
+  for (const [id, policy, ms, en, ko] of [
+    ['commerce.member.withdrawn.v1', ['compact'], 259200000, 'No time-based deletion', '시간 기준 삭제 미적용'],
+    ['commerce.wms.outbound-shipped.v1', ['compact', 'delete'], 3600000, 'Segment age limit: 1 hour', '세그먼트 삭제 기준: 1시간'],
+    ['commerce.member.withdrawn.v1', ' delete, compact ', '0', 'Segment age limit: 0 milliseconds', '세그먼트 삭제 기준: 0밀리초'],
+  ]) {
+    const config = sample.topics.get(id).kafka.config;
+    config['cleanup.policy'] = policy;
+    config['retention.ms'] = ms;
+    const snapshot = portalData(sample);
+    const api = await answer(snapshot, {}, '/events/' + id, new URLSearchParams());
+    assert.equal(JSON.parse(api.body).retentionDays, Number(ms) / 86400000);
+    for (const [language, expected] of [['en', en], ['ko', ko]]) {
+      for (const prefix of ['/events/', '/summary/events/']) {
+        const r = await render(new Request('http://localhost' + prefix + id + '/', { headers: { 'accept-language': language } }), snapshot);
+        assert.equal(r.status, 200);
+        assert.ok(r.body.includes(expected), prefix + id + ': ' + expected);
+      }
+    }
+  }
+});
+
 /** 화면마다 조건에 어긋난 것을 모아 한 번에 알린다. */
 const each = (name, find) => test(name, { skip: NO_PORTAL }, () => {
   const wrong = pages.flatMap((page) => find(page).map((what) => `${page.at}: ${what}`));

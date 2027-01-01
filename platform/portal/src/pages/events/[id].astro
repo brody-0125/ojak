@@ -12,6 +12,7 @@ import Links from '@/components/ui/Links.astro';
 import Text from '@/components/ui/Text.astro';
 import Page from '@/layouts/Page.astro';
 import { link } from '@/lib/catalog/links';
+import { retentionText } from '@/lib/catalog/retention';
 import { eventById } from '@/lib/catalog/select';
 import { button } from '@/styles/classes';
 const { t } = Astro.locals;
@@ -57,7 +58,7 @@ const tabs = [
     </div>
     <div>
       <dt>{t('event.retention')}</dt>
-      <dd>{Number.isFinite(event.days) ? t('common.dayCount', { count: event.days }) : unknown}</dd>
+      <dd>{retentionText(event, t)}</dd>
     </div>
     <div>
       <dt>{t('event.key')}</dt>

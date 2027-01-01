@@ -34,6 +34,7 @@ const eventMessage = (e: Event) => ({
   key: e.key,
   partitions: e.partitions,
   days: e.days,
+  segmentRetention: e.segmentRetention,
   privacy: e.privacy,
   personalFields: e.personal,
 });

@@ -1,6 +1,7 @@
 // 맵이 쓰는 데이터. 서버는 언어와 관계없는 값(/map.json)을 한 번만 만들고, 카드와 옆 칸에 적을 글은 보는 사람의 언어로 여기서 붙인다.
 import type { Translate } from '@/i18n/translate';
-import type { Fields } from '@/lib/catalog/types';
+import type { Event, Fields } from '@/lib/catalog/types';
+import { retentionText } from '../catalog/retention.ts';
 import type { Data, Message, Service } from './graph';
 
 type Common = {
@@ -24,6 +25,7 @@ export type SourceMessage = Common &
         key: string;
         partitions: number;
         days: number;
+        segmentRetention?: Event['segmentRetention'];
         privacy: string;
         personalFields: string[];
       }
@@ -79,7 +81,7 @@ function describe(m: SourceMessage, t: Translate): Pick<Message, 'type' | 'head'
       [t('mapPanel.version'), m.version ?? '-'],
       [t('event.key'), m.key],
       [t('event.partitions'), String(m.partitions)],
-      [t('event.retention'), t('common.dayCount', { count: m.days })],
+      [t('event.retention'), retentionText(m, t)],
       [t('mapPanel.personalData'), m.personalFields.length ? `${level} (${m.personalFields.join(', ')})` : level],
     ],
   };

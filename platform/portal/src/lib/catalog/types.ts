@@ -84,6 +84,8 @@ export type Event = {
   version: string | null;
   partitions: number;
   days: number;
+  /** Segment age threshold in milliseconds. Older snapshots omit this field. */
+  segmentRetention?: number | 'compact-only';
   compression: string;
   personal: string[];
   schema: Schema;

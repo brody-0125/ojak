@@ -8,6 +8,7 @@ import { readFilter } from '../lib/filter.js';
 import { translator } from '../portal/src/i18n/translate.ts';
 import { around } from '../portal/src/lib/map/geometry.ts';
 import { graph, roleOf } from '../portal/src/lib/map/graph.ts';
+import { labelled } from '../portal/src/lib/map/source.ts';
 import { mermaid } from '../portal/src/lib/map/mermaid.ts';
 
 const t = translator('en', JSON.parse(readFileSync(new URL('../portal/src/i18n/messages/en.json', import.meta.url), 'utf8')));
@@ -21,6 +22,18 @@ const data = {
   services: [service('web', 'sales', 'front'), service('order', 'sales'), service('stock', 'stock'), service('mail', 'stock', 'front')],
   messages: [message('api', 'order.create', 'order', ['web'], { personal: true }), message('api', 'stock.reserve', 'stock', ['order']), message('api', 'stock.unused', 'stock', []), message('event', 'order.created', 'order', ['stock', 'mail'])],
 };
+test('The map never infers a deletion threshold from legacy days', () => {
+  const previous = message('event', 'order.created', 'order', [], { personalFields: [], days: 7, format: 'JSON' });
+  for (const [segmentRetention, expected] of [
+    [undefined, 'Unknown'], ['compact-only', 'No time-based deletion'], [86400000, 'Segment age limit: 1 day'],
+    [60000, 'Segment age limit: 1 minute'], [1500, 'Segment age limit: 1,500 milliseconds'],
+  ]) {
+    const source = { ...data, messages: [{ ...previous, segmentRetention }] };
+    const [event] = labelled(source, t).messages;
+    assert.equal(new Map(event.facts).get('Retention'), expected);
+  }
+});
+
 const draw = (state) => graph(data, { focus: '', filter: only(), depth: 1, view: 'services', group: '', ...state }, t);
 const ids = (g) => g.nodes.map((n) => n.id).sort(), lines = (g) => g.lines.map((l) => `${l.from} ${l.to} ${l.kind}`).sort();
 

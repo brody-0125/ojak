@@ -169,6 +169,8 @@
     "json": "JSON only, compression {compression}",
     "protobuf": "Protobuf message only, compression {compression}",
     "retention": "Retention",
+    "compactOnly": "No time-based deletion",
+    "segmentAge": "Segment age limit: {duration}",
     "partitions": "Partitions",
     "personalData": "Personal data",
     "schema": "Schema",
