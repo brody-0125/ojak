@@ -24,6 +24,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Protobuf subscribers can now generate code without selecting any member of a `oneof`. Ojak omits the empty group and keeps the original numbers of selected fields.
+
 - Changing only the case of an OpenAPI parameter media type (for example, `application/json` to `Application/JSON`) no longer blocks deployment. Ojak still checks the schema and any parameters after the semicolon.
 
 - Portal operation details and the JSON API now show parameter types and constraints declared through OpenAPI `content`. They no longer list `Accept`, `Content-Type` or `Authorization` header parameters as inputs.

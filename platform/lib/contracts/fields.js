@@ -183,11 +183,23 @@ function narrowProto(text, fields) {
     }
   };
   walk(top, fields, '');
-  const dropped = [], scope = [root.lookup(name)];
+  const dropped = [], scope = [{ owner: root.lookup(name) }];
   for (const { start, end, code, open } of statements(text)) {
-    const owner = scope.at(-1), named = /^(message|enum|oneof)\s+(\w+)/.exec(code);
-    if (code === '}') { scope.pop(); continue; }
-    if (open) { scope.push(named?.[1] === 'message' ? owner.get(named[2]) : named?.[1] === 'oneof' ? owner : null); continue; }
+    const { owner, omitFrom } = scope.at(-1);
+    if (code === '}') {
+      if (omitFrom !== undefined) dropped.push([omitFrom, end]);
+      scope.pop();
+      continue;
+    }
+    if (open) {
+      const [, kind, id] = /^(message|oneof)\s+(\w+)/.exec(code) ?? [];
+      if (kind === 'oneof') {
+        // protoc rejects empty groups. Drop the whole block instead of its individual fields.
+        const selected = kept.get(owner.fullName);
+        scope.push(owner.oneofs[id].oneof.some((member) => selected?.has(member)) ? { owner } : { omitFrom: start });
+      } else scope.push({ owner: kind === 'message' ? owner.get(id) : null });
+      continue;
+    }
     const field = owner instanceof protobuf.Type && /^(?:(?:repeated|optional|required)\s+)?(?:map\s*<[^>]*>|[\w.]+)\s+(\w+)\s*=\s*\d/.exec(code);
     if (field && !kept.get(owner.fullName)?.has(field[1])) dropped.push([start, end]);
   }
@@ -196,7 +208,7 @@ function narrowProto(text, fields) {
 
 /** 문장마다 위치와 주석을 뺀 코드. 앞에 적은 주석과 같은 줄 뒤에 적은 주석은 그 문장에 넣는다. 옵션의 []와 문자열 안의 기호는 문장을 나누지 않는다. */
 function statements(text) {
-  const found = [], token = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[[\]{};]|[^[\]{};"'/]+|\//g, rest = /[ \t]*(?:\/\/[^\n]*)?/y;
+  const found = [], token = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[[\]{};]|[^[\]{};"'/]+|\//g, rest = /[ \t]*(?:\/\/[^\n]*\n?)?/y;
   let start = 0, code = '', inside = 0;
   for (const { 0: part, index } of text.matchAll(token)) {
     if (/^\/[/*]/.test(part)) continue;
