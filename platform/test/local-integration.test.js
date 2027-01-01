@@ -279,6 +279,38 @@ test('registry failures only include the upstream HTML body in debug mode', asyn
   assert.match(debug.out + debug.stderr, /SecretStackTrace/);
 });
 
+test('CLI and MCP allow parameter media type case changes but block incompatible schemas', async (t) => {
+  const { run, home, env, state } = await fixture(t);
+  mkdirSync(join(home, 'specs/openapi'), { recursive: true });
+  mkdirSync(join(home, 'platform'));
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  writeFileSync(join(home, 'ojak.yaml'), 'service: provider\nlanguage: typescript\noutput: src\n');
+  const api = (media, type) => ({
+    openapi: '3.1.1', info: { title: 'Fixture', version: '1.0.0' },
+    paths: { '/x': { get: { operationId: 'x', responses: { 204: { description: 'No content' } },
+      parameters: [{ in: 'query', name: 'q', required: true, content: { [media]: { schema: { type } } } }] } } },
+  });
+  state.contract = api('application/json', 'string');
+  state.artifacts = { artifacts: [{ artifactId: 'prod.consumer' }], count: 1 };
+  state.record = { service: 'consumer', env: 'prod', running: [
+    { service: 'consumer', env: 'prod', revision: 'v1', consumes: { 'provider-openapi': '1' }, provides: {},
+      uses: { apis: [{ id: 'provider-openapi', operations: ['x'] }], events: {}, queries: [] } },
+  ] };
+  const client = new Client({ name: 'parameter-content-integration', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp'], env, cwd: home }));
+  t.after(() => client.close());
+  for (const [type, verdict, allowed] of [['string', 'COMPATIBLE', true], ['integer', 'INCOMPATIBLE', false]]) {
+    writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify(api('Application/JSON', type)));
+    const cliResult = await run(home, 'can-i-deploy', 'provider', '--env', 'prod', '--json');
+    const mcpResult = await client.callTool({ name: 'can_i_deploy', arguments: { service: 'provider', env: 'prod' } });
+    const report = JSON.parse(cliResult.out);
+    assert.equal(report.checked, 1);
+    assert.deepEqual(mcpResult.structuredContent, report, JSON.stringify(mcpResult.content));
+    assert.deepEqual([report.verdict, report.allowed, cliResult.code], [verdict, allowed, allowed ? 0 : 1]);
+    if (!allowed) assert.deepEqual(report.contracts[0].problems.map(p => [p.level, p.path]), [['block', 'x q']]);
+  }
+});
+
 test('CLI and MCP compare the deployed consumer against fractional integer bounds', async (t) => {
   const { run, home, env, state } = await fixture(t);
   mkdirSync(join(home, 'specs/openapi'), { recursive: true });

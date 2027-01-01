@@ -683,6 +683,11 @@ function serialization(x, doc) {
   const style = x.style ?? (['query', 'cookie'].includes(x.in) ? 'form' : 'simple');
   return `style: ${style}, explode: ${x.explode ?? style === 'form'}`;
 }
+// RFC 9110 §8.3.1: type and subtype ignore case, but parameter values may not.
+function parameterMediaKey(media) {
+  const [type] = media.split(';', 1);
+  return type.replace(/[A-Z]/g, c => c.toLowerCase()) + media.slice(type.length);
+}
 function parameterProblems(id, p, c, now, built) {
   const keyOf = (x, { path }) => `${x.in}:${sentName(x, path)}`;
   const found = [], sent = new Map(c.op.parameters.map((x) => [keyOf(x, c), x])), taken = new Set(p.op.parameters.map((x) => keyOf(x, p)));
@@ -695,7 +700,8 @@ function parameterProblems(id, p, c, now, built) {
       found.push(problem(at, 'the parameter content declares no media type'));
       continue;
     }
-    if (from !== to && from !== 'single' && to !== 'single') found.push(problem(at, `the way values are written changed: was ${from}, now ${to}`));
+    const changed = mine.content && x.content ? parameterMediaKey(from) !== parameterMediaKey(to) : from !== to;
+    if (changed && from !== 'single' && to !== 'single') found.push(problem(at, `the way values are written changed: was ${from}, now ${to}`));
     found.push(...compareRequest(parameterSchema(mine), parameterSchema(x), built, now, at));
   }
   for (const [key, x] of sent) if (!taken.has(key)) found.push(confirm(`${id} ${x.name}`, 'this parameter is no longer accepted. Check whether you may still send it'));

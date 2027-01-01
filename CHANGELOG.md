@@ -24,6 +24,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Changing only the case of an OpenAPI parameter media type (for example, `application/json` to `Application/JSON`) no longer blocks deployment. Ojak still checks the schema and any parameters after the semicolon.
+
 - Portal operation details and the JSON API now show parameter types and constraints declared through OpenAPI `content`. They no longer list `Accept`, `Content-Type` or `Authorization` header parameters as inputs.
 
 - The event page, summary and service map now distinguish compact-only topics from topics with a segment age limit. Short intervals use exact units instead of fractional days.
