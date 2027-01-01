@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- CLI and MCP reports no longer flag changes to ignored OpenAPI header parameters (`Accept`, `Content-Type`, `Authorization`). They still report changes to query parameters with the same names.
+
 - The mock form now sends OpenAPI JSON query examples as a single JSON value, including arrays, objects and empty strings. Explicit request text still takes precedence.
 
 - CLI and MCP comparisons now report changes to defaults, descriptions and examples in OpenAPI parameter schemas declared under `content`. These notices do not block deployment.

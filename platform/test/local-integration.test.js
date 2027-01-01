@@ -967,11 +967,23 @@ const mediaMeaning = (value, type = 'application/json', annotations = {}) => ({
     schema: { type: 'integer', description: 'size ' + value, default: value, example: value }, ...annotations,
   } },
 });
+const headerMeaning = (name, n) => meaningApi(inherited, overridden, { ...meaningParameter('value ' + n, n, false, 'header'), name });
+const contentTypeMeaning = (n) => meaningApi({ ...meaningParameter('filter ' + n, n), name: 'Content-Type' },
+  { ...mediaMeaning(n), in: 'header', name: 'CONTENT-TYPE' });
+const reservedMeaning = (n) => meaningApi(meaningParameter('shared ' + n, n), overridden, parameterRef('Auth'), {
+  parameters: { Auth: { ...arrayMeaning('item ' + n), name: 'authorization', in: 'header' } },
+});
 const referencedMeaning = (n) => meaningApi(parameterRef('Media'), overridden, undefined, {
   parameters: { Media: { name: 'q', in: 'query', content: { 'text/plain': { schema: { $ref: '#/components/schemas/Size' } } } } },
   schemas: { Size: { type: 'integer', default: n } },
 });
 for (const [name, before, after, expected] of [
+  ['same name in query and reserved header', contentTypeMeaning(1), contentTypeMeaning(2),
+    [...metadataLabels('getX query Content-Type'), ...metadataLabels('postX query Content-Type')]],
+  ['ignored header', headerMeaning('Accept', 1), headerMeaning('Accept', 2), []],
+  ['similar header', headerMeaning('X-Accept', 1), headerMeaning('X-Accept', 2),
+    [...metadataLabels('getX header X-Accept'), ...metadataLabels('postX header X-Accept')]],
+  ['referenced reserved header items', reservedMeaning(1), reservedMeaning(2), metadataLabels('postX query q')],
   ['referenced media default', referencedMeaning(20), referencedMeaning(50), ['postX query q:default']],
   ['fixed media example', meaningApi(inherited, mediaMeaning(1, 'application/json', { example: 0 })),
     meaningApi(inherited, mediaMeaning(2, 'application/json', { example: 0 })), metadataLabels('getX query q', ['default', 'description'])],
@@ -1011,6 +1023,7 @@ for (const [name, before, after, expected] of [
 
 for (const [style, before, after] of [
   ['schema', meaningBase, meaningApi(meaningParameter('new shared', 4), overridden)],
+  ['reserved header and changed query', reservedMeaning(1), reservedMeaning(2)],
   ['content', meaningApi(mediaMeaning(1), overridden), meaningApi(mediaMeaning(4), overridden)],
 ]) test('OpenAPI meaning parameter override: consumer-specific impact via ' + style, async (t) => {
   const { run, state, env, home, calls } = await fixture(t);
