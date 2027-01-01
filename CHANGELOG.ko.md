@@ -24,6 +24,8 @@
 
 ### 수정
 
+- Protobuf 이벤트를 구독할 때 `oneof` 안의 필드를 하나도 선택하지 않아도 코드를 생성할 수 있습니다. 빈 그룹은 제외하고 선택한 필드의 번호는 그대로 유지합니다.
+
 - OpenAPI 파라미터의 미디어 타입에서 대소문자만 바뀌면(예: `application/json`에서 `Application/JSON`으로) 더 이상 배포를 차단하지 않습니다. 스키마와 세미콜론 뒤의 매개변수는 계속 비교합니다.
 
 - 포털의 API 상세 화면과 JSON API에 OpenAPI `content`로 정의한 파라미터의 타입과 제약 조건을 표시합니다. `Accept`, `Content-Type`, `Authorization` 헤더는 입력 항목에서 제외합니다.

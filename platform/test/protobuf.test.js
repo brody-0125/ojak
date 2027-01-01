@@ -108,3 +108,33 @@ test('Complete selections terminate on mutually recursive message types', () => 
   assert.deepEqual(fieldsOf(partial, 'shared.Node'), ['name', 'next']);
   assert.throws(() => projectProto(recursive, ['payload.next.node.typo']), /payload\.next\.node\.typo/);
 });
+
+const CHOICES = `syntax = "proto3"; package shared;
+message Event {
+  string id = 1; // Keep the next declaration on its own line.
+  oneof choice { /* } */ string label = 2 [json_name = "a;}"]; int32 code = 3; } oneof mode { bool active = 4; bytes tag = 5; }
+  repeated Detail details = 6;
+  Detail last = 7;
+  message Detail { oneof value { string title = 1; int32 count = 2; } string id = 3; }
+}`;
+
+test('Selecting no members removes the oneof, not the following field or nested message', () => {
+  const made = projectProto(CHOICES, ['id', 'active', 'details[].id']);
+  const event = sharedType(made, 'Event'), detail = sharedType(made, 'Event.Detail');
+  assert.deepEqual(event.oneofsArray.map((group) => group.name), ['mode']);
+  assert.deepEqual(event.fieldsArray.map((field) => field.id), [1, 4, 6]);
+  assert.deepEqual(detail.oneofsArray, []);
+  assert.deepEqual(detail.fieldsArray.map((field) => field.id), [3]);
+  assert.doesNotMatch(projectProto(CHOICES, ['id']), /oneof/);
+});
+
+test('A partial oneof keeps its options and combines selections across shared fields', () => {
+  const made = projectProto(CHOICES, ['label', 'details[].count', 'last.title']);
+  const event = sharedType(made, 'Event'), detail = sharedType(made, 'Event.Detail');
+  assert.deepEqual(event.oneofs.choice.oneof, ['label']);
+  assert.equal(event.fields.label.id, 2);
+  assert.equal(event.fields.label.options.json_name, 'a;}');
+  assert.deepEqual(detail.oneofs.value.oneof, ['title', 'count']);
+  assert.throws(() => projectProto(CHOICES, ['last.typo']), /last\.typo/);
+  assert.equal(projectProto(CHOICES, 'all'), CHOICES);
+});
