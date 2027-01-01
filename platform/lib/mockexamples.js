@@ -2,7 +2,7 @@
 import { STATUS_CODES } from 'node:http';
 import { buildSchema, getNullableType, GraphQLNonNull, isEnumType, isInterfaceType, isListType, isObjectType, isUnionType } from 'graphql';
 import { parse, stringify } from 'yaml';
-import { anyType, effectiveParameters, pointed } from './contracts/openapi.js';
+import { anyType, effectiveParameters, jsonMedia, pointed } from './contracts/openapi.js';
 import { sampleOf, SAMPLES } from './sample.js';
 import { forGenerator } from './safety.js';
 
@@ -118,12 +118,24 @@ export function withExamples(source, values = {}) {
   }
   return doc;
 
+  function parameterSample(p) {
+    const override = values[p.name];
+    if (override != null) return override; // Already request text.
+    const media = p.in === 'query' ? jsonMedia(p.content)?.[1] : undefined;
+    const schema = at(media?.schema ?? p.schema);
+    const first = (node) => at(Object.values(node.examples ?? {})[0])?.value;
+    if (!media) return p.example ?? first(p) ?? schema?.example ?? schema?.examples?.[0] ?? (p.required ? sample(p.schema) : undefined);
+
+    // Keep JSON null distinct from absence. Serialize once, before form coercion or array expansion.
+    const given = [p.example, first(p), media.example, first(media), schema?.example, schema?.examples?.[0]]
+      .find((value) => value !== undefined);
+    return JSON.stringify(given === undefined && p.required ? sample(media.schema) : given);
+  }
+
   function operation(op, shared) {
     op.parameters = effectiveParameters(doc, shared, op.parameters).map((p) => {
-      const { example, examples, ...rest } = at(p), schema = at(rest.schema);
-      // 예시가 없는 선택 인자는 보내지 않는다. 지어낸 값을 보내면 형식 검사에서 400이 난다.
-      const given = values[rest.name] ?? example ?? at(Object.values(examples ?? {})[0])?.value ?? schema?.example ?? schema?.examples?.[0];
-      const value = given ?? (rest.required ? sample(rest.schema) : undefined);
+      const { example, examples, ...rest } = p;
+      const value = parameterSample(p);
       return value === undefined ? rest : { ...rest, examples: { [EXAMPLE]: { value } } };
     });
     if (op.requestBody) op.requestBody = structuredClone(at(op.requestBody));
