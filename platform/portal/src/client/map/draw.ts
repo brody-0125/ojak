@@ -23,7 +23,7 @@ const LINE = {
 const lengthOf = (points: Point[]) =>
   points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i].x, p.y - points[i].y), 0);
 
-const tag = ({ edge, role, x, y }: ReturnType<typeof tagsOf>[number]) =>
+export const tag = ({ edge, role, x, y }: ReturnType<typeof tagsOf>[number]) =>
   svg(
     'g',
     {
@@ -36,7 +36,7 @@ const tag = ({ edge, role, x, y }: ReturnType<typeof tagsOf>[number]) =>
     svg('text', { y: 4, 'text-anchor': 'middle' }, t(role === 'Provider' ? 'legend.provider' : 'legend.consumer')),
   );
 
-const zone = (g: Placed['groups'][number], name: string) =>
+export const zone = (g: Placed['groups'][number], name: string) =>
   svg(
     'g',
     {},
@@ -50,7 +50,7 @@ function lineTitle({ kind, from, to, items }: Edge) {
   return [...lines, ...(more > 0 ? [t('relations.more', { count: more })] : [])].join('\n');
 }
 /** direct면 카드와 카드를 바로 잇는 선이다. 그런 선에는 무엇이 오가는지 알려 줄 카드가 없어 설명을 붙인다. */
-function line(e: Edge, direct: boolean, animate: boolean) {
+export function line(e: Edge, direct: boolean, animate: boolean) {
   const d = path(e.points);
   return svg(
     'g',
@@ -91,7 +91,7 @@ function cornerOf(n: Node) {
   if (n.shape === 'event') return n.h / 2;
   return n.head ? 0 : 6;
 }
-function card(n: Node, href: string, chosen: boolean) {
+export function card(n: Node, href: string, chosen: boolean) {
   const at = rowsOf(n);
   const text = (name: string, y: number, value: string) =>
     svg('text', { class: name, y, 'text-anchor': 'middle' }, value);
@@ -135,7 +135,7 @@ export function draw(map: SVGSVGElement, now: Placed, look: Look, data: Data, hr
 }
 
 /** 카드 하나를 가리키면 그 카드와 관계있는 것만 남기고 흐리게 한다. id가 없으면 되돌린다. */
-export function highlight(map: SVGSVGElement, id?: string) {
+export function highlight(map: HTMLElement, id?: string) {
   const near = new Set([id]);
   for (const { dataset, classList } of map.querySelectorAll<SVGElement>('.line, .tag')) {
     const lit = dataset.from === id || dataset.to === id;

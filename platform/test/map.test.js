@@ -153,3 +153,33 @@ test('쿼리 파일에서 부르는 항목과 고른 필드를 찾는다', () =>
   // 배포한 뒤에 없어진 필드도 이름은 남긴다.
   assert.deepEqual(read('{ page(slug: "a") { gone { x } } removed }'), { page: ['gone.x'], removed: [] });
 });
+
+test('the flow projection preserves parallel relationships, routes and stable identities', async () => {
+  const { project } = await import('../portal/src/lib/map/flow.ts');
+  const more = message('graphql', 'stock.page', 'stock', ['order']);
+  const fixture = { ...data, messages: [...data.messages, more] };
+  for (const view of ['services', 'events', 'messages', 'domains', 'teams']) {
+    const g = graph(fixture, { focus: '', filter: only(), depth: 1, view, group: '' }, t);
+    const placed = {
+      ...around(g.nodes.map((n, i) => ({ ...n, x: 100 * i, y: 120, w: 81, h: 24 }))),
+      edges: g.lines.map((l) => ({ ...l, points: [{ x: 2, y: 4 }, { x: 3, y: 7 }] })),
+      tagged: true,
+    };
+    const original = structuredClone(placed);
+    const { nodes, edges } = project(placed);
+    assert.equal(new Set(nodes.map(n => n.id)).size, placed.nodes.length);
+    assert.equal(new Set(edges.map(e => e.id)).size, placed.edges.length);
+    assert.deepEqual(nodes.map(n => n.data.card), placed.nodes);
+    assert.deepEqual(edges.map(e => e.data.line), placed.edges);
+    const ids = new Map(nodes.map(n => [n.id, n.data.card.id]));
+    assert.deepEqual(edges.map(e => [ids.get(e.source), ids.get(e.target), e.type]), g.lines.map(l => [l.from, l.to, l.kind]));
+    for (const n of nodes) {
+      assert.equal(n.position.x + n.width / 2, n.data.card.x);
+      assert.equal(n.position.y + n.height / 2, n.data.card.y);
+    }
+    const reversed = project({ ...placed, nodes: placed.nodes.toReversed(), edges: placed.edges.toReversed() });
+    assert.deepEqual(reversed.nodes.map(n => n.id).reverse(), nodes.map(n => n.id));
+    assert.deepEqual(reversed.edges.map(e => e.id).reverse(), edges.map(e => e.id));
+    assert.deepEqual(placed, original);
+  }
+});

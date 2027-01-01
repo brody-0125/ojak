@@ -4,7 +4,7 @@
 
 포털 실행 방법은 [포털 운영 가이드](../docs/portal.ko.md#포털)를 참고하세요. 색상, 서체, 컴포넌트 규칙은 [디자인 가이드](design.ko.md)에 정리했습니다.
 
-화면은 Astro, TypeScript, Tailwind CSS로 작성했습니다. 포털 서버(`platform/lib/portal-server.js`)는 요청마다 `src/server.ts`의 `render()`를 부르며, `platform/lib/portal.js`가 레지스트리에서 읽어 만든 데이터를 넘깁니다. 브라우저 코드에는 프레임워크를 쓰지 않습니다.
+화면은 Astro, TypeScript, Tailwind CSS로 작성했습니다. 포털 서버(`platform/lib/portal-server.js`)는 요청마다 `src/server.ts`의 `render()`를 부르며, `platform/lib/portal.js`가 레지스트리에서 읽어 만든 데이터를 넘깁니다. 서비스 맵에만 React Flow를 적용하고 나머지 화면은 브라우저 API를 직접 사용합니다.
 
 ## 폴더별 역할
 
@@ -99,3 +99,20 @@ cd .. && npm test
 | `safety.test.js` | 스펙에 적힌 글이 HTML로 실행되지 않는지 |
 
 `set:html`, `innerHTML`, 인라인 스크립트는 쓰지 않습니다. `layouts/Page.astro`의 Content Security Policy는 포털이 제공하는 스크립트만 허용합니다.
+
+## 서비스 맵 검증
+
+서비스 맵은 React Flow로 화면을 그릴 때와 이미지를 내보낼 때 같은 필터 결과와 Dagre 좌표를 사용합니다. 맵 아래 목록에서 현재 표시된 관계의 방향과 개수를 확인할 수 있습니다. 카드를 옮기면 URL에 저장된 위치만 바뀌고 카탈로그는 바뀌지 않습니다.
+
+이벤트 하나의 관계만 표시하려면 페이지에 `FlowCanvas.astro`를 하나 배치합니다. `choose`에 이벤트 ID를 `focus`로 지정하고 깊이를 1로 설정합니다. 반환된 배치 정보가 있으면 `serviceFlow`로 그래프를 그리고, 없으면 반환된 안내 문구를 표시합니다. 드래그 핸들러를 생략하면 카드 위치가 고정됩니다.
+
+브라우저에서 검증하려면 저장소 루트에서 다음 명령을 실행합니다. 테스트는 레지스트리에 연결하지 않고 로컬 커머스 예제의 스냅샷을 Chromium에 전달합니다. Chromium을 이미 설치했다면 `CHROMIUM_EXECUTABLE_PATH`에 실행 파일 경로를 지정하고 설치 단계를 건너뜁니다.
+
+```sh
+npm --prefix platform ci
+cd platform/portal
+npm ci
+npm run build
+npx playwright install chromium
+node --test test/map-browser.mjs
+```

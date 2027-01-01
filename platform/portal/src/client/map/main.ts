@@ -1,7 +1,7 @@
 // 서비스 맵의 화면. 조건이 바뀔 때마다 무엇을 그릴지 정하고(lib/map), 그리고(draw), 옆 칸과 조건 목록을 맞춘다.
 import { copy } from '@/client/clipboard';
 import { getJson } from '@/client/data';
-import { need } from '@/client/dom';
+import { make, need } from '@/client/dom';
 import { storeFilter } from '@/client/filter/address';
 import { onClear } from '@/client/filter/applied';
 import { listen } from '@/client/filter/builder';
@@ -21,6 +21,7 @@ import { draw, highlight } from './draw';
 import { savePng, saveSvg } from './export';
 import { minimap } from './minimap';
 import { describe } from './panel';
+import { serviceFlow } from './flow';
 import { viewport } from './viewport';
 
 /** 이보다 좁으면 위에서 아래로 배치한다. */
@@ -28,12 +29,17 @@ const NARROW = 640;
 /** 서비스가 이보다 많으면 도메인이나 팀부터 보여 준다. */
 const MANY = 60;
 
-const { source, whole } = await getJson<{ source: MapSource; whole: Record<string, Packed> }>('/map.json');
+const { source, whole } = await getJson<{ source: MapSource; whole: Record<string, Packed> }>('/map.json').catch(
+  (error) => {
+    need('[data-note]').textContent = t('map.loadFailed');
+    throw error;
+  },
+);
 const data = labelled(source, t);
 const pairs = pairsOf(data.messages);
 const hrefs = new Map([...data.services, ...data.messages].map((x) => [x.id, x.href]));
 
-const map = need<SVGSVGElement>('[data-map]');
+const map = need('[data-map]');
 const frame = need('[data-map-frame]');
 const panel = need('[data-panel]');
 const note = need('[data-note]');
@@ -53,7 +59,11 @@ const say = (text: string) => {
 const hrefOf = (n: Node) =>
   n.shape === 'group' ? `?${groupOf(controls.state().view)}=${encodeURIComponent(n.id)}` : hrefs.get(n.id)!;
 
-const screen = viewport(map, (view) => mini.follow(view), dragCard);
+const screen = viewport(map, (view) => {
+  mini.follow(view);
+  flow.view(view);
+});
+const flow = serviceFlow(map, data, hrefOf, screen.panTo, dragCard);
 const mini = minimap(need<SVGSVGElement>('[data-minimap]'), screen.center);
 
 function paint() {
@@ -62,7 +72,7 @@ function paint() {
   const { focus, group } = controls.state();
   shown = placed && now;
   const look = { focus, groupedBy: group, cross: controls.checked('cross'), animate: controls.checked('animate') };
-  draw(map, now, look, data, hrefOf);
+  flow.paint(now, look);
   mini.draw(now, focus);
   showResets();
   return now;
@@ -84,6 +94,14 @@ function show({ refit = true, step = false } = {}) {
   say('');
   copied.hidden = true;
   showConditions(state, data, drawn);
+  const list = need('[data-relation-list]');
+  list.hidden = !drawn.lines.length;
+  const kinds = { api: t('map.restCalls'), graphql: t('map.graphqlCalls'), event: t('map.events') };
+  need('ul', list).replaceChildren(
+    ...drawn.lines.map(({ from, to, items, kind }) =>
+      make('li', {}, `${kinds[kind]}: ${from} → ${to} (${items.length}) · ${items.join(', ')}`),
+    ),
+  );
   controls.save(step);
 
   const now = paint();
@@ -99,18 +117,19 @@ function startOf({ nodes, edges }: Placed, focus: string) {
   return { x: at?.x ?? 0, y: at?.y ?? 0, most: nodes.some((n) => n.head || n.sub) ? 1.3 : 1.6 };
 }
 
-function dragCard(target: Element, e: PointerEvent) {
-  const id = target.closest<SVGAElement>('a')?.dataset.id;
-  // 손가락으로 끌면 화면이 움직여야 하므로 마우스와 펜만 카드를 옮긴다.
-  if (id === undefined || !placed?.nodes.some((n) => n.id === id) || e.pointerType === 'touch' || e.button) return;
-  const sum = { dx: 0, dy: 0, ...controls.moves().get(id) };
-  return (dx: number, dy: number) => {
-    sum.dx += dx;
-    sum.dy += dy;
-    controls.saveMoves(controls.moves().set(id, sum), down());
-    controls.save();
-    screen.extend(paint().box);
-  };
+function dragCard(id: string, x: number, y: number) {
+  const original = placed?.nodes.find((n) => n.id === id);
+  if (!original) return;
+  controls.saveMoves(controls.moves().set(id, { dx: x - original.x, dy: y - original.y }), down());
+  controls.save();
+  screen.extend(paint().box);
+}
+
+function exportMap() {
+  const target = need<SVGSVGElement>('[data-print-map]');
+  const { focus, group } = controls.state();
+  draw(target, shown!, { focus, groupedBy: group, cross: controls.checked('cross'), animate: false }, data, hrefOf);
+  return target;
 }
 
 function select(id: string, group = false) {
@@ -233,8 +252,8 @@ const ACTIONS: Record<string, () => unknown> = {
         : { [NONE]: t('common.noTeam') };
     say(t((await copy(mermaid(drawn, titles), copied)) ? 'mapNote.mermaidCopied' : 'mapNote.copyMermaidBelow'));
   },
-  svg: () => shown && saveSvg(map, shown.box),
-  png: () => shown && savePng(map, shown.box).catch((e: Error) => say(e.message)),
+  svg: () => shown && saveSvg(exportMap(), shown.box),
+  png: () => shown && savePng(exportMap(), shown.box).catch((e: Error) => say(e.message)),
 };
 /** 새 탭이나 새 창으로 여는 동작은 그대로 둔다. */
 const opensElsewhere = (e: MouseEvent) => e.ctrlKey || e.metaKey || e.shiftKey;
@@ -265,7 +284,7 @@ map.addEventListener('click', (e) => {
   const card = (e.target as Element).closest('a');
   if (card?.dataset.id === undefined || opensElsewhere(e)) return;
   e.preventDefault();
-  if (screen.pressed(e)) select(card.dataset.id, card.classList.contains('group'));
+  select(card.dataset.id, card.classList.contains('group'));
 });
 map.addEventListener('focusin', (e) => {
   const card = (e.target as Element).closest('a');

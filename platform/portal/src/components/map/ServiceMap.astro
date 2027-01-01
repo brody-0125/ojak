@@ -14,6 +14,10 @@ const { t } = Astro.locals;
     <div class="min-w-0 flex-[1_1_30rem] in-fullscreen:flex in-fullscreen:flex-col">
       <Stage />
       <Legend />
+      <details class="mt-2 text-small" data-relation-list hidden>
+        <summary>{t('map.list')}</summary>
+        <ul class="max-h-64 overflow-y-auto break-words" tabindex="0" aria-label={t('map.label')}></ul>
+      </details>
     </div>
     <aside
       class="max-h-[calc(100vh-6rem)] flex-[0_1_19rem] overflow-auto max-sm:max-h-none max-sm:basis-full"

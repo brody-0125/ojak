@@ -16,6 +16,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Strict request comparisons report changed unsupported JSON Schema assertions for manual review, without changing the default deployment policy.
 
+### Changed
+
+- Use React Flow for the service map and show the visible relations as a list. Moving a card still changes only its position, not the declared contracts.
+
 ### Fixed
 
 - GraphQL compatibility reports now warn when a nullable variable inside an object or list literal stops accepting explicit null, even if a default keeps the query valid.

@@ -43,7 +43,7 @@ function picture(map: SVGSVGElement, box: Box) {
     'font-family': getComputedStyle(document.body).fontFamily,
   }))
     copy.setAttribute(name, String(value));
-  copy.removeAttribute('class');
+  for (const attr of ['class', 'aria-hidden', 'inert', 'data-print-map']) copy.removeAttribute(attr);
   copy.prepend(
     svg('rect', {
       x: box.x - 20,

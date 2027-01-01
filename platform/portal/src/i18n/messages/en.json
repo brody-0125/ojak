@@ -290,6 +290,8 @@
     "nothingFits": "No results with these filters. Remove one to see the results shown next to it."
   },
   "map": {
+    "list": "View relations as a list",
+    "loadFailed": "The service map could not load. Reload the page to try again.",
     "title": "Service map",
     "label": "Relations between services",
     "hintMouse": "Select a card to see only its relations. Drag to move, and zoom with Ctrl (⌘) and the wheel.",
