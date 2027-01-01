@@ -6,22 +6,17 @@ import { messageChecker } from './datacontracts.js';
 import { fail, unknownContract } from './fail.js';
 import { connect, kafkaConfig, withAdmin } from './kafka.js';
 import { exampleOf } from './mockexamples.js';
+import { parseJsonNumbers } from './specs.js';
 import { isDeadLetter } from './names.js';
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 const TIMESTAMP = 'google.protobuf.Timestamp';
 
-// Keep decimal literals alongside parsed numbers: JSON.parse can round a fraction to an integer.
+// Protobuf integer checks need the original decimal tokens, even for nested values.
 export function parseEventData(text) {
-  const numbers = new WeakMap();
-  const value = JSON.parse(text, function (key, v, { source }) {
-    if (typeof v === 'number' && /[.eE]/.test(source)) {
-      if (!numbers.has(this)) numbers.set(this, new Map());
-      numbers.get(this).set(key, source);
-    }
-    return v;
-  });
-  return { value, numbers };
+  const literals = new WeakMap();
+  const { value, rounded } = parseJsonNumbers(text, literals);
+  return { value, numbers: { literals, rounded } };
 }
 
 function decimalInteger(value) {
@@ -138,14 +133,17 @@ export function encode(contract, value, numbers) {
   if (contract.type === 'PROTOBUF') {
     const { root, package: name } = protobuf.parse(contract.content, { keepCase: true });
     root.addJSON(protobuf.common.get('google/protobuf/timestamp.proto').nested);
-    const type = mainMessage(root, name), message = type.fromObject(forProtobuf(type, value, numbers)), wrong = type.verify(message);
+    const type = mainMessage(root, name), message = type.fromObject(forProtobuf(type, value, numbers?.literals)), wrong = type.verify(message);
     if (wrong) fail(`The event differs from the contract: ${wrong}`);
     // protobufjs passes map keys to the writer as strings. Both "true" and "false" are truthy.
     const writer = protobuf.Writer.create();
     const writeBool = writer.bool.bind(writer);
     writer.bool = (v) => writeBool(v === 'false' ? false : v);
     body = Buffer.from(type.encode(message, writer).finish());
-  } else body = Buffer.from(JSON.stringify(value));
+  } else {
+    if (numbers?.rounded) fail('Cannot send: unsupported JSON number precision in the event body');
+    body = Buffer.from(JSON.stringify(value));
+  }
   const problems = messageChecker(contract)(body);
   return problems.length ? fail(`The event ${problems.join('; ')}`) : body;
 }

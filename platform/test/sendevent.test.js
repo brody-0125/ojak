@@ -490,3 +490,54 @@ test('send-event rejects invalid Protobuf map keys from file and stdin before Ka
     assert.doesNotMatch(result.stderr + result.stdout, /private|secret|4294967296|^(ADMIN|SEND)/m);
   }
 });
+
+test('JSON event checks distinguish unsupported precision from schema violations', () => {
+  const contract = (bound) => ({
+    type: 'JSON',
+    content: `{"type":"object","definitions":{"price":{"type":"number","maximum":${bound}}},` +
+      '"properties":{"items":{"type":"array","items":{"$ref":"#/definitions/price"}}}}',
+  });
+  const raw = (number) => `{"items":[${number}]}`;
+  const check = messageChecker(contract('10'));
+  for (const token of ['10.0000000000000001', '1e-400', '9007199254740993', '1e400']) {
+    const input = raw(token), { value, numbers } = parseEventData(input);
+    assert.deepEqual(check(Buffer.from(input)), ['uses unsupported JSON number precision in the event body']);
+    assert.throws(() => encode(contract('10'), value, numbers), /unsupported JSON number precision in the event body/);
+  }
+  for (const token of ['0.1', '-0', '10.0', '100e-1']) assert.deepEqual(check(Buffer.from(raw(token))), []);
+  assert.match(check(Buffer.from(raw('11')))[0], /differs from the schema/);
+  const unsupported = messageChecker(contract('10.0000000000000001'));
+  assert.deepEqual(unsupported(Buffer.from('{"items":[10],"email":"a@example.com"}')), [
+    'uses unsupported JSON number precision in the event schema',
+    'a field that is not marked holds a value like an email address: email',
+  ]);
+});
+
+test('send-event checks JSON precision before Kafka for both files and stdin', (t) => {
+  const w = workspace(), id = 'commerce.member.registered.v1';
+  t.after(() => w.remove());
+  copyFileSync(join(SOURCE, 'platform/policy.yaml'), join(w.root, 'platform/policy.yaml'));
+  const schema = join(w.root, 'specs/json-schema/member.registered.v1.schema.json');
+  const file = join(w.root, 'input.json');
+  for (const [bound, token, problem] of [
+    ['1e16', '9007199254740993', 'body'],
+    ['10.0000000000000001', '10', 'schema'],
+    ['11', '1e1', null],
+  ]) {
+    writeFileSync(schema, `{"type":"object","properties":{"memberId":{"type":"string"},"qty":{"type":"number","exclusiveMaximum":${bound}}}}`);
+    const input = `{"memberId":"sample","qty":${token}}`;
+    writeFileSync(file, input);
+    for (const path of [file, '-']) {
+      const result = capture(id, ['--data', path], path === '-' ? input : undefined, w.root);
+      if (problem) {
+        assert.equal(result.status, 2, result.stderr);
+        assert.ok(result.stderr.includes('unsupported JSON number precision in the event ' + problem), result.stderr);
+        assert.doesNotMatch(result.stderr + result.stdout, /^(ADMIN|SEND)|sample|9007199254740993|10\.0000000000000001/m);
+      } else {
+        assert.equal(result.status, 0, result.stderr);
+        const wire = Buffer.from('{"memberId":"sample","qty":10}').toString('hex');
+        assert.deepEqual(result.stderr.match(/^(?:ADMIN|SEND .*)$/gm), ['ADMIN', 'SEND ' + wire]);
+      }
+    }
+  }
+});

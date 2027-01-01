@@ -4,7 +4,8 @@ import addFormats from 'ajv-formats';
 import protobuf from 'protobufjs';
 import { randomUUID } from 'node:crypto';
 import { parse, stringify } from 'yaml';
-import { eventSchema, mainMessage } from './compatibility/compat.js';
+import { parseJsonNumbers } from './specs.js';
+import { eventSchema, mainMessage, resolve } from './compatibility/compat.js';
 import { connect, withAdmin } from './kafka.js';
 import { policy } from './policy.js';
 import { privacyFields, privacyLevel } from './privacy.js';
@@ -50,7 +51,9 @@ const inside = (path) => new RegExp(`^${path.split('{}').map((part) => part.repl
 
 /** 메시지 하나를 읽고 구조와 개인정보 표시를 확인하는 함수를 만든다. */
 export function messageChecker(contract) {
-  const schema = eventSchema(contract), marked = privacyFields(schema).filter((f) => f.level !== 'none').map((f) => inside(f.path));
+  const json = contract.type === 'JSON' && parseJsonNumbers(contract.content);
+  const schema = json ? resolve(json.value, json.value) : eventSchema(contract);
+  const marked = privacyFields(schema).filter((f) => f.level !== 'none').map((f) => inside(f.path));
   let read;
   if (contract.type === 'PROTOBUF') {
     const { root, package: name } = protobuf.parse(contract.content, { keepCase: true });
@@ -60,14 +63,20 @@ export function messageChecker(contract) {
   } else {
     const ajv = new Ajv({ strict: false, allErrors: true });
     addFormats(ajv);
-    const validate = ajv.compile(schema);
-    read = (value) => { const body = JSON.parse(value); return [body, validate(body) ? null : ajv.errorsText(validate.errors)]; };
+    const validate = json.rounded ? null : ajv.compile(schema);
+    read = (value) => {
+      const { value: body, rounded } = parseJsonNumbers(value);
+      // Keep checking unmarked personal data even when no numeric verdict is possible.
+      if (!validate) return [body, 'uses unsupported JSON number precision in the event schema'];
+      if (rounded) return [body, 'uses unsupported JSON number precision in the event body'];
+      return [body, validate(body) ? null : `differs from the schema: ${ajv.errorsText(validate.errors)}`];
+    };
   }
   return (value) => {
     if (!value) return ['the body is empty'];
     let body, error;
     try { [body, error] = read(value); } catch (e) { return [`cannot read the body: ${e.message}`]; }
-    const problems = error ? [`differs from the schema: ${error}`] : [];
+    const problems = error ? [error] : [];
     for (const [path, leaf] of leaves(body)) {
       if (typeof leaf !== 'string' || marked.some((m) => m.test(path))) continue;
       for (const [name, pattern] of LOOKS_PERSONAL) if (pattern.test(leaf)) problems.push(`a field that is not marked holds a value like ${name}: ${path}`); // 값은 출력하지 않는다.
