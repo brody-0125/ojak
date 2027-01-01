@@ -57,12 +57,19 @@ const asyncapiRules = {
     const [first, ...more] = Object.values(channel.messages).map((ref) => target(ref, doc));
     if (more.length) return [say('A topic carries one kind of message. ojak reads only the first one, so give the others their own topics', [...path, 'messages'])];
     if (first && first.name !== channel.address) return [say(`The message in this topic is named ${first.name}. Write the topic name ${channel.address} in name of the message`, [...path, 'messages'])];
-    const { partitions, config } = topic.kafka, days = Number(config['retention.ms']) / DAY, limit = policy.retention.max[topic.privacy], found = [];
+    const { partitions, config } = topic.kafka, limit = policy.retention.max[topic.privacy], found = [];
     const { min } = policy.delivery.partitions, kafka = [...path, 'bindings', 'kafka'];
     for (const [key, value] of [['partitions', partitions], ['replicas', topic.kafka.replicas]]) if (!Number.isInteger(value) || value < 1) found.push(say(`${key} must be a whole number: ${value}`, [...kafka, key]));
-    if (!Number.isInteger(Number(config['retention.ms']))) found.push(say(`retention.ms must be a number of milliseconds: ${config['retention.ms']}`, [...kafka, 'topicConfiguration', 'retention.ms']));
     if (partitions < min) found.push(say(`There must be at least ${min} partitions`, [...kafka, 'partitions']));
-    if (days < 0 || days > limit) found.push(say(`Privacy level ${topic.privacy} allows retention of up to ${limit} days. It is ${Math.round(days * 10) / 10} days now`, [...kafka, 'topicConfiguration', 'retention.ms']));
+    const retention = config['retention.ms'], field = [...kafka, 'topicConfiguration', 'retention.ms'];
+    // Kafka parses the planned string as a decimal long, not a JavaScript number.
+    const ms = typeof retention === 'string' && /^[\t-\r ]*[+-]?\d+[\t-\r ]*$/.test(retention) ? Number(retention) : retention;
+    if (!Number.isSafeInteger(ms)) {
+      const detail = typeof retention === 'string' && retention.trim() ? `: ${retention}` : '. Use a whole number, for example 86400000';
+      found.push(say(`retention.ms must be a number of milliseconds${detail}`, field));
+    } else if (ms < 0 || ms > limit * DAY) {
+      found.push(say(`Privacy level ${topic.privacy} allows retention of up to ${limit} days. It is ${Math.round(ms / DAY * 10) / 10} days now (${ms} ms)`, field));
+    }
     if (!policy.delivery.compression.includes(config['compression.type'])) found.push(say(`Compression ${config['compression.type']}: some languages cannot read it. Use only ${policy.delivery.compression.join(' or ')}`, [...kafka, 'topicConfiguration', 'compression.type']));
     if (!topic.purpose) found.push(say('Write the purpose of the event in description', path));
     return found;
