@@ -19,6 +19,17 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 const SPECS = { openapi: ['REST API', 'yaml'], asyncapi: ['Events', 'yaml'], graphql: ['GraphQL', 'graphql'] };
 const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+// Keep the numeric API field separate: a compact-only topic can still have retention.ms.
+function segmentRetention(config) {
+  const policy = config['cleanup.policy'];
+  const modes = typeof policy === 'string' ? policy.split(',').map((mode) => mode.replace(/^[\t-\r ]+|[\t-\r ]+$/g, '')) : policy;
+  if (!Array.isArray(modes) || !modes.length || modes.some((mode) => mode !== 'delete' && mode !== 'compact')) return undefined;
+  if (!modes.includes('delete')) return 'compact-only';
+  const value = config['retention.ms'];
+  const ms = typeof value === 'string' && /^[\t-\r ]*[+-]?\d+[\t-\r ]*$/.test(value) ? Number(value) : value;
+  return Number.isSafeInteger(ms) && ms >= 0 ? ms : undefined;
+}
+
 /** 브라우저가 직접 여는 주소. 서버가 부르는 주소와 다를 수 있다. */
 export const ADDRESSES = { realmUrl: process.env.PORTAL_REALM_URL ?? REALM_URL, mocks: process.env.PORTAL_MOCK_URL ?? URL_BASE };
 const NOTHING = { teams: {}, domains: {}, services: {}, synonyms: [] };
@@ -40,6 +51,7 @@ export function portalData(catalog, { versions = new Map(), histories = new Map(
     const contract = catalog.byId.get(t.address), schema = eventSchema(contract);
     return {
       id: t.address, owner: t.owner, team: t.team, purpose: t.purpose, key: t.key, privacy: t.privacy, format: contract.type, version: latest(t.address)?.version ?? null,
+      segmentRetention: segmentRetention(t.kafka.config),
       partitions: t.kafka.partitions, days: t.kafka.config['retention.ms'] / 86_400_000, compression: t.kafka.config['compression.type'],
       personal: privacyFields(schema).filter((f) => f.level !== 'none').map((f) => f.path), schema, source: contract.content,
       subscribers: t.subscribers.map((s) => ({ service: s.service, purpose: s.purpose, fields: project(s.service)?.events[t.address] ?? null })),

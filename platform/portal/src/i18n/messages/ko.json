@@ -165,6 +165,8 @@
     "json": "JSON만 사용, 압축 {compression}",
     "protobuf": "Protobuf 메시지만 사용, 압축 {compression}",
     "retention": "보관 기간",
+    "compactOnly": "시간 기준 삭제 미적용",
+    "segmentAge": "세그먼트 삭제 기준: {duration}",
     "partitions": "파티션",
     "personalData": "개인정보",
     "schema": "스키마",

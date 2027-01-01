@@ -6,6 +6,7 @@ import Details from '@/components/ui/Details.astro';
 import Row from '@/components/ui/DetailsRow.astro';
 import ServiceLinks from '@/components/ui/ServiceLinks.astro';
 import { link } from '@/lib/catalog/links';
+import { retentionText } from '@/lib/catalog/retention';
 import { eventById } from '@/lib/catalog/select';
 import { itemPath } from '@/styles/classes';
 export const partial = true;
@@ -35,7 +36,7 @@ if (!event) return new Response(null, { status: 404 });
     <Row name={t('event.key')}>
       <code>{event.key}</code>
     </Row>
-    <Row name={t('event.retention')}>{t('common.dayCount', { count: event.days })}</Row>
+    <Row name={t('event.retention')}>{retentionText(event, t)}</Row>
     <Row name={t('event.personalData')}>{event.personal.length ? <Codes of={event.personal} /> : t('common.none')}</Row>
     <Row name={t('common.usedBy')}>
       <ServiceLinks of={event.subscribers.map((u) => u.service)} />
