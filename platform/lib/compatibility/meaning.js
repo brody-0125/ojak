@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import protobuf from 'protobufjs';
 import { mainMessage } from './compat.js';
-import { effectiveParameters, jsonMedia, pointed, successes } from '../contracts/openapi.js';
+import { effectiveParameters, ignoredHeaderParameter, jsonMedia, pointed, successes } from '../contracts/openapi.js';
 import { parsed as parse } from '../yamldoc.js';
 
 const KINDS = ['description', 'default', 'example', 'deprecated'];
@@ -79,6 +79,7 @@ function restPositions(text, use) {
     if (!id || (use?.operations && !use.operations.includes(id))) continue;
     out.add(id, '', { description: op.description, deprecated: op.deprecated });
     for (const p of effectiveParameters(doc, item.parameters, op.parameters)) {
+      if (ignoredHeaderParameter(p)) continue;
       const label = `${id} ${p.in} ${p.name}`, entry = Object.values(p.content ?? {})[0];
       const schema = at(doc, p.schema ?? entry?.schema);
       // A media example or named examples override the schema example.
