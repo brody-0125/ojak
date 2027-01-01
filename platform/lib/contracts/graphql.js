@@ -101,6 +101,29 @@ function fieldProblems(old, now, path, wasOneOf) {
   return { problems, inside };
 }
 
+// Follow supplied values, not every field in the schema. Defaults cover omission, not explicit null.
+function variableWarnings(value, before, after, path, variables, kind = 'argument') {
+  if (!before || !after || !variables.size) return [];
+  if (value.kind === g().Kind.VARIABLE) {
+    const source = variables.get(value.name.value);
+    return source && !isNonNullType(before) && isNonNullType(after)
+      ? [warn(path, `this ${kind} no longer accepts explicit null from ${source}`)] : [];
+  }
+  if (value.kind === g().Kind.LIST) {
+    const was = g().getNullableType(before), is = g().getNullableType(after);
+    if (!isListType(was) || !isListType(is)) return [];
+    return value.values.flatMap((item, i) => variableWarnings(item, was.ofType, is.ofType, `${path}[${i}]`, variables, 'input'));
+  }
+  if (value.kind !== g().Kind.OBJECT) return [];
+  // A single object literal is also valid in a list position.
+  const was = getNamedType(before), is = getNamedType(after);
+  if (!isInputObjectType(was) || !isInputObjectType(is)) return [];
+  return value.fields.flatMap((field) => {
+    const key = field.name.value;
+    return variableWarnings(field.value, was.getFields()[key]?.type, is.getFields()[key]?.type, `${path}.${key}`, variables, 'input');
+  });
+}
+
 /** 쿼리가 고른 필드마다 이전 타입과 새 타입을 비교한다. */
 function selectionProblems(old, now, document, file, valid) {
   const fragments = new Map(document.definitions.filter((d) => d.kind === g().Kind.FRAGMENT_DEFINITION).map((d) => [d.name.value, d]));
@@ -122,17 +145,10 @@ function selectionProblems(old, now, document, file, valid) {
       if (!before || !after) continue;
       const at = [...path, node.alias?.value ?? name], label = `${file} ${at.join('.')}`;
       if (!readable(before.type, after.type)) { found.push(block(label, `type ${after.type} is read as ${before.type}`)); continue; }
-      // Defaults can make a nullable variable valid at a non-null argument.
-      // Neither an argument default nor a variable default replaces explicit null.
       for (const arg of node.arguments ?? []) {
-        if (arg.value.kind !== g().Kind.VARIABLE) continue;
-        const variable = arg.value.name.value, key = arg.name.value;
-        const source = nullableVariables.get(variable);
-        if (!source) continue;
+        const key = arg.name.value;
         const from = before.args.find((a) => a.name === key), to = after.args.find((a) => a.name === key);
-        if (from && to && !isNonNullType(from.type) && isNonNullType(to.type)) {
-          found.push(warn(`${label}(${key})`, `this argument no longer accepts explicit null from ${source}`));
-        }
+        found.push(...variableWarnings(arg.value, from?.type, to?.type, `${label}(${key})`, nullableVariables));
       }
       const [was, is] = [getNamedType(before.type), getNamedType(after.type)];
       if (isEnumType(was)) {
