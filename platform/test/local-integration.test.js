@@ -962,7 +962,19 @@ const parameterRef = (name) => ({ $ref: '#/components/parameters/' + name });
 const arrayMeaning = (description) => ({ name: 'q', in: 'query', schema: { type: 'array', items: { type: 'string', description } } });
 const referenceApi = (description) => meaningApi(parameterRef('Shared'), parameterRef('Own'), undefined,
   { parameters: { Shared: inherited, Own: meaningParameter(description, 2) } });
+const mediaMeaning = (value, type = 'application/json', annotations = {}) => ({
+  name: 'q', in: 'query', content: { [type]: {
+    schema: { type: 'integer', description: 'size ' + value, default: value, example: value }, ...annotations,
+  } },
+});
+const referencedMeaning = (n) => meaningApi(parameterRef('Media'), overridden, undefined, {
+  parameters: { Media: { name: 'q', in: 'query', content: { 'text/plain': { schema: { $ref: '#/components/schemas/Size' } } } } },
+  schemas: { Size: { type: 'integer', default: n } },
+});
 for (const [name, before, after, expected] of [
+  ['referenced media default', referencedMeaning(20), referencedMeaning(50), ['postX query q:default']],
+  ['fixed media example', meaningApi(inherited, mediaMeaning(1, 'application/json', { example: 0 })),
+    meaningApi(inherited, mediaMeaning(2, 'application/json', { example: 0 })), metadataLabels('getX query q', ['default', 'description'])],
   ['operation metadata changes', meaningBase, meaningApi(inherited, meaningParameter('new own', 3, true)),
     metadataLabels('getX query q', ['default', 'deprecated', 'description', 'example'])],
   ['shared metadata changes only', meaningBase, meaningApi(meaningParameter('new shared', 4), overridden), metadataLabels('postX query q')],
@@ -997,15 +1009,18 @@ for (const [name, before, after, expected] of [
   });
 }
 
-test('OpenAPI meaning parameter override: consumer-specific impact', async (t) => {
+for (const [style, before, after] of [
+  ['schema', meaningBase, meaningApi(meaningParameter('new shared', 4), overridden)],
+  ['content', meaningApi(mediaMeaning(1), overridden), meaningApi(mediaMeaning(4), overridden)],
+]) test('OpenAPI meaning parameter override: consumer-specific impact via ' + style, async (t) => {
   const { run, state, env, home, calls } = await fixture(t);
   mkdirSync(join(home, 'specs/openapi'), { recursive: true });
   mkdirSync(join(home, 'platform'));
   writeFileSync(join(home, 'platform/policy.yaml'), '{}');
   writeFileSync(join(home, 'ojak.yaml'), 'service: provider\nlanguage: typescript\noutput: src\n');
-  state.contract = meaningBase;
+  state.contract = before;
   state.publishedContract = true;
-  state.meaningAfter = meaningApi(meaningParameter('new shared', 4), overridden);
+  state.meaningAfter = after;
   writeFileSync(join(home, 'specs/openapi/provider.yaml'), JSON.stringify(state.meaningAfter));
   for (const [name, op] of [['get-user', 'getX'], ['post-user', 'postX']]) {
     mkdirSync(join(home, name));
