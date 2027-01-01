@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- `send-event` and data contract checks now report unsupported precision when a JSON event number or a number in its schema would change on a JavaScript round trip. The CLI stops before sending a rounded value to Kafka.
+
 - `ojak lint` now rejects invalid Kafka `retention.ms` values such as `true`, `[1]` and `"1e3"`. It still accepts integer milliseconds and decimal integer strings within the privacy limit.
 
 - JSON Schema comparisons and lock digests now preserve numeric constraints that JavaScript would round. Ojak refreshes older registry copies before reusing them.

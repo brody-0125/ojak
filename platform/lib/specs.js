@@ -74,6 +74,23 @@ function numberToken(_, value, context) {
   return JSON.rawJSON(exact);
 }
 
+// Ajv validates ordinary numbers, not JSON.rawJSON objects. Flag literals that
+// would change value using the same decimal comparison as the contract digest.
+export function parseJsonNumbers(text, literals) {
+  let rounded = false;
+  const value = JSON.parse(text, function (key, v, context) {
+    if (typeof v === 'number') {
+      rounded ||= numberToken(key, v, context) !== v;
+      if (literals && /[.eE]/.test(context.source)) {
+        if (!literals.has(this)) literals.set(this, new Map());
+        literals.get(this).set(key, context.source);
+      }
+    }
+    return v;
+  });
+  return { value, rounded };
+}
+
 /** 비교할 때 쓰는 본문. JSON은 들여쓰기만 달라도 같은 계약이고, 레지스트리도 들여쓰기를 보존하지 않는다. */
 export const canonical = (c) => (c.type === 'JSON' ? JSON.stringify(JSON.parse(c.content, numberToken), null, 2) : c.content.trim());
 export const codeFirstComparable = (c) => ['OPENAPI', 'GRAPHQL'].includes(c?.type) && c.authored?.source === 'code-first';
