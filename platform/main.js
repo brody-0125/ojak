@@ -109,7 +109,7 @@ async function warnRequired(asked) {
   const { found = [], error } = await asked;
   if (error && (process.env.CI || error.status)) throw error;
   if (error) console.log(`Could not check for new required fields. ${error.message}`);
-  for (const { id, fields, days } of found) console.log(`WARNING ${id}: required field added: ${fields.join(', ')}\n  Older messages still in the topic lack this field, so subscribers built with the new code cannot read them. Add it as an optional field. To make it required, every publisher must fill it in first and then the retention period of ${days} days must pass.`);
+  for (const { id, fields } of found) console.log(`WARNING ${id}: required field added: ${fields.join(', ')}\n  Older messages may lack the new fields. Add them as optional first. Before making them required, verify that every publisher supplies them and that subscribers can read all retained messages with the new schema. On compact-only topics, the last value for a key can remain indefinitely.`);
 }
 
 /** 짝지어 본 연동마다 깨지는 곳과 할 일을 적는다. */
