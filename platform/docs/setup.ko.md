@@ -24,6 +24,7 @@ KAFKA_PASSWORD=temp-admin-kafka ojak send-event commerce.order.completed.v1
 - `--data <파일>`은 파일의 JSON을, `--data -`는 표준 입력의 JSON을 보냅니다. 계약과 맞지 않는 값은 보내지 않습니다.
 - `--data`를 생략할 때만 예시를 사용합니다. `null`을 입력하면 계약에 맞는지 검사합니다. JSON 스키마가 허용하면 토픽 이름을 키로 쓰고 `null` 네 바이트를 보냅니다. Kafka 삭제 표식(tombstone)으로 보내지 않습니다.
 - Protobuf의 `string` 필드에는 JSON 문자열을 입력합니다. 예를 들어 `order_id`에는 `42`나 `{"value":"0042"}`가 아니라 `"0042"`를 입력합니다. 단일 필드에 `null`을 넣으면 해당 필드를 생략합니다. 배열 원소나 맵의 값에는 `null`을 쓸 수 없습니다.
+- Protobuf의 `bytes` 필드에는 숫자 배열이 아니라 표준 또는 URL 안전 방식의 Base64 문자열을 입력합니다. 패딩은 생략해도 됩니다. 예를 들어 `"+/8="`과 `"-_8"`은 모두 `fb ff` 두 바이트를 나타냅니다. 빈 문자열은 길이가 0인 바이트열입니다. 단일 필드에 `null`을 넣으면 해당 필드를 생략합니다. 배열 원소나 맵의 값에는 `null`을 쓸 수 없습니다.
 - Protobuf의 `bool` 필드에는 JSON 불리언 `true` 또는 `false`를 입력합니다. 예를 들어 `commerce.wms.outbound-shortage.v1`의 `continues`에는 문자열 `"false"`가 아니라 `false`를 입력합니다. 단일 필드에 `null`을 넣으면 해당 필드를 생략합니다. 배열 원소나 맵의 값에는 `null`을 쓸 수 없습니다.
 - Protobuf `float`와 `double`에는 숫자나 `"1.25e2"` 같은 십진수 문자열을 입력합니다. 반올림은 허용하지만, `1e39`처럼 `double`로 표현할 수 있어도 `float`의 범위를 넘는 값은 `float` 필드에 넣을 수 없습니다. 특수값은 `"NaN"`, `"Infinity"`, `"-Infinity"`로만 입력합니다. 단일 필드에 `null`을 넣으면 그 필드를 생략합니다. 배열 원소나 맵 값에는 `null`을 쓸 수 없습니다.
 - Protobuf `Timestamp`에는 `2026-01-02T12:04:05.123456789+09:00`처럼 `Z` 또는 UTC 오프셋을 명시한 RFC 3339 문자열을 입력합니다. CLI는 초 단위의 소수점 아래 아홉 자리까지 보존합니다. 단일 필드에 `null`을 넣으면 해당 필드를 생략합니다. 배열 원소나 맵의 값에는 `null`을 쓸 수 없습니다.

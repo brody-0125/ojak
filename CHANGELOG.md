@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- `send-event` now accepts standard and URL-safe base64 with or without padding for Protobuf `bytes`. It rejects malformed input before connecting to Kafka instead of dropping or changing the data.
+
 - CLI and MCP reports no longer flag changes to ignored OpenAPI header parameters (`Accept`, `Content-Type`, `Authorization`). They still report changes to query parameters with the same names.
 
 - The mock form now sends OpenAPI JSON query examples as a single JSON value, including arrays, objects and empty strings. Explicit request text still takes precedence.
