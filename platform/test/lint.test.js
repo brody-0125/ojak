@@ -138,6 +138,26 @@ test('Protobuf 이벤트의 새 주 버전: 이전 버전의 필드를 그대로
   assert.deepEqual(await rules(), []);
 });
 
+test('cleanup.policy checks each mode before the topic planner joins the list', async () => {
+  const file = 'specs/asyncapi/member.yaml', path = `${w.root}/${file}`, original = readFileSync(path, 'utf8');
+  const marker = 'retention.ms: 259200000', line = original.split('\n').findIndex((s) => s.includes(marker)) + 1;
+  const withCleanup = (value) => {
+    writeFileSync(path, value === undefined ? original : original.replace(marker, `cleanup.policy: ${value}\n          ${marker}`));
+    return w.catalog();
+  };
+  for (const value of ['[archive]', '[delete, archive]', '[true]', '[123]', '[Compact]', 'null', '{}', '[]', '[null]', '[[delete]]', '["delete,compact"]', '""', '"delete,"', '"delete, archive"', '"delete\u00a0"']) {
+    const problems = await lint(withCleanup(value));
+    assert.deepEqual(problems.map((p) => [p.file, p.line, p.rule]), [[file, line, 'topic-config']], value);
+    assert.match(problems[0].message, /^cleanup\.policy /, value);
+  }
+  for (const [value, expected] of [[undefined, 'delete'], ['[delete]', 'delete'], ['[compact]', 'compact'], ['[delete, compact]', 'delete,compact'], ['[compact, delete]', 'compact,delete'], ['compact', 'compact'], ['" compact, delete "', ' compact, delete ']]) {
+    const catalog = withCleanup(value);
+    assert.deepEqual(await lint(catalog), [], value);
+    const topic = desired(catalog).topics.find((t) => t.name === 'commerce.member.withdrawn.v1');
+    assert.equal(topic.config['cleanup.policy'], expected, value);
+  }
+});
+
 test('retention.ms accepts decimal milliseconds without coercing other YAML values', async () => {
   const file = 'specs/asyncapi/member.yaml', path = `${w.root}/${file}`, original = readFileSync(path, 'utf8');
   const field = 'retention.ms: 259200000', line = original.split('\n').findIndex((s) => s.includes(field)) + 1;

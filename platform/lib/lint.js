@@ -61,6 +61,12 @@ const asyncapiRules = {
     const { min } = policy.delivery.partitions, kafka = [...path, 'bindings', 'kafka'];
     for (const [key, value] of [['partitions', partitions], ['replicas', topic.kafka.replicas]]) if (!Number.isInteger(value) || value < 1) found.push(say(`${key} must be a whole number: ${value}`, [...kafka, key]));
     if (partitions < min) found.push(say(`There must be at least ${min} partitions`, [...kafka, 'partitions']));
+    // Keep legacy comma-separated strings, but never split or coerce an AsyncAPI array entry.
+    const cleanup = config['cleanup.policy'];
+    const validCleanup = Array.isArray(cleanup)
+      ? cleanup.length > 0 && cleanup.every((mode) => mode === 'delete' || mode === 'compact')
+      : typeof cleanup === 'string' && cleanup.split(',').every((mode) => /^[\t-\r ]*(?:delete|compact)[\t-\r ]*$/.test(mode));
+    if (!validCleanup) found.push(say('cleanup.policy must list delete, compact or both, for example [delete, compact]', [...kafka, 'topicConfiguration', 'cleanup.policy']));
     const retention = config['retention.ms'], field = [...kafka, 'topicConfiguration', 'retention.ms'];
     // Kafka parses the planned string as a decimal long, not a JavaScript number.
     const ms = typeof retention === 'string' && /^[\t-\r ]*[+-]?\d+[\t-\r ]*$/.test(retention) ? Number(retention) : retention;
