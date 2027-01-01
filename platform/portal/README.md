@@ -4,7 +4,7 @@
 
 The portal uses Astro, TypeScript and Tailwind CSS. See [portal operations](../docs/portal.md#portal) for setup and [design guidelines](design.md) for colors, typography and components.
 
-The screens are written with Astro, TypeScript and Tailwind CSS. The portal server (`platform/lib/portal-server.js`) calls `render()` in `src/server.ts` for each request and passes the data that `platform/lib/portal.js` made from the registry. Browser code uses no framework.
+The screens are written with Astro, TypeScript and Tailwind CSS. The portal server (`platform/lib/portal-server.js`) calls `render()` in `src/server.ts` for each request and passes the data that `platform/lib/portal.js` made from the registry. Only the service map mounts React Flow. The rest of the portal uses browser APIs directly.
 
 ## Where things go
 
@@ -99,3 +99,20 @@ cd .. && npm test
 | `safety.test.js` | Text from specs never becomes HTML |
 
 Do not use `set:html`, `innerHTML` or inline scripts. The Content Security Policy in `layouts/Page.astro` allows only scripts served by the portal.
+
+## Service map checks
+
+The map uses the same filtered graph and Dagre coordinates for React Flow and image exports. The list below the map shows the visible relations, including their direction and count. Moving a card changes its position in the URL, not the catalog.
+
+For a focused event view, use one `FlowCanvas.astro` on the page. Pass the event ID as `focus` with depth 1 to `choose` and draw the resulting placement with `serviceFlow`. Omit the drag handler for a fixed layout. Use the returned note instead of drawing a graph when there is no placement.
+
+For a browser check, run the following commands from the repository root. The test serves a local commerce snapshot to Chromium without connecting to a registry. If Chromium is already installed, set `CHROMIUM_EXECUTABLE_PATH` to its executable and skip the installation step.
+
+```sh
+npm --prefix platform ci
+cd platform/portal
+npm ci
+npm run build
+npx playwright install chromium
+node --test test/map-browser.mjs
+```

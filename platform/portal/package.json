@@ -15,8 +15,11 @@
     "@dagrejs/dagre": "3.0.0",
     "@fontsource-variable/asta-sans": "6.0.0",
     "@tailwindcss/vite": "4.3.5",
+    "@xyflow/react": "13.1.0",
     "astro": "7.5.3",
     "keycloak-js": "26.2.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "tailwindcss": "4.3.5",
     "yaml": "2.9.1"
   },
@@ -28,6 +31,9 @@
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "playwright": "1.66.1",
     "prettier": "3.10.3",
     "prettier-plugin-astro": "1.1.2",
     "prettier-plugin-tailwindcss": "0.8.1",
