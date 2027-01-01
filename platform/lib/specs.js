@@ -53,8 +53,29 @@ export function sealContracts(specs = defaultSpecs()) {
   return verifySources(sources, found, hashes, { seal: true });
 }
 
+// Compare decimal values, not their binary64 approximations. Keep exponents
+// compact even when the value is outside the range of a JavaScript number.
+function decimal(source) {
+  const [mantissa, exponent = '0'] = source.toLowerCase().split('e');
+  const [whole, fraction = ''] = mantissa.replace(/^-/, '').split('.');
+  const digits = (whole + fraction).replace(/^0+/, '');
+  if (!digits) return '0';
+  let end = digits.length;
+  while (digits[end - 1] === '0') end--;
+  const power = BigInt(exponent) + BigInt(digits.length - end - fraction.length);
+  return (source.startsWith('-') ? '-' : '') + digits.slice(0, end) + (power ? 'e' + power : '');
+}
+
+function numberToken(_, value, context) {
+  if (typeof value !== 'number' || context.source === String(value)) return value;
+  const exact = decimal(context.source);
+  // Preserve existing lock digests whenever JSON.stringify can round-trip the number.
+  if (Number.isFinite(value) && decimal(String(value)) === exact) return value;
+  return JSON.rawJSON(exact);
+}
+
 /** 비교할 때 쓰는 본문. JSON은 들여쓰기만 달라도 같은 계약이고, 레지스트리도 들여쓰기를 보존하지 않는다. */
-export const canonical = (c) => (c.type === 'JSON' ? JSON.stringify(JSON.parse(c.content), null, 2) : c.content.trim());
+export const canonical = (c) => (c.type === 'JSON' ? JSON.stringify(JSON.parse(c.content, numberToken), null, 2) : c.content.trim());
 export const codeFirstComparable = (c) => ['OPENAPI', 'GRAPHQL'].includes(c?.type) && c.authored?.source === 'code-first';
 function comparableOpenapi(text) {
   const doc = parseDocument(text, { intAsBigInt: true });
