@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import './support.js';
-import { pointed, target } from '../lib/contracts/openapi.js';
+import { isJson, jsonMedia, pointed, target } from '../lib/contracts/openapi.js';
 import { subset } from '../lib/generation/codegen.js';
 import { generateOrval } from '../lib/orval.js';
 
@@ -50,6 +50,44 @@ for (const reverse of [false, true])
 
 for (const mode of ['inline', 'schema'])
   test(`Independent ${mode} response projection remains unchanged`, () => check(mode, false, 'all'));
+
+test('Project JSON fields without changing multipart or JSON sequence alternatives', () => {
+  for (const mode of ['inline', 'response']) for (const reverse of [false, true]) {
+    const spec = fixture(mode);
+    const response = target(spec.paths['/a'].get.responses[200], spec);
+    const json = 'Application/Problem+JSON; charset=UTF-8';
+    const other = { schema: { type: 'string' }, example: 'opaque' };
+    const entries = [
+      ['multipart/mixed; boundary=json-42', other],
+      ['application/json-seq', other],
+      [json, response.content['application/json']],
+    ];
+    response.content = Object.fromEntries(reverse ? entries.reverse() : entries);
+    const before = structuredClone(spec);
+    const doc = subset(spec, ['getA'], { getA: ['id'] });
+    const content = target(doc.paths['/a'].get.responses[200], doc).content;
+    assert.equal(jsonMedia(content)[0], json);
+    assert.deepEqual(Object.keys(target(content[json].schema, doc).properties), ['id']);
+    assert.deepEqual(content['multipart/mixed; boundary=json-42'], other);
+    assert.deepEqual(content['application/json-seq'], other);
+    assert.throws(() => subset(spec, ['getA'], { getA: ['missing'] }), /missing/);
+    assert.deepEqual(spec, before);
+  }
+});
+
+test('Explicit JSON takes precedence over wildcard fallback and parameter text', () => {
+  const other = 'multipart/related; type="application/json"; boundary=x';
+  for (const type of [other, 'application/json-seq', 'text/ndjson', 'application/*+xml']) {
+    assert.equal(isJson(type), false);
+    assert.equal(jsonMedia({ [type]: {} }), undefined);
+  }
+  for (const wildcard of ['*/*', 'application/*', 'Application/*; q=1']) {
+    const content = { [other]: {}, [wildcard]: {} };
+    assert.equal(isJson(wildcard), true);
+    assert.equal(jsonMedia(content)[0], wildcard);
+    assert.equal(jsonMedia({ ...content, 'application/json': {} })[0], 'application/json');
+  }
+});
 
 test('A projected response keeps its reference description override', () => {
   const spec = fixture();
