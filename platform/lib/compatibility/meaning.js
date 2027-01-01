@@ -79,8 +79,11 @@ function restPositions(text, use) {
     if (!id || (use?.operations && !use.operations.includes(id))) continue;
     out.add(id, '', { description: op.description, deprecated: op.deprecated });
     for (const p of effectiveParameters(doc, item.parameters, op.parameters)) {
-      const label = `${id} ${p.in} ${p.name}`, schema = at(doc, p.schema);
-      out.add(label, p.name, { description: p.description ?? schema?.description, default: schema?.default, example: p.example ?? schema?.example, deprecated: p.deprecated ?? schema?.deprecated });
+      const label = `${id} ${p.in} ${p.name}`, entry = Object.values(p.content ?? {})[0];
+      const schema = at(doc, p.schema ?? entry?.schema);
+      // A media example or named examples override the schema example.
+      const example = entry && (Object.hasOwn(entry, 'example') || entry.examples) ? entry.example : schema?.example;
+      out.add(label, p.name, { description: p.description ?? schema?.description, default: schema?.default, example: p.example ?? example, deprecated: p.deprecated ?? schema?.deprecated });
       walk(doc, schema?.items, `${label}[]`, '', out);
     }
     walk(doc, media(at(doc, op.requestBody)?.content)?.schema, `${id} request `, '', out);
