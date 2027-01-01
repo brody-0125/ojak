@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- `send-event` now preserves both Boolean keys in Protobuf maps and rejects invalid or conflicting integer keys before connecting to Kafka.
+
 - `send-event` now checks 64-bit Protobuf integers before connecting to Kafka. It preserves exact quoted integers, handles integral exponents and rejects unsafe unquoted numbers instead of sending a rounded ID.
 
 - `send-event` now accepts standard and URL-safe base64 with or without padding for Protobuf `bytes`. It rejects malformed input before connecting to Kafka instead of dropping or changing the data.
