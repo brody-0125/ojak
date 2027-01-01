@@ -12,7 +12,7 @@ import { CACHE } from '../cache.js';
 import { fail, reasonOf } from '../fail.js';
 import { bodyOf } from '../http.js';
 import { policy } from '../policy.js';
-import { CONTENT_TYPE, codeFirstComparable, contracts, FILE, sameContent, schemaRefs } from '../specs.js';
+import { CONTENT_TYPE, canonical, codeFirstComparable, contracts, FILE, sameContent, schemaRefs } from '../specs.js';
 
 // graphql은 읽는 데 시간이 걸려 쓸 때만 읽는다.
 const graphql = () => createRequire(import.meta.url)('graphql');
@@ -50,16 +50,16 @@ function keep(key, read) {
 const writes = (method, path) => method !== 'GET' && !path.startsWith('/search/') && !path.includes('dryRun=true');
 
 export async function api(method, path, body, headers, raw) {
-  if (!writes(method, path)) return send(method, path, body, headers, raw);
+  if (!writes(method, path)) return send(method, path, { body, headers, raw });
   remembered?.clear();
-  try { return await send(method, path, body, headers, raw); } finally { remembered?.clear(); }
+  try { return await send(method, path, { body, headers, raw }); } finally { remembered?.clear(); }
 }
 
 /** 주소가 다른 서버나 로그인 화면을 가리킨다. */
 const notRegistry = () => Object.assign(new Error(`${REGISTRY_URL} is not the registry. If the address is wrong, ${sourceOf('registry')}`), { expected: true, kind: 'UPSTREAM_ERROR' });
 
 const UNREADABLE = ['UnprocessableSchemaException', 'IllegalArgumentException'];
-async function send(method, path, body, headers = {}, raw) {
+async function send(method, path, { body, headers = {}, raw, artifactBody = false }) {
   const response = await signedRequest('registry', REGISTRY_URL, API + path, { method, headers: { ...(body && { 'content-type': 'application/json' }), ...headers }, body: raw ?? (body && JSON.stringify(body)) });
   const { text } = response;
   const data = bodyOf('registry', response);
@@ -72,7 +72,9 @@ async function send(method, path, body, headers = {}, raw) {
   // 비교하거나 읽지 못하는 본문에 422나 500으로 답한다. 다시 보내도 결과가 같다.
   if (UNREADABLE.includes(data?.name)) throw Object.assign(new Error(`The registry could not read this contract: ${reasonOf(400, data, '')}`), { status: response.status, problem: data, expected: true, kind: 'INVALID_INPUT', detail: text.slice(0, 2000) });
   if (!response.ok) throw Object.assign(new Error(reasonOf(response.status, data, 'The registry could not process the request')), { status: response.status, problem: data, detail: text.slice(0, 2000) });
-  return data;
+  // bodyOf validates the response, but a parsed JSON object may have lost
+  // digits. Keep the wire text until the artifact type is known.
+  return artifactBody && typeof data !== 'string' ? { json: text } : data;
 }
 // Never interpret a truncated page or an unrelated JSON object as an empty catalog.
 function readPage(page, key) {
@@ -285,7 +287,8 @@ async function checkGraphql(c) {
 const listing = () => keep('listing', () => Promise.all([every(`/search/artifacts?groupId=${GROUP}&orderby=artifactId&order=asc`, 'artifacts', 1000), every(`/search/versions?groupId=${GROUP}&orderby=globalId&order=desc`, 'versions', 1000)]));
 /** 등록된 버전의 본문은 바뀌지 않는다. 레지스트리 주소, 전체에서 하나뿐인 번호, 만든 시각으로 찾는다. 권한은 목록 요청이 확인한다. */
 async function stored(group, v, read) {
-  const key = `${API} ${group} ${v.artifactId} ${v.version} ${v.globalId} ${v.createdOn}`;
+  // Older contract bodies may already have rounded numbers.
+  const key = `${API} ${group} ${v.artifactId} ${v.version} ${v.globalId} ${v.createdOn}${group === GROUP ? ' raw-v2' : ''}`;
   const kept = loadCopy('bodies', key);
   if (kept) return kept.body;
   const body = await read();
@@ -325,11 +328,11 @@ function readContent(id, version) {
 }
 async function loadContent(id, version) {
   const path = `${artifact(id, version)}/versions/${version}`;
-  try { return await api('GET', `${path}/content`); } catch (e) {
+  try { return await send('GET', `${path}/content`, { artifactBody: true }); } catch (e) {
     if (e.status !== 404) throw e;
     const { state, contentId } = await api('GET', path);
     if (state !== 'DISABLED') throw e;
-    return api('GET', `/ids/contentIds/${contentId}`);
+    return send('GET', `/ids/contentIds/${contentId}`, { artifactBody: true });
   }
 }
 
@@ -407,7 +410,8 @@ export async function withdraw(name) {
 
 /** 버전 주소로 읽으면 들여쓰기가 없어지고, 본문의 ID로 읽으면 남는다. 어느 쪽으로 읽어도 같은 글이 되게 한다. */
 function textOf(type, body) {
-  const content = type === 'JSON' && typeof body === 'string' ? JSON.parse(body) : body;
+  if (type === 'JSON') return canonical({ type, content: typeof body === 'string' ? body : body.json }) + '\n';
+  const content = typeof body === 'string' ? body : JSON.parse(body.json);
   return typeof content === 'string' ? content : `${JSON.stringify(content, null, 2)}\n`;
 }
 
@@ -429,7 +433,7 @@ async function newestVersions() {
   return artifacts.filter((a) => FILE[a.artifactType] && newest.has(a.artifactId) && !a.labels?.[UNLISTED]).map((a) => ({ artifactId: a.artifactId, type: a.artifactType, owner: a.labels?.owner, ...pick(newest.get(a.artifactId)) }));
 }
 // 레지스트리를 새로 만들면 버전 번호가 처음부터 다시 시작하므로, 본문을 다시 쓸지는 전체에서 하나뿐인 번호와 만든 시각까지 보고 정한다.
-const pick = (v) => ({ version: String(v.version), key: `${v.globalId} ${v.createdOn}` });
+const pick = (v) => ({ version: String(v.version), key: `raw-v2 ${v.globalId} ${v.createdOn}` });
 
 const copyFile = () => `${CACHE}/${encodeURIComponent(`${API} ${GROUP}`)}.json`;
 let savedUsedAt = 0;
@@ -476,7 +480,7 @@ export async function registered() {
 }
 /** 이전 버전의 ojak이 남겼거나 쓰다가 멈춘 파일이면 새로 받는다. */
 function readSaved(file) {
-  try { const all = JSON.parse(readFileSync(file, 'utf8')); return all.every((c) => c.key && c.contentType && (c.doc || !c.contentType.includes('yaml'))) ? all : undefined; } catch { return undefined; }
+  try { const all = JSON.parse(readFileSync(file, 'utf8')); return all.every((c) => c.key?.startsWith('raw-v2 ') && c.contentType && (c.doc || !c.contentType.includes('yaml'))) ? all : undefined; } catch { return undefined; }
 }
 /** 동시에 실행한 다른 명령이 반만 쓴 파일을 읽지 않게 한다. 쓰지 못해도 명령은 계속한다. */
 function save(file, all, saved) {

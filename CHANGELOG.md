@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- JSON Schema comparisons and lock digests now preserve numeric constraints that JavaScript would round. Ojak refreshes older registry copies before reusing them.
+
 - `send-event` now preserves both Boolean keys in Protobuf maps and rejects invalid or conflicting integer keys before connecting to Kafka.
 
 - `send-event` now checks 64-bit Protobuf integers before connecting to Kafka. It preserves exact quoted integers, handles integral exponents and rejects unsafe unquoted numbers instead of sending a rounded ID.
