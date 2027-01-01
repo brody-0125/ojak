@@ -290,3 +290,46 @@ test('shared field arguments use the variable declaration of each operation', ()
   const invalid = queryProblems(schema('[Int!]!'), before, document(optional));
   assert.deepEqual(invalid.map((p) => p.level), ['block']);
 });
+
+test('nullable variables inside input literals can lose explicit null without invalidating a query', async () => {
+  for (const [input, literal, path] of [
+    ['Filter', '{limit: $n}', '.limit'],
+    ['Outer', '{inner: {limit: $n}}', '.inner.limit'],
+    ['[Filter!]', '[{limit: 1}, {limit: $n}]', '[1].limit'],
+    ['[Filter!]', '{limit: $n}', '.limit'],
+  ]) {
+    const schema = (type) => `input Filter { limit: ${type} } input Outer { inner: Filter } type Query { find(filter: ${input}): Int }`;
+    for (const [next, declaration] of [['Int! = 0', 'Int'], ['Int!', 'Int = 4']]) {
+      const text = `query Read($n: ${declaration}) { result: find(filter: ${literal}) }`;
+      for (const type of ['Int', next]) {
+        const built = buildSchema(schema(type));
+        assert.deepEqual(validate(built, parse(text)), []);
+        for (const variableValues of [{}, { n: null }, { n: 3 }]) {
+          const result = await graphql({ schema: built, source: text, variableValues, rootValue: { find: () => 1 } });
+          assert.equal(!result.errors, type === 'Int' || variableValues.n !== null);
+        }
+      }
+      const contract = (type) => ({ type: 'GRAPHQL', content: schema(type) });
+      const queries = [{ file: 'read.graphql', text }];
+      const problems = pairProblems(contract(next), contract('Int'), { queries });
+      assert.deepEqual(problems, [{ path: `read.graphql result(filter)${path}`, level: 'warn',
+        message: 'this input no longer accepts explicit null from $n in Read' }]);
+      const report = deployReport([{ contract: 'catalog', other: 'caller', problems }], 'catalog', 'prod');
+      assert.equal(report.allowed, true);
+      assert.deepEqual(report.contracts[0].problems, problems);
+      assert.deepEqual(queryProblems(schema('Int'), schema(next), queries), []);
+    }
+  }
+});
+
+test('inline input warnings follow operation scope and skip literals and invalid queries', () => {
+  const schema = (type) => `input Filter { limit: ${type}, other: Int } type Query { find(filter: Filter): Int }`;
+  const compare = (text, type = 'Int! = 0') => queryProblems(schema(type), schema('Int'), [{ file: 'q', text }]);
+  const shared = 'fragment F on Query { find(filter: {limit: $n}) }';
+  const queries = 'query A($n: Int) { ...F ...F } query B($n: Int!) { ...F }';
+  assert.deepEqual(compare(queries + shared), [{ path: 'q find(filter).limit', level: 'warn',
+    message: 'this input no longer accepts explicit null from $n in A' }]);
+  assert.deepEqual(compare('query C($n: Int) { find(filter: {limit: 2, other: $n}) }'), []);
+  assert.deepEqual(compare('query D($n: Int) { find(filter: {limit: $n}) }', 'Int = 0'), []);
+  assert.deepEqual(compare('query E($n: Int) { find(filter: {limit: $n}) }', 'Int!').map((p) => p.level), ['block']);
+});
