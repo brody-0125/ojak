@@ -450,3 +450,35 @@ for (const openapi of ['3.0.3', '3.1.1']) {
     assert.deepEqual(changesBetween(doc(empty, 'string'), doc(empty, 'string')), {});
   });
 }
+
+test('JSON query examples reach the mock form as one JSON value per field', async () => {
+  const { withExamples } = await import('../lib/mockexamples.js');
+  const id = 'catalog-openapi', doc = structuredClone(catalog.docs.get(id));
+  const route = Object.values(doc.paths).find((p) => p.get?.operationId === 'getProduct');
+  const query = (name, media, required = false) => ({ name, in: 'query', required, content: { 'application/json': media } });
+  doc.components ??= {};
+  doc.components.examples = { ...doc.components.examples, Filter: { value: { limit: 7 } } };
+  const filter = query('filter', { examples: { first: { $ref: '#/components/examples/Filter' } } }, true);
+  doc.components.parameters = { ...doc.components.parameters, Filter: filter };
+  (route.parameters ??= []).push(query('filter', { example: 'shadowed' }));
+  (route.get.parameters ??= []).push({ $ref: '#/components/parameters/Filter' },
+    query('missing', { schema: { type: 'integer' } }), query('size', { schema: { type: 'integer', minimum: 3 } }, true));
+  const samples = [false, 0, '', 'a+b & 한글', [2, 5], null];
+  samples.forEach((example, i) => route.get.parameters.push(query('sample' + i, { example })));
+
+  const form = portalData({ ...catalog, docs: new Map(catalog.docs).set(id, doc) })
+    .apis.find((api) => api.id === 'catalog.getProduct').mock.params;
+  const params = new URLSearchParams();
+  for (const p of form) if (p.in === 'query' && p.value) params.append(p.name, p.value);
+  const decoded = new URLSearchParams(params.toString());
+  assert.deepEqual(decoded.getAll('filter'), ['{"limit":7}']);
+  assert.equal(decoded.has('limit'), false);
+  assert.equal(decoded.has('missing'), false);
+  assert.equal(JSON.parse(decoded.get('size')), 3);
+  samples.forEach((value, i) => assert.deepEqual(decoded.getAll('sample' + i), [JSON.stringify(value)]));
+
+  const path = Object.keys(doc.paths).find((key) => doc.paths[key] === route);
+  const prepared = withExamples(doc, { filter: '{"limit":9}' }).paths[path].get.parameters;
+  assert.equal(prepared.find((p) => p.name === 'filter').examples.default.value, '{"limit":9}');
+  assert.deepEqual(doc.components.examples.Filter.value, { limit: 7 });
+});
