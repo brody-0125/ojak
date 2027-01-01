@@ -482,3 +482,41 @@ test('JSON query examples reach the mock form as one JSON value per field', asyn
   assert.equal(prepared.find((p) => p.name === 'filter').examples.default.value, '{"limit":9}');
   assert.deepEqual(doc.components.examples.Filter.value, { limit: 7 });
 });
+
+for (const openapi of ['3.0.3', '3.1.1']) {
+  test(`OpenAPI ${openapi} operation details show effective inputs and media schemas`, async () => {
+    const { answer } = await import('../lib/portal-api.js');
+    const id = 'catalog-openapi', doc = structuredClone(catalog.docs.get(id));
+    doc.openapi = openapi;
+    const header = (name) => ({ name, in: 'header', required: true, schema: { type: 'string' } });
+    const limit = { type: 'integer', minimum: 1 };
+    doc.components.schemas.Limit = limit;
+    doc.components.parameters = {
+      ...doc.components.parameters, Ignored: header('aCcEpT'),
+      Filter: { name: 'Accept', in: 'query', required: true, description: 'Page size', content: { 'application/json': { schema: { $ref: '#/components/schemas/Limit' } } } },
+    };
+    const ref = (name) => ({ $ref: '#/components/parameters/' + name });
+    const route = doc.paths['/products/{productId}'];
+    (route.parameters ??= []).push(ref('Ignored'), { name: 'Accept', in: 'query', schema: { type: 'string' } });
+    (route.get.parameters ??= []).push(header('Content-Type'), header('Authorization'), ref('Filter'), header('X-Accept'),
+      { name: 'count', in: 'query', content: { 'text/plain': { schema: limit } } },
+      { name: 'hint', in: 'query', content: { 'text/plain': {} } });
+
+    const original = structuredClone(doc);
+    const snapshot = portalData({ ...catalog, docs: new Map(catalog.docs).set(id, doc) });
+    const operation = snapshot.apis.find((a) => a.id === 'catalog.getProduct');
+    const response = await answer(snapshot, {}, '/operations/catalog.getProduct', new URLSearchParams());
+    assert.equal(response.status, 200);
+    const expected = [
+      ['productId', 'path', true, undefined, { type: 'string' }],
+      ['Accept', 'query', true, 'Page size', limit],
+      ['X-Accept', 'header', true, undefined, { type: 'string' }],
+      ['count', 'query', false, undefined, limit],
+      ['hint', 'query', false, undefined, undefined],
+    ];
+    for (const params of [operation.parameters, JSON.parse(response.body).parameters]) {
+      assert.deepEqual(params.map((p) => [p.name, p.in, p.required, p.description, p.schema]), expected);
+    }
+    assert.deepEqual(doc, original);
+  });
+}
