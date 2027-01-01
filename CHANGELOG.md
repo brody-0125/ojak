@@ -24,6 +24,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Portal operation details and the JSON API now show parameter types and constraints declared through OpenAPI `content`. They no longer list `Accept`, `Content-Type` or `Authorization` header parameters as inputs.
+
 - The event page, summary and service map now distinguish compact-only topics from topics with a segment age limit. Short intervals use exact units instead of fractional days.
 
 - `ojak check` now tells publishers to verify that subscribers can read retained events before making a new JSON field required. Waiting for a fixed number of days cannot establish this on a compact-only topic.

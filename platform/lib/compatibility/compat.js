@@ -675,7 +675,7 @@ function responseProblems(id, status, response, known, now, built, fields) {
 const sentName = (x, path) => (x.in === 'path' ? placeOf(path, x.name) : x.in === 'header' ? x.name.toLowerCase() : x.name);
 
 /** 파라미터의 스키마. content로 적은 파라미터는 그 안의 스키마다. */
-const parameterSchema = (x) => x.schema ?? mediaOf(x.content)?.[1].schema;
+export const parameterSchema = (x) => x.schema ?? mediaOf(x.content)?.[1].schema;
 /** 배열과 객체는 같은 스키마라도 style과 explode에 따라 다르게 보낸다. */
 function serialization(x, doc) {
   if (x.content) return mediaOf(x.content)?.[0];
