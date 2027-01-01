@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- `ojak lint` now rejects invalid Kafka `retention.ms` values such as `true`, `[1]` and `"1e3"`. It still accepts integer milliseconds and decimal integer strings within the privacy limit.
+
 - JSON Schema comparisons and lock digests now preserve numeric constraints that JavaScript would round. Ojak refreshes older registry copies before reusing them.
 
 - `send-event` now preserves both Boolean keys in Protobuf maps and rejects invalid or conflicting integer keys before connecting to Kafka.
