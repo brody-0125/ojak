@@ -669,6 +669,25 @@ test('Protobuf oneof is local to each nested message and terminates on recursion
 });
 
 for (const openapi of ['3.0.3', '3.1.1']) {
+  test(`OpenAPI ${openapi} ignores case only in the type and subtype of parameter content`, () => {
+    const param = (media, schema = text) => ({ type: 'OPENAPI', content: JSON.stringify({
+      openapi, paths: { '/x': { get: { operationId: 'x', responses: { 204: { description: 'OK' } },
+        parameters: [{ in: 'query', name: 'q', content: { [media]: { schema } } }] } } },
+    }) });
+    const media = 'application/json; profile="AbC;123"';
+    const mixed = 'Application/JSON; profile="AbC;123"';
+    const before = param(media);
+    for (const compare of [apiChanges, (now, built) => pairProblems(now, built, use)]) {
+      assert.deepEqual(compare(param(mixed), before), []);
+      assert.deepEqual(compare(param(mixed, integer), before).map(p => [p.level, p.path]), [['block', 'x q']]);
+      for (const changed of ['Application/XML; profile="AbC;123"', 'Application/JSON; profile="abc;123"']) {
+        assert.deepEqual(compare(param(changed), before), [{
+          level: 'block', path: 'x q', message: `the way values are written changed: was ${media}, now ${changed}`,
+        }]);
+      }
+    }
+  });
+
   test(`OpenAPI ${openapi} ignores reserved request header parameters after resolving references`, () => {
     const param = (name, location = 'header') => ({ name, in: location, required: true, schema: text });
     const contract = (shared, own) => ({ type: 'OPENAPI', content: JSON.stringify({
