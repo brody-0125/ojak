@@ -25,18 +25,25 @@ export function parseEventData(text) {
 }
 
 function decimalInteger(value) {
-  if (typeof value !== 'string') return value;
-  const match = /^[+-]?(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(value);
-  if (!match) return NaN;
-  // Check the digits to the right of the shifted point before converting to binary64.
-  const [, whole, fraction = '', exponent = '0'] = match;
-  const places = fraction.length - Number(exponent);
-  if (places > 0 && /[1-9]/.test((whole + fraction).slice(-places))) return NaN;
-  return Number(value);
+  if (typeof value === 'number') return Number.isSafeInteger(value) ? BigInt(value) : undefined;
+  if (typeof value !== 'string') return;
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(value);
+  if (!match) return;
+  const [, sign, whole, fraction = '', exponent = '0'] = match;
+  const digits = (whole + fraction).replace(/^0+/, '');
+  if (!digits) return 0n;
+  // Shift the decimal point exactly. No 64-bit value needs more than 20 digits.
+  const shift = Number(exponent) - fraction.length;
+  if (digits.length + shift > 20 || (shift < 0 && /[1-9]/.test(digits.slice(shift)))) return;
+  return BigInt(sign + (shift < 0 ? digits.slice(0, shift) : digits + '0'.repeat(shift)));
 }
 
 const signed32 = [-2147483648, 2147483647], unsigned32 = [0, 4294967295];
-const ranges = new Map([['int32', signed32], ['sint32', signed32], ['sfixed32', signed32], ['uint32', unsigned32], ['fixed32', unsigned32]]);
+const signed64 = [-9223372036854775808n, 9223372036854775807n], unsigned64 = [0n, 18446744073709551615n];
+const ranges = new Map([
+  ['int32', signed32], ['sint32', signed32], ['sfixed32', signed32], ['uint32', unsigned32], ['fixed32', unsigned32],
+  ['int64', signed64], ['sint64', signed64], ['sfixed64', signed64], ['uint64', unsigned64], ['fixed64', unsigned64],
+]);
 
 function timestamp(value, path) {
   const match = typeof value === 'string' && /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d{1,9}))?(Z|[+-]\d\d:\d\d)$/.exec(value);
@@ -87,9 +94,13 @@ function forProtobuf(type, value, numbers, at = '', label = 'The event') {
       if (range) {
         const [min, max] = range;
         const raw = numbers?.get(field.map || field.repeated ? v : value)?.get(String(key)) ?? x;
+        const wide = typeof max === 'bigint';
+        if (wide && Number.isInteger(x) && !Number.isSafeInteger(x)) {
+          fail(`${path} must be a quoted decimal string for ${field.type} values outside the safe integer range`);
+        }
         const n = decimalInteger(raw);
-        if (!Number.isInteger(n) || n < min || n > max) fail(`${path} must be an integer in the ${field.type} range (${min} to ${max})`);
-        return n;
+        if (n === undefined || n < min || n > max) fail(`${path} must be an integer in the ${field.type} range (${min} to ${max})`);
+        return wide ? String(n) : Number(n);
       }
       if (field.type === TIMESTAMP) return timestamp(x, path);
       const inner = field.resolve().resolvedType;
