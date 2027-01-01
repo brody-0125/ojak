@@ -178,6 +178,60 @@ test('send-event checks original numeric literals at each collection entry', () 
   assert.deepEqual(type.toObject(type.decode(body)), { counts: { a: 25 }, changes: [1, 100] });
 });
 
+for (const scalar of ['int64', 'sint64', 'sfixed64', 'uint64', 'fixed64']) {
+  test('send-event checks exact Protobuf integers before converting ' + scalar, () => {
+    const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { ' + scalar + ' id = 1; }' };
+    const type = protobuf.parse(contract.content).root.lookupType('p.M');
+    const [min, max] = ['uint64', 'fixed64'].includes(scalar) ? [0n, 18446744073709551615n] : [-9223372036854775808n, 9223372036854775807n];
+    for (const [id, expected] of [[String(min), min], [String(max), max], [0, 0], ['9007199254740993', '9007199254740993'],
+      ['1e2', 100], ['1200e-2', 12], ['2.50E+1', 25], [max + '0e-1', max], ['0e99999999', 0]]) {
+      assert.equal(type.decode(encode(contract, { id })).id.toString(), String(expected));
+    }
+    assert.equal(Object.hasOwn(type.decode(encode(contract, { id: null })), 'id'), false);
+    for (const id of [String(min - 1n), String(max + 1n), '2.5', '-1.5', true, false, [], {}, '', ' ', '0x10', 'xyz', '1e-400', '1e99999999']) {
+      assert.throws(() => encode(contract, { id }), (e) => e.expected && e.message.startsWith('id must be an integer in the ' + scalar + ' range'));
+    }
+  });
+}
+
+test('send-event checks 64-bit literals in nested, repeated and map values', () => {
+  const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { repeated int64 ids = 1; map<string, uint64> labels = 2; M child = 3; }' };
+  const type = protobuf.parse(contract.content).root.lookupType('p.M');
+  const fromJson = (text) => {
+    const { value, numbers } = parseEventData(text);
+    return encode(contract, value, numbers);
+  };
+  const body = fromJson('{"child":{"ids":[1e2,9007199254740991],"labels":{"a":"18446744073709551615"}}}');
+  assert.deepEqual(type.toObject(type.decode(body), { longs: String }),
+    { child: { ids: ['100', '9007199254740991'], labels: { a: '18446744073709551615' } } });
+  for (const literal of ['null', '9007199254740993', '9.007199254740993e15', '1.00000000000000001', '1e-400']) {
+    assert.throws(() => fromJson('{"child":{"ids":[0,' + literal + ']}}'), /child\.ids\[1\] must be/);
+  }
+  for (const label of [null, '-1', 'private-value']) {
+    assert.throws(() => encode(contract, { labels: { secret: label } }), (e) =>
+      e.expected && e.message === 'labels[*] must be an integer in the uint64 range (0 to 18446744073709551615)');
+  }
+});
+
+test('send-event rejects unsafe or overflowing 64-bit input from files and stdin before Kafka', (t) => {
+  const w = workspace();
+  t.after(w.remove);
+  copyFileSync(join(SOURCE, 'platform/policy.yaml'), join(w.root, 'platform/policy.yaml'));
+  w.edit('specs/proto/commerce/wms/v1/stock_adjusted.proto', 'int32 quantity_delta = 2;',
+    'int32 quantity_delta = 2; uint64 id = 6; map<string, int64> labels = 7;');
+  const id = 'commerce.wms.stock-adjusted.v1', file = join(w.root, 'input.json');
+  writeFileSync(file, '{"id":9007199254740993}');
+  for (const [path, input, field] of [[file, undefined, 'id'], ['-', '{"labels":{"secret":"9223372036854775819"}}', 'labels[*]']]) {
+    const result = capture(id, ['--data', path], input, w.root);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes(field + ' must be'), result.stderr);
+    assert.doesNotMatch(result.stderr + result.stdout, /secret|9223372036854775819|9007199254740993|^(ADMIN|SEND)/m);
+  }
+  const ok = capture(id, ['--data', '-'], '{"id":"18446744073709551615"}', w.root);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stderr, /^SEND 30ffffffffffffffffff01$/m);
+});
+
 test('send-event leaves enum, int64 and JSON conversion alone', () => {
   const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { enum Kind { NONE = 0; SALE = 1; } Kind kind = 1; int64 id = 2; }' };
   const type = protobuf.parse(contract.content).root.lookupType('p.M');
