@@ -13,11 +13,11 @@ export const addApi = (service: string, operation: string, fields: string[] = []
   `ojak add ${word(service)}-api --operations ${word(operation)}${fields.length ? ` --fields ${paths(fields)}` : ''}`;
 
 /** 큰따옴표 안에서 셸이 다르게 읽는 글자를 뺀다. */
-const quoted = (value: string) => `"${value.replace(/[\s"$`\\!\p{Cc}]+/gu, ' ').trim()}"`;
+export const cleanPurpose = (value: string) => value.replace(/[\s"$`\\!\p{Cc}]+/gu, ' ').trim();
 
 /** 서비스의 폴더에서 그대로 실행하는 명령. purpose는 개인정보가 있는 이벤트에만 적는다. */
 export const requestSubscription = (event: string, fields: string[] = [], purpose?: string) =>
-  `ojak request subscribe ${word(event)}${fields.length ? ` --fields ${paths(fields)}` : ''}${purpose ? ` --purpose ${quoted(purpose)}` : ''}`;
+  `ojak request subscribe ${word(event)}${fields.length ? ` --fields ${paths(fields)}` : ''}${purpose ? ` --purpose "${cleanPurpose(purpose)}"` : ''}`;
 
 /** 제안에서 더하거나 바꾼 것으로 코드를 만드는 명령. 그런 것이 없으면 명령도 없다. */
 export function addProposal(service: string, name: string, operations: string[]) {

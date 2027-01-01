@@ -149,6 +149,14 @@
     "whyEvent": "Before the publishing team changes a field, it checks which services use the field. If you select nothing, you declare that you use every field."
   },
   "event": {
+    "unknown": "Unknown",
+    "sections": "Event details",
+    "receiveTab": "Receive (CLI)",
+    "consumers": "Consuming services ({count})",
+    "flow": "Declared flow · {count} subscribers",
+    "declared": "Declared subscribers",
+    "noConsumers": "No subscribers declared.",
+    "flowLimit": "Open the service map or the consuming services tab to review the declared flow.",
     "publishedBy": "Published by",
     "publishedByService": "Published by <a>{service}</a>",
     "subscribers": "Subscribers",

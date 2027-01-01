@@ -1,7 +1,7 @@
 import type { Translate } from '@/i18n/translate';
 import { link } from '@/lib/catalog/links';
 import { catalog } from '@/lib/catalog/store';
-import type { Use } from '@/lib/catalog/types';
+import type { Event, Service, Use } from '@/lib/catalog/types';
 import { graph, NONE } from '@/lib/map/graph';
 import { drawable, layout, rounds } from '@/lib/map/layout';
 import { pack, type Packed } from '@/lib/map/packed';
@@ -11,16 +11,44 @@ import { EVERYTHING, overview } from '@/lib/map/state';
 const usersOf = (list: Use[]) =>
   list.map(({ service, fields, purpose }) => ({ service, fields: fieldCount(fields), purpose }));
 
+const serviceCard = (s: Service) => ({
+  id: s.id,
+  title: s.description ?? s.title,
+  href: link.service(s.id),
+  team: s.team ?? NONE,
+  teamHref: s.team ? link.team(s.team) : null,
+  domain: s.domain ?? NONE,
+});
+const eventMessage = (e: Event) => ({
+  kind: 'event' as const,
+  id: e.id,
+  name: e.id,
+  href: link.event(e.id),
+  owner: e.owner,
+  users: usersOf(e.subscribers),
+  personal: e.privacy !== 'none',
+  deprecated: false,
+  purpose: e.purpose,
+  format: e.format,
+  version: e.version,
+  key: e.key,
+  partitions: e.partitions,
+  days: e.days,
+  privacy: e.privacy,
+  personalFields: e.personal,
+});
+
+export function eventSource(event: Event, subscribers: string[]): MapSource | null {
+  const ids = new Set([event.owner, ...subscribers]);
+  const services = catalog.services.filter((s) => ids.has(s.id)).map(serviceCard);
+  // Do not draw a partial graph if some declared endpoints have no service record.
+  if (services.length !== ids.size || ids.has(event.id) || subscribers.includes(event.owner)) return null;
+  return { domains: {}, services, messages: [eventMessage(event)] };
+}
+
 export const mapSource = (): MapSource => ({
   domains: Object.fromEntries(Object.entries(catalog.domains).map(([id, d]) => [id, d.title])),
-  services: catalog.services.map((s) => ({
-    id: s.id,
-    title: s.description ?? s.title,
-    href: link.service(s.id),
-    team: s.team ?? NONE,
-    teamHref: s.team ? link.team(s.team) : null,
-    domain: s.domain ?? NONE,
-  })),
+  services: catalog.services.map(serviceCard),
   messages: [
     ...catalog.apis.map((a) => ({
       kind: 'api' as const,
@@ -51,24 +79,7 @@ export const mapSource = (): MapSource => ({
       args: q.args.map((a) => `${a.name}: ${a.type}`).join(', '),
       returns: q.returns,
     })),
-    ...catalog.events.map((e) => ({
-      kind: 'event' as const,
-      id: e.id,
-      name: e.id,
-      href: link.event(e.id),
-      owner: e.owner,
-      users: usersOf(e.subscribers),
-      personal: e.privacy !== 'none',
-      deprecated: false,
-      purpose: e.purpose,
-      format: e.format,
-      version: e.version,
-      key: e.key,
-      partitions: e.partitions,
-      days: e.days,
-      privacy: e.privacy,
-      personalFields: e.personal,
-    })),
+    ...catalog.events.map(eventMessage),
   ],
 });
 

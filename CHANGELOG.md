@@ -8,6 +8,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- Event details now open on the schema. Switch to the receive command, declared consumers or change history without losing the selected fields or purpose.
+
 - Select the app for local CLI update and check from explicit workspace modules; require an explicit selection before updating from a shared or ambiguous directory.
 
 - Validate an optional explicit workspace topology for local apps, shared libraries and build-only modules without changing existing contract ownership or deployment records.
