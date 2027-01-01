@@ -62,6 +62,15 @@ function floatingPoint(value, type, path) {
   return value;
 }
 
+function protobufBytes(value, path) {
+  // Buffer.from silently ignores malformed input, including data after padding.
+  if (typeof value !== 'string' || value.length % 4 === 1 || (value.endsWith('=') && value.length % 4 !== 0)
+      || (!/^[A-Za-z0-9+/]*={0,2}$/.test(value) && !/^[A-Za-z0-9_-]*={0,2}$/.test(value))) {
+    fail(`${path} must be a standard or URL-safe base64 string`);
+  }
+  return Buffer.from(value, 'base64');
+}
+
 function forProtobuf(type, value, numbers, at = '', label = 'The event') {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) fail(`${label} must be a JSON object`);
   return Object.fromEntries(Object.entries(value).map(([name, v]) => {
@@ -70,9 +79,10 @@ function forProtobuf(type, value, numbers, at = '', label = 'The event') {
     const floating = field.type === 'float' || field.type === 'double';
     const one = (x, key) => {
       const path = at + name + (field.map ? '[*]' : field.repeated ? `[${key}]` : '');
-      if (x === null && !field.map && !field.repeated && (range || floating || field.type === TIMESTAMP || field.type === 'bool' || field.type === 'string')) return null;
+      if (x === null && !field.map && !field.repeated && (range || floating || field.type === TIMESTAMP || field.type === 'bool' || field.type === 'string' || field.type === 'bytes')) return null;
       if (field.type === 'string' && typeof x !== 'string') fail(`${path} must be a string`);
       if (field.type === 'bool' && typeof x !== 'boolean') fail(`${path} must be a boolean`);
+      if (field.type === 'bytes') return protobufBytes(x, path);
       if (floating) return floatingPoint(x, field.type, path);
       if (range) {
         const [min, max] = range;

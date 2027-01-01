@@ -346,3 +346,41 @@ test('send-event rejects floating-point errors in files and stdin before Kafka',
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stderr, /^SEND 150000a03f$/m);
 });
+
+test('send-event preserves Protobuf bytes across base64 alphabets and padding', () => {
+  const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { bytes data = 1; }' };
+  for (const data of ['+/8=', '+/8', '-_8=', '-_8']) {
+    assert.equal(encode(contract, { data }).toString('hex'), '0a02fbff');
+  }
+  assert.equal(encode(contract, { data: '' }).toString('hex'), '0a00');
+  assert.deepEqual(encode(contract, { data: null }), encode(contract, {}));
+  assert.doesNotThrow(() => encode(contract, exampleOf(eventSchema(contract))));
+});
+
+test('send-event checks the original bytes input and reports only the field path', () => {
+  const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { bytes data = 1; repeated bytes items = 2; map<string, bytes> labels = 3; M nested = 4; }' };
+  for (const data of [[257], [], true, 1, {}, 'AQ==b', 'AQ=', 'A===', 'AAAAA', 'A!AA', 'A Q=', 'AA\n', '+_8=']) {
+    assert.throws(() => encode(contract, { data }), (e) => e.expected && e.message.startsWith('data must be'));
+  }
+  assert.throws(() => encode(contract, { nested: { items: ['AQ==', null] } }), /nested\.items\[1\] must be/);
+  assert.throws(() => encode(contract, { labels: { secret: null } }), /labels\[\*\] must be/);
+});
+
+test('send-event rejects invalid bytes from file and stdin before Kafka', (t) => {
+  const w = workspace();
+  t.after(w.remove);
+  copyFileSync(join(SOURCE, 'platform/policy.yaml'), join(w.root, 'platform/policy.yaml'));
+  w.edit('specs/proto/commerce/wms/v1/stock_adjusted.proto', 'int32 quantity_delta = 2;',
+    'int32 quantity_delta = 2; bytes data = 6; map<string, bytes> labels = 7;');
+  const id = 'commerce.wms.stock-adjusted.v1', file = join(w.root, 'input.json');
+  writeFileSync(file, '{"data":[257]}');
+  for (const [path, input, field] of [[file, undefined, 'data'], ['-', '{"labels":{"private":"AQ==b"}}', 'labels[*]']]) {
+    const result = capture(id, ['--data', path], input, w.root);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes(field + ' must be'), result.stderr);
+    assert.doesNotMatch(result.stderr + result.stdout, /private|AQ==b|\[257\]|^(ADMIN|SEND)/m);
+  }
+  const ok = capture(id, ['--data', '-'], '{"data":"-_8"}', w.root);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stderr, /^SEND 3202fbff$/m);
+});
