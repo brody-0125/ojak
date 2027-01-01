@@ -78,6 +78,18 @@ function protobufBytes(value, path) {
   return Buffer.from(value, 'base64');
 }
 
+function checkMapKey(type, key, map, path) {
+  if (type === 'string') return;
+  if (type === 'bool') {
+    if (key !== 'false' && key !== 'true') fail(path + ' must have a "false" or "true" key');
+    return;
+  }
+  const [min, max] = ranges.get(type);
+  const n = /^-?(?:0|[1-9]\d{0,19})$/.test(key) ? BigInt(key) : undefined;
+  if (n === undefined || n < min || n > max) fail(path + ' must have an integer key in the ' + type + ' range');
+  if (key === '-0' && Object.hasOwn(map, '0')) fail(path + ' must have distinct integer keys');
+}
+
 function forProtobuf(type, value, numbers, at = '', label = 'The event') {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) fail(`${label} must be a JSON object`);
   return Object.fromEntries(Object.entries(value).map(([name, v]) => {
@@ -86,6 +98,7 @@ function forProtobuf(type, value, numbers, at = '', label = 'The event') {
     const floating = field.type === 'float' || field.type === 'double';
     const one = (x, key) => {
       const path = at + name + (field.map ? '[*]' : field.repeated ? `[${key}]` : '');
+      if (field.map) checkMapKey(field.keyType, key, v, path);
       if (x === null && !field.map && !field.repeated && (range || floating || field.type === TIMESTAMP || field.type === 'bool' || field.type === 'string' || field.type === 'bytes')) return null;
       if (field.type === 'string' && typeof x !== 'string') fail(`${path} must be a string`);
       if (field.type === 'bool' && typeof x !== 'boolean') fail(`${path} must be a boolean`);
@@ -127,7 +140,11 @@ export function encode(contract, value, numbers) {
     root.addJSON(protobuf.common.get('google/protobuf/timestamp.proto').nested);
     const type = mainMessage(root, name), message = type.fromObject(forProtobuf(type, value, numbers)), wrong = type.verify(message);
     if (wrong) fail(`The event differs from the contract: ${wrong}`);
-    body = Buffer.from(type.encode(message).finish());
+    // protobufjs passes map keys to the writer as strings. Both "true" and "false" are truthy.
+    const writer = protobuf.Writer.create();
+    const writeBool = writer.bool.bind(writer);
+    writer.bool = (v) => writeBool(v === 'false' ? false : v);
+    body = Buffer.from(type.encode(message, writer).finish());
   } else body = Buffer.from(JSON.stringify(value));
   const problems = messageChecker(contract)(body);
   return problems.length ? fail(`The event ${problems.join('; ')}`) : body;

@@ -438,3 +438,55 @@ test('send-event rejects invalid bytes from file and stdin before Kafka', (t) =>
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stderr, /^SEND 3202fbff$/m);
 });
+
+test('send-event preserves Protobuf Boolean map keys in either order, including nested messages', () => {
+  const contract = { type: 'PROTOBUF', content: 'syntax="proto3"; package p; message M { map<bool, bool> flags = 1; bool active = 2; M child = 3; }' };
+  // Each entry contains a Boolean key (08) and a Boolean value (10).
+  for (const [flags, hex] of [
+    [{ false: true, true: false }, '0a04080010010a0408011000'],
+    [{ true: false, false: true }, '0a04080110000a0408001001'],
+  ]) {
+    assert.equal(encode(contract, { flags, active: false }).toString('hex'), hex + '1000');
+    assert.equal(encode(contract, { child: { flags } }).toString('hex'), '1a0c' + hex);
+  }
+  for (const key of ['0', '1', 'False', 'trueish', 'notfalse']) {
+    assert.throws(() => encode(contract, { flags: { [key]: true } }), /flags\[\*\] must have a "false" or "true" key/);
+  }
+  assert.throws(() => encode(contract, { flags: { false: 'yes' } }), /flags\[\*\] must be a boolean/);
+});
+
+test('send-event checks Protobuf integer map keys before narrowing them', () => {
+  for (const bits of [32, 64]) {
+    for (const prefix of ['int', 'sint', 'sfixed', 'uint', 'fixed']) {
+      const type = prefix + bits, signed = !['uint', 'fixed'].includes(prefix);
+      const end = 1n << BigInt(bits - Number(signed)), min = signed ? -end : 0n, max = end - 1n;
+      const contract = { type: 'PROTOBUF', content: 'syntax="proto3"; package p; message M { map<' + type + ', string> labels = 1; }' };
+      const labels = { [min]: 'low', [max]: 'high' };
+      const decoded = protobuf.parse(contract.content).root.lookupType('p.M').decode(encode(contract, { labels }));
+      assert.deepEqual(Object.values(decoded.labels).sort(), ['high', 'low']);
+      for (const bad of [{ [min]: 'low', [max + 1n]: 'private' }, { [max]: 'high', [min - 1n]: 'private' }, { 0: 'zero', '-0': 'private' }]) {
+        assert.throws(() => encode(contract, { labels: bad }), (e) => e.expected && e.message.startsWith('labels[*] must have'));
+      }
+    }
+  }
+  const contract = { type: 'PROTOBUF', content: 'syntax="proto3"; package p; message M { map<string, string> labels = 1; }' };
+  const labels = { false: 'off', true: 'on', '0042': 'id', '42': 'other' };
+  assert.deepEqual(protobuf.parse(contract.content).root.lookupType('p.M').decode(encode(contract, { labels })).labels, labels);
+  assert.deepEqual(JSON.parse(encode({ type: 'JSON', content: '{"type":"object"}' }, { labels })), { labels });
+});
+
+test('send-event rejects invalid Protobuf map keys from file and stdin before Kafka', (t) => {
+  const w = workspace();
+  t.after(w.remove);
+  copyFileSync(join(SOURCE, 'platform/policy.yaml'), join(w.root, 'platform/policy.yaml'));
+  w.edit('specs/proto/commerce/wms/v1/stock_adjusted.proto', 'int32 quantity_delta = 2;',
+    'int32 quantity_delta = 2; map<uint32, string> labels = 6; map<bool, string> flags = 7;');
+  const id = 'commerce.wms.stock-adjusted.v1', file = join(w.root, 'input.json');
+  writeFileSync(file, '{"labels":{"0":"ok","4294967296":"private"}}');
+  for (const [path, input, field] of [[file, undefined, 'labels'], ['-', '{"flags":{"secret":"private"}}', 'flags']]) {
+    const result = capture(id, ['--data', path], input, w.root);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes(field + '[*] must have'), result.stderr);
+    assert.doesNotMatch(result.stderr + result.stdout, /private|secret|4294967296|^(ADMIN|SEND)/m);
+  }
+});
