@@ -4,11 +4,11 @@ import Changes from '@/components/contract/Changes.astro';
 import Fields from '@/components/contract/Fields.astro';
 import Source from '@/components/contract/Source.astro';
 import Users from '@/components/contract/Users.astro';
+import EventFlow from '@/components/map/EventFlow.astro';
 import Badge from '@/components/ui/Badge.astro';
 import Codes from '@/components/ui/Codes.astro';
 import Icon from '@/components/ui/Icon.astro';
 import Links from '@/components/ui/Links.astro';
-import Table from '@/components/ui/Table.astro';
 import Text from '@/components/ui/Text.astro';
 import Page from '@/layouts/Page.astro';
 import { link } from '@/lib/catalog/links';
@@ -17,89 +17,122 @@ import { button } from '@/styles/classes';
 const { t } = Astro.locals;
 const event = eventById(Astro.params.id);
 if (!event) return new Response(null, { status: 404 });
-const { id, owner, team, compression } = event;
+const { id, owner, team, format, subscribers } = event;
+const unknown = t('event.unknown');
+const compression = event.compression || unknown;
 const LEVEL: Record<string, string> = {
   none: t('event.privacyNone'),
   indirect: t('event.privacyIndirect'),
   direct: t('event.privacyDirect'),
 };
+const services = [...new Set(subscribers.map((s) => s.service))];
+const tabs = [
+  ['schema', t('event.schema')],
+  ['receive', t('event.receiveTab')],
+  ['users', t('event.consumers', { count: services.length })],
+  ['changes', t('changes.title')],
+];
 ---
 
-<Page
-  title={id}
-  trail={[{ name: t('nav.events'), href: '/events/' }]}
-  outline={[
-    { id: 'receive', name: t('event.howToReceive') },
-    { id: 'users', name: t('common.usedBy') },
-    { id: 'schema', name: t('event.schema') },
-    { id: 'changes', name: t('changes.title') },
-  ]}
->
+<Page title={id} trail={[{ name: t('nav.events'), href: '/events/' }]}>
   <a class={button} href={link.map({ focus: id })} slot="actions">
     <Icon name="map" />
     {t('common.showOnMap')}
   </a>
-  <Fragment slot="lead">
-    <p class="m-0 text-muted">{event.purpose}</p>
-    <Links>
+  <p class="m-0 text-muted">{event.purpose || unknown}</p>
+  <dl class="mt-3 flex flex-wrap gap-x-6 gap-y-2 rounded-panel border border-border px-4 py-2 text-control [&>div]:min-w-0 [&>div]:wrap-anywhere [&_dt]:text-small [&_dt]:text-muted [&_dd]:font-semibold">
+    <div>
+      <dt>{t('event.publishedBy')}</dt>
+      <dd>
+        <a href={link.service(owner)}>{owner}</a>
+      </dd>
+    </div>
+    <div>
+      <dt>{t('mapPanel.format')}</dt>
+      <dd>{format === 'PROTOBUF' ? 'Protobuf' : format || unknown}</dd>
+    </div>
+    <div>
+      <dt>{t('event.partitions')}</dt>
+      <dd>{event.partitions ?? unknown}</dd>
+    </div>
+    <div>
+      <dt>{t('event.retention')}</dt>
+      <dd>{Number.isFinite(event.days) ? t('common.dayCount', { count: event.days }) : unknown}</dd>
+    </div>
+    <div>
+      <dt>{t('event.key')}</dt>
+      <dd>
+        <code>{event.key || unknown}</code>
+      </dd>
+    </div>
+  </dl>
+  <Links>
+    {team && (
       <li>
-        <Text of="event.publishedByService" values={{ service: owner }} href={link.service(owner)} />
+        {t('common.team')}: <a href={link.team(team)}>{team}</a>
       </li>
-      {team && (
-        <li>
-          {t('common.team')}: <a href={link.team(team)}>{team}</a>
-        </li>
-      )}
-      <li>
-        <Badge tone={event.privacy === 'direct' ? 'warn' : 'plain'}>{LEVEL[event.privacy] ?? event.privacy}</Badge>
-      </li>
-      {event.version && <li>{t('event.version', { version: event.version })}</li>}
-    </Links>
-  </Fragment>
-  <h2 id="receive">{t('event.howToReceive')}</h2>
-  <p>{t('api.runInProject')}</p>
-  <AddCommand event={id} fields={event.fields} needsPurpose={event.privacy !== 'none'} />
-  <p>
-    <Text of="event.afterSubscribing" values={{ event: id }} />
-  </p>
-  <p>
-    <Text of="event.teamNeeded" />
-  </p>
-  <Table label={t('event.howToReceive')}>
-    <tr>
-      <th scope="row">{t('event.key')}</th>
-      <td>
-        <code>{event.key}</code>
-      </td>
-    </tr>
-    <tr>
-      <th scope="row">{t('event.body')}</th>
-      <td>{t(event.format === 'PROTOBUF' ? 'event.protobuf' : 'event.json', { compression })}</td>
-    </tr>
-    <tr>
-      <th scope="row">{t('event.retention')}</th>
-      <td>{t('common.dayCount', { count: event.days })}</td>
-    </tr>
-    <tr>
-      <th scope="row">{t('event.partitions')}</th>
-      <td>{event.partitions}</td>
-    </tr>
-    <tr>
-      <th scope="row">{t('event.personalData')}</th>
-      <td>{event.personal.length ? <Codes of={event.personal} /> : t('common.none')}</td>
-    </tr>
-  </Table>
-
-  <h2 id="users">{t('common.usedBy')}</h2>
-  <Users users={event.subscribers} purpose />
-
-  <h2 id="schema">{t('event.schema')}</h2>
-  <Fields schema={event.schema} />
-  <details>
-    <summary>{t('common.source')}</summary>
-    <Source text={event.source} label={t('common.source')} />
-  </details>
-
-  <h2 id="changes">{t('changes.title')}</h2>
-  <Changes changes={event.changes} />
+    )}
+    <li>
+      <Badge tone={event.privacy === 'direct' ? 'warn' : 'plain'}>
+        {LEVEL[event.privacy] ?? (event.privacy || unknown)}
+      </Badge>
+    </li>
+    <li>{t('event.version', { version: event.version || unknown })}</li>
+  </Links>
+  <EventFlow event={event} services={services} />
+  <div
+    data-event-tabs
+    class="sticky top-0 z-5 mt-3 grid grid-cols-2 gap-1 border-b border-border bg-card py-1 sm:flex"
+    role="navigation"
+    aria-label={t('event.sections')}
+  >
+    {tabs.map(([key, label]) => (
+      <a
+        id={'tab-' + key}
+        href={'#' + key}
+        class="flex min-h-touch items-center justify-center rounded-control border-b-2 border-transparent px-3 py-1 text-center text-control font-medium text-muted no-underline hover:bg-sunken aria-selected:border-accent aria-selected:bg-sunken aria-selected:font-semibold aria-selected:text-accent"
+      >
+        {label}
+      </a>
+    ))}
+  </div>
+  <section id="schema" class="scroll-mt-28">
+    <h2 class="mt-4">{t('event.schema')}</h2>
+    <div class="my-3 flex flex-wrap items-center gap-2">
+      {t('event.personalData')}: {event.personal.length ? <Codes of={event.personal} /> : t('common.none')}
+    </div>
+    <Fields schema={event.schema} />
+    <details>
+      <summary>{t('common.source')}</summary>
+      <Source text={event.source} label={t('common.source')} />
+    </details>
+  </section>
+  <section id="receive" class="scroll-mt-28">
+    <h2 class="mt-4">{t('event.howToReceive')}</h2>
+    <p>
+      {t('event.body')}:{' '}
+      {format === 'JSON' || format === 'PROTOBUF'
+        ? t(format === 'PROTOBUF' ? 'event.protobuf' : 'event.json', { compression })
+        : format || unknown}
+    </p>
+    <p>{t('api.runInProject')}</p>
+    <AddCommand event={id} fields={event.fields} needsPurpose={event.privacy !== 'none'} />
+    <p>
+      <Text of="event.afterSubscribing" values={{ event: id }} />
+    </p>
+    <p>
+      <Text of="event.teamNeeded" />
+    </p>
+  </section>
+  <section id="users" class="scroll-mt-28">
+    <h2 class="mt-4">{t('common.usedBy')}</h2>
+    {services.length ? <Users users={subscribers} purpose /> : <p>{t('event.noConsumers')}</p>}
+  </section>
+  <section id="changes" class="scroll-mt-28">
+    <h2 class="mt-4">{t('changes.title')}</h2>
+    <Changes changes={event.changes} />
+  </section>
 </Page>
+<script>
+  import '@/client/event-tabs';
+</script>

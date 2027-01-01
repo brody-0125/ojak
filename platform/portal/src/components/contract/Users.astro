@@ -30,7 +30,7 @@ const head = [t('common.service'), t('users.fields'), ...(purpose ? [t('common.p
             t(u.fields === 'all' ? 'users.all' : 'users.notDeclared')
           )}
         </td>
-        {purpose && <td>{u.purpose}</td>}
+        {purpose && <td>{u.purpose || t('users.notDeclared')}</td>}
       </tr>
     ))}
   </Table>

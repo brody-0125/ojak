@@ -1,5 +1,5 @@
 // API와 이벤트 페이지에서 고른 필드로 명령을 만든다. 복사는 client/command.ts가 맡는다.
-import { addApi, requestSubscription } from '@/lib/command';
+import { addApi, cleanPurpose, requestSubscription } from '@/lib/command';
 import type { Command } from './command';
 import './command';
 import { need } from './dom';
@@ -12,8 +12,17 @@ class AddCommand extends HTMLElement {
     const command = need<Command>('ojak-command', this);
     const update = () => {
       const picked = [...this.querySelectorAll<HTMLInputElement>('input:checked')].map((box) => box.value);
-      const why = purpose && (purpose.value.trim() || `<${t('event.whyYouUseIt')}>`);
-      command.show(event ? requestSubscription(event, picked, why ?? undefined) : addApi(service!, operation!, picked));
+      const why = purpose && cleanPurpose(purpose.value);
+      if (purpose) {
+        const valid = Boolean(why);
+        purpose.setCustomValidity(valid ? '' : t('event.purposeNeeded'));
+        need<HTMLButtonElement>('button', command).disabled = !valid;
+      }
+      command.show(
+        event
+          ? requestSubscription(event, picked, purpose ? why || `<${t('event.whyYouUseIt')}>` : undefined)
+          : addApi(service!, operation!, picked),
+      );
     };
     this.addEventListener('change', update);
     purpose?.addEventListener('input', update);

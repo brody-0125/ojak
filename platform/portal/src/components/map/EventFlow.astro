@@ -1,0 +1,63 @@
+---
+import Text from '@/components/ui/Text.astro';
+import FlowCanvas from './FlowCanvas.astro';
+import type { Event } from '@/lib/catalog/types';
+import { eventSource } from '@/lib/views/map-source';
+import { link } from '@/lib/catalog/links';
+interface Props {
+  event: Event;
+  services: string[];
+}
+const { event, services } = Astro.props;
+const { t } = Astro.locals;
+const source = services.length <= 12 ? eventSource(event, services) : null;
+---
+
+{source ? (
+  <details data-event-flow={JSON.stringify(source)} class="rounded-panel border border-border px-3 text-control">
+    <summary class="py-2 font-semibold">{t('event.flow', { count: services.length })}</summary>
+    <div class="relative" hidden data-event-graph>
+      <FlowCanvas class="h-44 max-sm:h-32" describedBy="event-relations" />
+    </div>
+    <p id="event-relations" class="my-2 text-small">
+      <Text of="event.publishedByService" values={{ service: event.owner }} href={link.service(event.owner)} />
+      {' · '}
+      {services.length ? (
+        <>
+          {t('event.declared')}:{' '}
+          {services.map((id, i) => (
+            <>
+              {i > 0 ? ', ' : ''}
+              <a href={link.service(id)}>{id}</a>
+            </>
+          ))}
+        </>
+      ) : (
+        t('event.noConsumers')
+      )}
+    </p>
+  </details>
+) : (
+  <p>{t('event.flowLimit')}</p>
+)}
+<script>
+  import { need } from '@/client/dom';
+  const details = document.querySelector<HTMLDetailsElement>('[data-event-flow]');
+  if (details) {
+    const mount = async () => {
+      if (details.open) {
+        details.removeEventListener('toggle', mount);
+        const frame = need('[data-event-graph]', details);
+        try {
+          const { showEvent } = await import('@/client/map/event');
+          showEvent(frame, JSON.parse(details.dataset.eventFlow!));
+        } catch {
+          // Service links and declarations are already present even when the map chunk is unavailable.
+          frame.hidden = true;
+        }
+      }
+    };
+    details.addEventListener('toggle', mount);
+    if (matchMedia('(min-width: 768px)').matches) details.open = true;
+  }
+</script>
