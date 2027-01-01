@@ -24,6 +24,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- `ojak check` now tells publishers to verify that subscribers can read retained events before making a new JSON field required. Waiting for a fixed number of days cannot establish this on a compact-only topic.
+
 - GraphQL compatibility reports now warn when a nullable variable inside an object or list literal stops accepting explicit null, even if a default keeps the query valid.
 
 - Lint now checks each Kafka `cleanup.policy` entry before joining the list. Use `[delete]`, `[compact]` or both modes. Valid comma-separated strings still work.

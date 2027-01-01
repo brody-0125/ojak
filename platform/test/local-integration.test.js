@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { parse as parseYaml } from 'yaml';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { Client } from '@modelcontextprotocol/client';
@@ -44,6 +45,11 @@ async function fixture(t) {
     if (state.record && url.pathname.endsWith('/artifacts/prod.consumer/versions/branch=latest/content')) return json(state.record);
     for (const [service, record] of Object.entries(state.records ?? {})) {
       if (url.pathname.endsWith('/artifacts/prod.' + service + '/versions/branch=latest/content')) return json(record);
+    }
+    if (state.event && url.pathname.includes('/artifacts/commerce.member.withdrawn.v1')) {
+      if (url.pathname.endsWith('/versions/branch=latest')) return json({ version: '1' });
+      if (url.pathname.endsWith('/versions/1/content')) return json(state.event);
+      if (url.pathname.endsWith('/commerce.member.withdrawn.v1')) return json({ artifactType: 'JSON', labels: { owner: 'member' } });
     }
     if (state.protoImpact) {
       const { id, content } = state.protoImpact;
@@ -218,6 +224,45 @@ test('check and update explain missing configuration locally and allow empty CI 
     const ci = await run(home, command);
     assert.equal(ci.code, 0, ci.stderr);
   }
+});
+
+test('check warns about retained events without prescribing a fixed wait', async (t) => {
+  const { run, home, state } = await fixture(t);
+  for (const dir of ['platform', 'specs/asyncapi', 'specs/json-schema']) mkdirSync(join(home, dir), { recursive: true });
+  writeFileSync(join(home, 'platform/policy.yaml'), '{}');
+  const source = 'specs/asyncapi/member.yaml', file = 'specs/json-schema/member.withdrawn.v1.schema.json';
+  const doc = parseYaml(readFileSync(join(commerce, source), 'utf8'));
+  doc.channels = { memberWithdrawn: doc.channels.memberWithdrawn };
+  doc.operations = { publishMemberWithdrawn: doc.operations.publishMemberWithdrawn };
+  doc.components.messages = { MemberWithdrawn: doc.components.messages.MemberWithdrawn };
+  state.event = JSON.parse(readFileSync(join(commerce, file), 'utf8'));
+  const schema = structuredClone(state.event);
+  schema.properties.channel = { type: 'string' };
+  schema.required.push('channel');
+  writeFileSync(join(home, file), JSON.stringify(schema));
+  for (const policy of [['compact'], ['delete'], ['compact', 'delete'], undefined]) for (const ms of [0, 259200000]) {
+    doc.channels.memberWithdrawn.bindings.kafka.topicConfiguration = { 'cleanup.policy': policy, 'retention.ms': ms };
+    writeFileSync(join(home, source), JSON.stringify(doc));
+    const result = await run(home, 'check');
+    assert.equal(result.code, 0, result.stderr + result.out);
+    assert.match(result.out, /WARNING commerce\.member\.withdrawn\.v1: required field added: channel/);
+    assert.match(result.out, /optional/);
+    assert.match(result.out, /every publisher/);
+    assert.match(result.out, /read all retained messages with the new schema/);
+    assert.match(result.out, /last value for a key/);
+    assert.doesNotMatch(result.out, /days must pass/);
+  }
+  schema.required.pop();
+  for (const control of [schema, state.event]) {
+    writeFileSync(join(home, file), JSON.stringify(control));
+    const result = await run(home, 'check');
+    assert.equal(result.code, 0, result.stderr + result.out);
+    assert.doesNotMatch(result.out, /required field added/);
+  }
+  state.unavailable = true;
+  const failure = await run(home, 'check');
+  assert.notEqual(failure.code, 0);
+  assert.match(failure.stderr, /500/);
 });
 
 test('registry failures only include the upstream HTML body in debug mode', async (t) => {
