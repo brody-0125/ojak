@@ -18,6 +18,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- CLI and MCP search results no longer list `Accept`, `Content-Type` or `Authorization` header parameters as required inputs. Query parameters with the same names still appear when required.
+
 - API history now shows parameter type changes when the schema is declared under `content`. The compatibility verdict is unchanged.
 
 - OpenAPI 3.1 request checks now distinguish Boolean schemas from missing schemas. A local reference to `false` no longer causes a false block when a provider starts accepting strings.
