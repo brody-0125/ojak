@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import kafkajs from 'kafkajs';
 import { load, save } from './cachestore.js';
+import { topicCountProblems } from './events/topicmodel.js';
 import { fail } from './fail.js';
 import { withAdmin } from './kafka.js';
 import { isTopic } from './names.js';
@@ -17,6 +18,8 @@ const BROKER_COMPRESSION = { none: 'uncompressed' };
 export function desired(catalog) {
   const topics = [...catalog.topics.values()].map((t) => {
     if (!t.owner) throw Object.assign(new Error(`No service publishes this topic: ${t.address}`), { expected: true });
+    const [problem] = topicCountProblems(t.kafka);
+    if (problem) fail(`${t.address}: ${problem.message}`);
     const config = Object.fromEntries(Object.entries(t.kafka.config).map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : String(v)])), compression = config['compression.type'];
     return { name: t.address, owner: t.owner, team: t.team, partitions: t.kafka.partitions, replicas: t.kafka.replicas, config: { ...config, 'compression.type': BROKER_COMPRESSION[compression] ?? compression } };
   }).sort((a, b) => a.name.localeCompare(b.name));

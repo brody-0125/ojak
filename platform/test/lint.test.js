@@ -9,7 +9,8 @@ import { mistakes } from '../lib/mistakes.js';
 import { nextStep } from '../lib/nextstep.js';
 import { search } from '../lib/explore.js';
 import { earlier, requestSubscription, requestTopic, syncProtobuf } from '../lib/events/request.js';
-import { desired } from '../lib/topics.js';
+import { desired, planWith } from '../lib/topics.js';
+import { policy } from '../lib/policy.js';
 
 let w;
 beforeEach(() => { w = workspace(); });
@@ -136,6 +137,37 @@ test('Protobuf 이벤트의 새 주 버전: 이전 버전의 필드를 그대로
   assert.ok(!/wms\.v1|wmsv1/.test(text));
   assert.equal(text.slice(text.indexOf('{')), before.slice(before.indexOf('{')));
   assert.deepEqual(await rules(), []);
+});
+
+test('Kafka topic counts must fit the signed fields in CreateTopics', async () => {
+  const file = 'specs/asyncapi/member.yaml', path = `${w.root}/${file}`, original = readFileSync(path, 'utf8');
+  const marker = '        topicConfiguration:', line = original.split('\n').indexOf(marker) + 1;
+  const admin = { listTopics: async () => [] };
+  for (const [key, max] of [['replicas', 32767], ['partitions', 2147483647]]) {
+    const withCount = (count) => {
+      writeFileSync(path, original.replace(marker, `        ${key}: ${count}\n${marker}`));
+      return w.catalog();
+    };
+    const invalid = withCount(max + 1), problems = await lint(invalid);
+    assert.deepEqual(problems.map((p) => [p.file, p.line, p.rule]), [[file, line, 'topic-config']]);
+    assert.ok(problems[0].message.includes(`${key} must not exceed ${max}`));
+    await assert.rejects(planWith(admin, invalid, { authenticated: false }), /commerce\.member\.withdrawn\.v1: .* must not exceed/);
+
+    const valid = withCount(max);
+    assert.deepEqual(await lint(valid), []);
+    const steps = await planWith(admin, valid, { authenticated: false });
+    assert.equal(steps.find((s) => s.topic?.name === 'commerce.member.withdrawn.v1').topic[key], max);
+  }
+});
+
+test('Kafka count limits also apply to inherited policy values', async () => {
+  const { delivery } = policy, before = delivery.replicas;
+  try {
+    delivery.replicas = 32768;
+    const catalog = w.catalog();
+    assert.ok((await lint(catalog)).some((p) => p.rule === 'topic-config' && p.message.includes('replicas must not exceed 32767')));
+    assert.throws(() => desired(catalog), /replicas must not exceed 32767/);
+  } finally { delivery.replicas = before; }
 });
 
 test('cleanup.policy checks each mode before the topic planner joins the list', async () => {

@@ -9,6 +9,16 @@ import { highest, privacyLevel } from '../privacy.js';
 
 const DAY = 86_400_000;
 
+// Kafka CreateTopics uses signed INT32 for partitions and signed INT16 for replicas.
+export function topicCountProblems({ partitions, replicas }) {
+  const problems = [];
+  for (const [key, value, max] of [['partitions', partitions, 2147483647], ['replicas', replicas, 32767]]) {
+    if (!Number.isInteger(value) || value < 1) problems.push({ key, message: `${key} must be a whole number: ${value}` });
+    else if (value > max) problems.push({ key, message: `${key} must not exceed ${max}: ${value}` });
+  }
+  return problems;
+}
+
 export function fillTopics(topics, byId) {
   const list = [...topics.values()], events = list.filter((t) => byId.has(t.address));
   for (const t of events) {

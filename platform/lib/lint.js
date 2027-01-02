@@ -7,6 +7,7 @@ import { parseDocument } from 'yaml';
 import { didYouMean } from './discovery/near.js';
 import { locator, overlayOf, starter } from './overlay.js';
 import { topFields } from './contracts/fields.js';
+import { topicCountProblems } from './events/topicmodel.js';
 import { mistakes } from './mistakes.js';
 import { deliveryProblems, policy } from './policy.js';
 import { METHODS, requireReadable } from './readable.js';
@@ -59,7 +60,7 @@ const asyncapiRules = {
     if (first && first.name !== channel.address) return [say(`The message in this topic is named ${first.name}. Write the topic name ${channel.address} in name of the message`, [...path, 'messages'])];
     const { partitions, config } = topic.kafka, limit = policy.retention.max[topic.privacy], found = [];
     const { min } = policy.delivery.partitions, kafka = [...path, 'bindings', 'kafka'];
-    for (const [key, value] of [['partitions', partitions], ['replicas', topic.kafka.replicas]]) if (!Number.isInteger(value) || value < 1) found.push(say(`${key} must be a whole number: ${value}`, [...kafka, key]));
+    for (const { key, message } of topicCountProblems(topic.kafka)) found.push(say(message, [...kafka, key]));
     if (partitions < min) found.push(say(`There must be at least ${min} partitions`, [...kafka, 'partitions']));
     // Keep legacy comma-separated strings, but never split or coerce an AsyncAPI array entry.
     const cleanup = config['cleanup.policy'];

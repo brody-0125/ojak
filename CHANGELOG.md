@@ -24,6 +24,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Lint and topic planning now reject counts that Kafka cannot encode: more than 32,767 replicas or 2,147,483,647 partitions.
+
 - Selecting JSON response fields no longer changes multipart or JSON sequence representations. A multipart boundary containing `json` no longer prevents client generation.
 
 - Protobuf subscribers can now generate code without selecting any member of a `oneof`. Ojak omits the empty group and keeps the original numbers of selected fields.
