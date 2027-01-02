@@ -1065,6 +1065,8 @@ for (const [name, before, after, expected] of [
   ['same name in query and reserved header', contentTypeMeaning(1), contentTypeMeaning(2),
     [...metadataLabels('getX query Content-Type'), ...metadataLabels('postX query Content-Type')]],
   ['ignored header', headerMeaning('Accept', 1), headerMeaning('Accept', 2), []],
+  ['request header case and metadata', headerMeaning('X-Weight', 1), headerMeaning('x-weight', 2),
+    [...metadataLabels('getX header x-weight'), ...metadataLabels('postX header x-weight')]],
   ['similar header', headerMeaning('X-Accept', 1), headerMeaning('X-Accept', 2),
     [...metadataLabels('getX header X-Accept'), ...metadataLabels('postX header X-Accept')]],
   ['referenced reserved header items', reservedMeaning(1), reservedMeaning(2), metadataLabels('postX query q')],
