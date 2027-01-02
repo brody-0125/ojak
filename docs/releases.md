@@ -19,7 +19,7 @@ The npm build writes the public runtime coordinates into the packaged CLI. Sourc
 
 ## Verify the candidates
 
-Pull requests and pushes to `main` run [Packages](../.github/workflows/packages.yml). Changes to the image build inputs also trigger [Images](../.github/workflows/images.yml). Neither event publishes artifacts. Run each check from the repository root. Install Bash, Python 3.11+, Node.js from `.nvmrc`, npm, JDK 21 and Go from `platform/runtime/go/go.mod`. The Rust builds need stable Rust with Cargo, a C compiler, CMake, Make and Perl. The image check uses Docker with BuildKit.
+On a pull request or a push to `main`, [Packages](../.github/workflows/packages.yml) checks the source version and tests affected packages. Only manual runs test all packages regardless of the diff and upload the candidate archives. Changes to the image build inputs also trigger [Images](../.github/workflows/images.yml). Neither event publishes artifacts. Run each check from the repository root. Install Bash, Python 3.11+, Node.js from `.nvmrc`, npm, JDK 21 and Go from `platform/runtime/go/go.mod`. The Rust builds need stable Rust with Cargo, a C compiler, CMake, Make and Perl. The image check uses Docker with BuildKit.
 
 ```sh
 npm --prefix platform ci
@@ -39,6 +39,8 @@ Inspect the two tarballs in `release/npm` and the two crates in `release/rust`. 
 1. Align the versions in the package manifests, runtime policy, crate lockfiles and documentation. Verify access to the `@ojak` npm scope and the two crate names.
 2. Create the `release` environment in GitHub. Restrict deployments to `main` and configure required reviewers if you want an approval step. Allow this repository to publish its packages to GHCR.
 3. Merge the release changes. On the latest commit of `main`, wait for successful push runs of CI, Contract integration, Packages and Images. The Release workflow checks all four results. Review any connected GitLab pipelines before publishing the Go tag.
+
+The version bump in `platform/package.json` selects every runtime and both Docker workflows. Release from that exact commit. A later portal-only or Go-only push can skip a required workflow. A manual run cannot replace missing push evidence.
 
 ## Create the tags and GitHub release
 
@@ -80,7 +82,7 @@ After the new tags pass verification, run Packages once per target on `main` wit
 
 Run [Images](../.github/workflows/images.yml) from `main` with the release tag and `publish=true`. The default, `component=all`, builds and tests all three images. Before pushing, the workflow checks all selected tags and stops if any already exists.
 
-If a push fails partway through, check the tags in GHCR first. For example, if only Kkachi has the release tag, keep that tag and run Images with the same release tag and `component=kkamagwi`. After it finishes, repeat with `component=seopdari`. Each run tests all three images but publishes only the selected one. If the registry denies access, resolve the permission error before retrying.
+If a push fails partway through, check the tags in GHCR first. For example, if only Kkachi has the release tag, keep that tag and run Images with the same release tag and `component=kkamagwi`. After it finishes, repeat with `component=seopdari`. Each run tests all three images but publishes only the selected one. Tags that include the archive selector also upload only that image. Older tags can still archive all three. If the registry denies access, resolve the permission error before retrying.
 
 Record the digest for each published image from its workflow summary. After first publication, check image visibility and test anonymous pulls before announcing public access.
 

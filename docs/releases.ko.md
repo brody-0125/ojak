@@ -19,7 +19,7 @@ npm 빌드 단계에서 공개 런타임 패키지 정보를 발행용 CLI에 �
 
 ## 발행 후보 검증
 
-풀 리퀘스트를 열거나 `main`에 푸시하면 [Packages](../.github/workflows/packages.yml)가 실행됩니다. 이미지 빌드에 쓰는 파일이 바뀌면 [Images](../.github/workflows/images.yml)도 실행됩니다. 두 이벤트에서는 검증만 수행합니다. 아래 명령은 저장소 루트에서 각각 실행할 수 있습니다. Bash, Python 3.11 이상, `.nvmrc`에 지정한 Node.js, npm, JDK 21, `platform/runtime/go/go.mod`에 지정한 Go, Rust 안정 버전과 Cargo, C 컴파일러, CMake, Make, Perl, BuildKit을 지원하는 Docker가 필요합니다.
+풀 리퀘스트와 `main` 푸시에서 [Packages](../.github/workflows/packages.yml)는 버전을 확인하고 변경에 영향을 받는 패키지를 검사합니다. 수동으로 실행하면 변경 범위와 관계없이 모든 패키지를 검사합니다. 배포 후보 파일은 수동 실행에서만 업로드합니다. 이미지 빌드에 쓰는 파일이 바뀌면 [Images](../.github/workflows/images.yml)도 실행됩니다. 두 이벤트에서는 검증만 수행합니다. 아래 명령은 저장소 루트에서 각각 실행할 수 있습니다. Bash, Python 3.11 이상, `.nvmrc`에 지정한 Node.js, npm, JDK 21, `platform/runtime/go/go.mod`에 지정한 Go, Rust 안정 버전과 Cargo, C 컴파일러, CMake, Make, Perl, BuildKit을 지원하는 Docker가 필요합니다.
 
 ```sh
 npm --prefix platform ci
@@ -39,6 +39,8 @@ bash tools/test-images.sh
 1. 패키지 명세, 런타임 정책, 크레이트 잠금 파일과 문서의 버전을 맞춥니다. npm의 `@ojak` 스코프와 크레이트 이름 두 개를 사용할 권한이 있는지 확인합니다.
 2. GitHub에 `release` 환경을 만들고 배포 브랜치를 `main`으로 제한합니다. 별도 승인이 필요하면 필수 검토자를 지정합니다. 이 저장소에 GHCR 패키지 발행 권한을 부여합니다.
 3. 릴리스 변경 사항을 병합합니다. `main`의 최신 커밋을 푸시할 때 실행된 CI, Contract integration, Packages, Images가 모두 통과할 때까지 기다립니다. Release 워크플로는 이 네 가지 결과를 확인합니다. Go 태그를 푸시하기 전에 연결된 GitLab 파이프라인도 확인합니다.
+
+`platform/package.json`의 버전을 바꾸면 모든 런타임과 두 Docker 워크플로가 검사 대상이 됩니다. 해당 커밋에서 릴리스합니다. 그 뒤에 포털이나 Go 런타임만 수정하면 필수 워크플로가 생략될 수 있습니다. 수동 실행 결과는 누락된 푸시 검사를 대신할 수 없습니다.
 
 ## 태그와 GitHub 릴리스 생성
 
@@ -80,7 +82,7 @@ npm에서 두 패키지의 버전을 확인합니다. [npm 패키지](https://do
 
 `main`에서 릴리스 태그와 `publish=true`를 지정하고 [Images](../.github/workflows/images.yml)를 실행합니다. 기본값인 `component=all`은 이미지 세 개를 모두 빌드하고 테스트합니다. 워크플로는 선택한 대상의 태그를 먼저 확인하고 하나라도 이미 있으면 발행을 중단합니다.
 
-발행 도중 오류가 발생하면 GHCR에서 이미지별 태그를 먼저 확인합니다. 예를 들어 Kkachi에만 릴리스 태그가 있다면 그 태그는 그대로 두고, 같은 릴리스 태그로 `component=kkamagwi`를 지정해 Images를 실행합니다. 실행이 끝나면 `component=seopdari`로 한 번 더 실행합니다. 매번 이미지 세 개를 모두 테스트하지만 선택한 이미지만 발행합니다. 레지스트리가 접근을 거부하면 권한 문제를 해결한 뒤 다시 시도합니다.
+발행 도중 오류가 발생하면 GHCR에서 이미지별 태그를 먼저 확인합니다. 예를 들어 Kkachi에만 릴리스 태그가 있다면 그 태그는 그대로 두고, 같은 릴리스 태그로 `component=kkamagwi`를 지정해 Images를 실행합니다. 실행이 끝나면 `component=seopdari`로 한 번 더 실행합니다. 매번 이미지 세 개를 모두 테스트하지만 선택한 이미지만 발행합니다. 보관 대상을 선택할 수 있는 버전에서는 해당 이미지만 아티팩트로 업로드합니다. 이전 태그에서는 세 이미지가 모두 포함될 수 있습니다. 레지스트리가 접근을 거부하면 권한 문제를 해결한 뒤 다시 시도합니다.
 
 각 실행의 요약에서 발행한 이미지의 다이제스트를 기록합니다. 처음 발행한 뒤에는 이미지별 공개 범위를 확인하고 로그인 없이 내려받을 수 있는지 테스트한 다음 사용자에게 알립니다.
 

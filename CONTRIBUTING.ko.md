@@ -24,7 +24,7 @@ bash tools/test-integration.sh
 
 스크립트가 임시 Compose 프로젝트에서 Keycloak, Kafka, Apicurio Registry, 까치, PostgreSQL, 섶다리를 시작합니다. 예시 계약과 배포 기록을 등록하고 호환성을 확인한 뒤 CLI 테스트와 일부 MCP 테스트를 실행합니다. 종료할 때 테스트 프로젝트와 해당 볼륨을 삭제합니다.
 
-[GitHub Actions CI](.github/workflows/ci.yml)는 풀 리퀘스트와 `main` 브랜치 푸시마다 로컬 검사와 구성 요소 테스트를 실행합니다. [Docker 워크플로](.github/workflows/integration.yml)는 수동으로 실행하거나 `main`에 푸시한 변경이 경로 필터에 해당할 때 실행합니다.
+[GitHub Actions CI](.github/workflows/ci.yml)는 풀 리퀘스트와 `main` 푸시에서 문서 링크를 확인하고 변경에 영향을 받는 작업을 선택합니다. 런타임을 수정하면 해당 런타임을 쓰는 앱도 검사합니다. 공통 계약이나 분류하지 않은 경로가 바뀌거나 비교할 커밋이 없으면 전체 검사를 실행합니다. 선택 기준을 수정할 때는 `python3 tools/test-ci-scope.py`를 실행합니다. [Docker 워크플로](.github/workflows/integration.yml)는 수동으로 실행하거나 `main`에 푸시한 변경이 경로 필터에 해당할 때 실행합니다.
 
 ### 커머스 전체 테스트
 

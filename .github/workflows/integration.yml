@@ -6,6 +6,9 @@ on:
     paths:
       - 'platform/**'
       - 'examples/commerce/**'
+      - '!platform/portal/**'
+      - '!platform/release/**'
+      - '!examples/commerce/**/*.md'
       - 'tools/test-integration.sh'
       - '.github/workflows/integration.yml'
       - '.nvmrc'
