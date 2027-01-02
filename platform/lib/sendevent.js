@@ -74,7 +74,10 @@ function protobufBytes(value, path) {
 }
 
 function checkMapKey(type, key, map, path) {
-  if (type === 'string') return;
+  if (type === 'string') {
+    if (!key.isWellFormed()) fail(path + ' must have a valid Unicode key');
+    return;
+  }
   if (type === 'bool') {
     if (key !== 'false' && key !== 'true') fail(path + ' must have a "false" or "true" key');
     return;
@@ -95,7 +98,12 @@ function forProtobuf(type, value, numbers, at = '', label = 'The event') {
       const path = at + name + (field.map ? '[*]' : field.repeated ? `[${key}]` : '');
       if (field.map) checkMapKey(field.keyType, key, v, path);
       if (x === null && !field.map && !field.repeated && (range || floating || field.type === TIMESTAMP || field.type === 'bool' || field.type === 'string' || field.type === 'bytes')) return null;
-      if (field.type === 'string' && typeof x !== 'string') fail(`${path} must be a string`);
+      if (field.type === 'string') {
+        if (typeof x !== 'string') fail(`${path} must be a string`);
+        // The writer can silently replace an unpaired surrogate with U+FFFD.
+        if (!x.isWellFormed()) fail(`${path} must be valid Unicode`);
+        return x;
+      }
       if (field.type === 'bool' && typeof x !== 'boolean') fail(`${path} must be a boolean`);
       if (field.type === 'bytes') return protobufBytes(x, path);
       if (floating) return floatingPoint(x, field.type, path);

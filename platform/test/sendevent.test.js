@@ -296,6 +296,36 @@ test('send-event validates Protobuf strings before conversion', () => {
   }
 });
 
+test('send-event rejects unpaired surrogates in Protobuf strings and map keys', () => {
+  const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { string id = 1; repeated string ids = 2; map<string, string> labels = 3; M child = 4; }' };
+  const type = protobuf.parse(contract.content).root.lookupType('p.M');
+  const value = { id: '한글😀', ids: ['', '\ufffd'], labels: { '😀': '\ufffd', '\ufffd': '😀' } };
+  assert.deepEqual(type.toObject(type.decode(encode(contract, value))), value);
+
+  for (const bad of ['a'.repeat(38) + '\ud800', 'b'.repeat(39) + '\udfff']) {
+    assert.throws(() => encode(contract, { id: bad }), /^Error: id must be valid Unicode$/);
+    assert.throws(() => encode(contract, { child: { ids: ['ok', bad] } }), /^Error: child\.ids\[1\] must be valid Unicode$/);
+    assert.throws(() => encode(contract, { labels: { secret: bad } }), /^Error: labels\[\*\] must be valid Unicode$/);
+    assert.throws(() => encode(contract, { labels: { [bad]: 'private' } }), /^Error: labels\[\*\] must have a valid Unicode key$/);
+  }
+});
+
+test('send-event rejects malformed WMS text from files and stdin before Kafka', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ojak-event-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'input.json');
+  writeFileSync(file, JSON.stringify({ order_id: 'private\ud800' }));
+  for (const [path, input, field] of [
+    [file, undefined, 'order_id'],
+    ['-', JSON.stringify({ missing_lines: [{ sku_id: 'private\udfff' }] }), 'missing_lines[0].sku_id'],
+  ]) {
+    const result = capture('commerce.wms.outbound-shortage.v1', ['--data', path], input);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes(field + ' must be valid Unicode'), result.stderr);
+    assert.doesNotMatch(result.stderr + result.stdout, /private|^(ADMIN|SEND)/m);
+  }
+});
+
 test('send-event rejects invalid WMS IDs before Kafka admin or send', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'ojak-event-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
