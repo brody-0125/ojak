@@ -6,6 +6,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+## [1.1.0] - 2027-01-02
+
 ### Added
 
 - Event details now open on the schema. Switch to the receive command, declared consumers or change history without losing the selected fields or purpose.
@@ -177,3 +179,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Architecture tests now check hyphenated adapter names such as `example-client`.
 - Deployment checks reject malformed records. The CLI rejects blank revisions before writing deployment records.
 - `bash examples/commerce/tools/prepare-workspace.sh` restores missing workspace links and executable permissions after extraction.
+
+[Unreleased]: https://github.com/brody-0125/ojak/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/brody-0125/ojak/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/brody-0125/ojak/releases/tag/v1.0.0

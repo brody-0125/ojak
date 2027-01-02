@@ -17,7 +17,7 @@ dependencies {
 
 // 이 폴더만 빌드할 때의 설정이다. 이름과 버전은 policy.yaml의 runtime.java와 같아야 한다.
 if (project == rootProject) {
-    val runtimeVersion = "1.0.0"
+    val runtimeVersion = "1.1.0"
     val jitPack = providers.environmentVariable("JITPACK").orNull == "true"
     group = if (jitPack) providers.environmentVariable("GROUP").get() else "commerce"
     version = if (jitPack) providers.environmentVariable("VERSION").get() else runtimeVersion

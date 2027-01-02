@@ -8,7 +8,7 @@
 
 1. `policy.yaml`의 `runtime`에서 패키지 이름을 조직에 맞게 바꿉니다. Go 모듈 이름은 플랫폼 저장소의 주소에 `/platform/runtime/go`를 붙인 값입니다. `runtime/go/go.mod`의 이름도 같게 고칩니다.
 2. 플랫폼 저장소의 `.gitlab-ci.yml`에 `platform/ci/runtime.yml`을 include로 추가합니다.
-3. `policy.yaml`의 버전과 같은 태그를 push합니다. 예: `platform/runtime/go/v1.0.0`
+3. `policy.yaml`의 버전과 같은 태그를 push합니다. 예: `platform/runtime/go/v1.1.0`
 
 | 언어 | 받는 곳 | 서비스에서 준비할 것 |
 | --- | --- | --- |

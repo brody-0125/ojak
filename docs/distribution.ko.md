@@ -33,7 +33,7 @@ docker build -t commerce/seopdari:dev platform/seopdari
 | --- | --- | --- |
 | TypeScript, `runtime/node` | `platform/`에서 `npm ci`를 실행한 뒤 저장소 루트에서 `node platform/runtime/pack.mjs`를 실행합니다. JavaScript와 타입 선언을 담은 `@commerce/gateway` 압축 파일이 생성됩니다. | npm scope에 지정한 레지스트리에서 받습니다. 소스 패키지는 npm에 직접 게시할 수 없으므로 생성된 압축 파일을 게시합니다. |
 | Kotlin 및 Java, `runtime/java` | Gradle 8, JDK 21, Maven Publish로 `commerce:gateway` JAR과 메타데이터를 만듭니다. | `MAVEN_PUBLISH_URL`에 지정한 Maven 저장소에서 Gradle이나 Maven으로 받습니다. 로컬 검증은 `platform/runtime/java`에서 `gradle publishToMavenLocal`을 실행합니다. |
-| Go, `runtime/go` | Go 1.27.5 이상을 사용합니다. `go.mod`, `runtime.go.package`, 소비 서비스의 import에 같은 모듈 경로를 지정합니다. | Go 모듈은 버전 `1.0.0`을 저장소 태그 `platform/runtime/go/v1.0.0`에서 찾습니다. 비공개 Git 저장소라면 인증 정보와 `GOPRIVATE`를 설정합니다. |
+| Go, `runtime/go` | Go 1.27.5 이상을 사용합니다. `go.mod`, `runtime.go.package`, 소비 서비스의 import에 같은 모듈 경로를 지정합니다. | Go 모듈은 버전 `1.1.0`을 저장소 태그 `platform/runtime/go/v1.1.0`에서 찾습니다. 비공개 Git 저장소라면 인증 정보와 `GOPRIVATE`를 설정합니다. |
 | Rust, `runtime/rust` 및 `runtime/rust-http` | Cargo로 Kafka용 `gateway`와 HTTP용 `gateway_http`를 빌드합니다. | 생성 코드의 Git 의존성은 Go와 같은 태그 형식을 사용합니다. Cargo 레지스트리를 쓰려면 `runtime.rust.git`을 `runtime.rust.registry`로 바꾸고 Cargo 설정을 추가한 뒤 두 crate를 각각 게시합니다. |
 
 OpenAPI Generator를 실행하려면 Java 11 이상이 필요합니다. 처음 내려받을 때 Maven Central에 연결합니다. Protobuf 이벤트에는 `protoc`가 필요하며, Go 코드 생성 시 Go 도구로 `protoc-gen-go`를 설치합니다. 생성한 코드는 소비 서비스 저장소에 커밋합니다. 서비스 실행 중에는 계약을 조회하기 위해 Ojak이나 Apicurio를 호출하지 않습니다.

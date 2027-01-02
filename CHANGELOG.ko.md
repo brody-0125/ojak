@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2027-01-02
+
 ### 추가
 
 - 이벤트 상세 화면에서 스키마를 먼저 보여 줍니다. 수신 방법, 사용하는 서비스, 변경 이력 탭을 오가도 선택한 필드와 사용 목적은 유지됩니다.
@@ -177,3 +179,7 @@
 - 아키텍처 테스트가 `example-client`처럼 하이픈을 포함한 어댑터 이름도 검사합니다.
 - 배포 검사에서 형식이 잘못된 기록을 거부합니다. CLI는 배포 기록을 저장하기 전에 빈 리비전을 거부합니다.
 - 압축을 풀 때 사라진 작업 공간의 심볼릭 링크와 실행 권한을 `bash examples/commerce/tools/prepare-workspace.sh`로 복구할 수 있습니다.
+
+[Unreleased]: https://github.com/brody-0125/ojak/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/brody-0125/ojak/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/brody-0125/ojak/releases/tag/v1.0.0

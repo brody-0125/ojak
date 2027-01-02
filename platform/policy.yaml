@@ -120,15 +120,15 @@ repositories:
 # Never install these names from a public registry: they are not published there, and someone else could register them.
 # The names and versions must match the package files in platform/runtime. The Go name is the address of the platform repository and the folder of the module.
 runtime:
-  java: { package: commerce.gateway, artifact: "commerce:gateway", version: 1.0.0 }
-  typescript: { package: "@commerce/gateway", version: 1.0.0 }
-  go: { package: gitlab.example.com/commerce/platform/platform/runtime/go, version: 1.0.0 }
+  java: { package: commerce.gateway, artifact: "commerce:gateway", version: 1.1.0 }
+  typescript: { package: "@commerce/gateway", version: 1.1.0 }
+  go: { package: gitlab.example.com/commerce/platform/platform/runtime/go, version: 1.1.0 }
   # For Rust, write the name used in code, so _ instead of -. git is the platform repository; Cargo reads the crates from the tag of that version.
   # If you have a Cargo registry, write registry: <its name in .cargo/config.toml> instead of git.
-  rust: { kafka: gateway, http: gateway_http, version: 1.0.0, git: "https://gitlab.example.com/commerce/platform.git" }
+  rust: { kafka: gateway, http: gateway_http, version: 1.1.0, git: "https://gitlab.example.com/commerce/platform.git" }
 
 # Values ojak init writes into .gitlab-ci.yml. Replace them with your platform repository and image.
 ci:
   project: commerce/platform
-  ref: "1.0.0"
-  image: registry.example.com/platform/ojak:1.0.0
+  ref: "1.1.0"
+  image: registry.example.com/platform/ojak:1.1.0

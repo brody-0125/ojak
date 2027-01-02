@@ -2,18 +2,18 @@
 
 [English](releases.md)
 
-커머스 예시와 GitLab 비공개 패키지 설정은 [배포 가이드](distribution.ko.md)를 참고하세요. 첫 공개 버전인 `v1.0.0`을 기준으로 릴리스 절차를 설명합니다. 설치 방법을 안내하기 전에 각 레지스트리에서 해당 버전의 패키지와 이미지를 받을 수 있는지 확인하세요.
+커머스 예시와 GitLab 비공개 패키지 설정은 [배포 가이드](distribution.ko.md)를 참고하세요. 릴리스 후보인 `v1.1.0`을 기준으로 릴리스 절차를 설명합니다. 설치 방법을 안내하기 전에 각 레지스트리에서 해당 버전의 패키지와 이미지를 받을 수 있는지 확인하세요.
 
 ## 공개 패키지와 이미지 이름
 
 | 구성 요소 | 발행할 이름과 버전 | 소비 서비스에서 사용하는 방법 |
 | --- | --- | --- |
-| CLI와 MCP | `@ojak/cli@1.0.0` | npm으로 설치하고 `ojak`을 실행합니다. |
-| TypeScript | `@ojak/runtime@1.0.0` | HTTP에는 루트 모듈을, Kafka에는 `@ojak/runtime/kafka`를 사용합니다. |
-| Java와 Kotlin | `com.github.brody-0125:ojak:v1.0.0` | Maven 저장소에 `https://jitpack.io`를 추가합니다. [JitPack](../jitpack.yml)이 JDK 21로 JVM 런타임을 빌드합니다. |
-| Go | `github.com/brody-0125/ojak/platform/runtime/go@v1.0.0` | Git 태그 `platform/runtime/go/v1.0.0`을 사용합니다. 소스에서 쓰는 패키지 이름은 `gateway`입니다. |
-| Rust | `ojak_kafka`, `ojak_http` | crates.io에서 `1.0.0` 버전을 받습니다. |
-| Linux 컨테이너 이미지 | `ghcr.io/brody-0125/ojak-kkachi`, `ghcr.io/brody-0125/ojak-kkamagwi`, `ghcr.io/brody-0125/ojak-seopdari` | 태그 `v1.0.0`으로 릴리스를 식별합니다. 실제 배포에는 워크플로 요약에 표시된 이미지별 다이제스트를 지정합니다. |
+| CLI와 MCP | `@ojak/cli@1.1.0` | npm으로 설치하고 `ojak`을 실행합니다. |
+| TypeScript | `@ojak/runtime@1.1.0` | HTTP에는 루트 모듈을, Kafka에는 `@ojak/runtime/kafka`를 사용합니다. |
+| Java와 Kotlin | `com.github.brody-0125:ojak:v1.1.0` | Maven 저장소에 `https://jitpack.io`를 추가합니다. [JitPack](../jitpack.yml)이 JDK 21로 JVM 런타임을 빌드합니다. |
+| Go | `github.com/brody-0125/ojak/platform/runtime/go@v1.1.0` | Git 태그 `platform/runtime/go/v1.1.0`을 사용합니다. 소스에서 쓰는 패키지 이름은 `gateway`입니다. |
+| Rust | `ojak_kafka`, `ojak_http` | crates.io에서 `1.1.0` 버전을 받습니다. |
+| Linux 컨테이너 이미지 | `ghcr.io/brody-0125/ojak-kkachi`, `ghcr.io/brody-0125/ojak-kkamagwi`, `ghcr.io/brody-0125/ojak-seopdari` | 태그 `v1.1.0`으로 릴리스를 식별합니다. 실제 배포에는 워크플로 요약에 표시된 이미지별 다이제스트를 지정합니다. |
 
 npm 빌드 단계에서 공개 런타임 패키지 정보를 발행용 CLI에 반영합니다. 소스의 발행 제한은 유지합니다. 커머스 예시와 저장소에 커밋한 생성 코드를 검증할 때는 소스에서 설치한 CLI를 사용하세요.
 
@@ -26,9 +26,9 @@ npm --prefix platform ci
 node platform/release/npm.mjs
 bash tools/test-npm-packages.sh
 bash tools/test-jvm-package.sh
-python3 tools/package-runtimes.py check 1.0.0
-python3 tools/package-runtimes.py go 1.0.0
-python3 tools/package-runtimes.py rust 1.0.0 --out release/rust
+python3 tools/package-runtimes.py check 1.1.0
+python3 tools/package-runtimes.py go 1.1.0
+python3 tools/package-runtimes.py rust 1.1.0 --out release/rust
 bash tools/test-images.sh
 ```
 
@@ -42,13 +42,17 @@ bash tools/test-images.sh
 
 ## 태그와 GitHub 릴리스 생성
 
-GitHub Actions에서 `main`을 선택하고 `tag=v1.0.0`, `publish=true`로 [Release](../.github/workflows/release.yml)를 수동 실행합니다. 워크플로는 `v1.0.0`과 `platform/runtime/go/v1.0.0` 태그를 한 번에 푸시합니다. 둘 중 하나라도 실패하면 두 태그 모두 변경하지 않습니다. 푸시가 성공하면 GitHub 릴리스를 만듭니다. Go 모듈이 하위 디렉터리에 있어 두 번째 태그가 필요합니다.
+GitHub Actions에서 `main`을 선택하고 `tag=v1.1.0`, `publish=true`로 [Release](../.github/workflows/release.yml)를 수동 실행합니다. 워크플로는 `v1.1.0`과 `platform/runtime/go/v1.1.0` 태그를 한 번에 푸시합니다. 둘 중 하나라도 실패하면 두 태그 모두 변경하지 않습니다. 푸시가 성공하면 GitHub 릴리스를 만듭니다. Go 모듈이 하위 디렉터리에 있어 두 번째 태그가 필요합니다.
 
 이어서 워크플로는 새 프로젝트에서 공개 Go 모듈 프록시와 JitPack을 통해 각 런타임을 받아 테스트합니다. 테스트가 실패해도 태그와 GitHub 릴리스는 그대로 남습니다. 기존 태그만 다시 검사하려면 `publish=false` 기본값으로 Release를 실행합니다.
 
-`main`에서 `tag=v1.0.0`과 기본값 `target=verify`로 [Packages](../.github/workflows/packages.yml)를 실행합니다. 태그에 해당하는 패키지가 검증을 통과하면 발행합니다.
+`main`에서 `tag=v1.1.0`과 기본값 `target=verify`로 [Packages](../.github/workflows/packages.yml)를 실행합니다. 태그에 해당하는 패키지가 검증을 통과하면 발행합니다.
+
+태그만으로는 패키지나 이미지 발행 여부를 확인할 수 없습니다. GitHub 릴리스에 변경 이력과 업그레이드 시 주의 사항을 기록합니다. 각 레지스트리에서 실제로 내려받을 수 있는 항목만 발행 완료로 표시합니다.
 
 ## 패키지 최초 발행
+
+이미 등록한 패키지는 후속 버전 발행 절차를 따릅니다. Rust 최초 등록은 v1.0.0 전용입니다. npm을 처음 발행한다면 검증한 태그와 일치하는 압축 파일을 사용합니다.
 
 ### Rust 크레이트 등록
 
@@ -62,8 +66,8 @@ Packages 검증이 성공하면 해당 실행의 `npm-candidates`를 내려받�
 
 ```sh
 npm whoami --registry=https://registry.npmjs.org/
-npm publish ./release/npm/ojak-runtime-1.0.0.tgz --ignore-scripts --access public
-npm publish ./release/npm/ojak-cli-1.0.0.tgz --ignore-scripts --access public
+npm publish ./release/npm/ojak-runtime-1.1.0.tgz --ignore-scripts --access public
+npm publish ./release/npm/ojak-cli-1.1.0.tgz --ignore-scripts --access public
 ```
 
 npm에서 두 패키지의 버전을 확인합니다. [npm 패키지](https://docs.npmjs.com/trusted-publishers/)와 [crates.io 크레이트](https://crates.io/docs/trusted-publishing)마다 신뢰할 수 있는 게시자를 설정합니다. 저장소는 `brody-0125/ojak`, 워크플로는 `packages.yml`, 환경은 `release`로 지정합니다. npm에서는 워크플로에 직접 발행 권한을 부여합니다.

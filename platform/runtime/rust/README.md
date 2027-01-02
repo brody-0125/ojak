@@ -9,11 +9,11 @@ After publication, add the crate to `Cargo.toml`.
 
 ```toml
 [dependencies]
-ojak_kafka = "1.0.0"
+ojak_kafka = "1.1.0"
 ```
 
 Use `ojak_kafka::kafka::Delivery` with the delivery settings that Ojak generates.
 For code that already imports `gateway`, use
-`gateway = { package = "ojak_kafka", version = "1.0.0" }` instead.
+`gateway = { package = "ojak_kafka", version = "1.1.0" }` instead.
 
 See the [Ojak repository](https://github.com/brody-0125/ojak) for examples.
