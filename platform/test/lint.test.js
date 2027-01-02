@@ -215,6 +215,44 @@ test('retention.ms accepts decimal milliseconds without coercing other YAML valu
   }
 });
 
+test('delivery checks the effective message media type, not parameters or schemaFormat', async () => {
+  for (const [owner, format, valid, invalid] of [
+    ['member', 'json', ['Application/JSON', 'application/vnd.shop+JSON; charset=utf-8'], ['multipart/mixed; boundary=json', 'application/json-seq', 'application/*+json', 'application/*', 'null', '[application/json]']],
+    ['wms', 'protobuf', ['Application/Protobuf', 'application/x-protobuf; version=3'], ['text/plain; note=protobuf', 'application/json']],
+  ]) {
+    const file = `specs/asyncapi/${owner}.yaml`, path = `${w.root}/${file}`, original = readFileSync(path, 'utf8');
+    const field = `      contentType: application/${format}\n`;
+    const line = original.slice(0, original.indexOf(field)).split('\n').length;
+    const check = async (message, fallback) => {
+      const header = fallback ? `defaultContentType: ${fallback}\n` : '';
+      writeFileSync(path, header + original.replace(field, message ? `      contentType: ${message}\n` : ''));
+      return (await lint(w.catalog())).map((p) => [p.rule, p.file, p.line]);
+    };
+    assert.deepEqual(await check(), []);
+    for (const value of valid) {
+      assert.deepEqual(await check(value, 'application/avro'), [], value);
+      assert.deepEqual(await check(undefined, value), [], value);
+    }
+    for (const value of invalid) {
+      assert.deepEqual(await check(value), [['delivery', file, line]], value);
+      assert.deepEqual(await check(undefined, value), [['delivery', file, 1]], value);
+    }
+    writeFileSync(path, original);
+  }
+});
+
+test('ojak lint points to the inherited default and names the message to override', () => {
+  cpSync(`${SOURCE}platform/policy.yaml`, `${w.root}/platform/policy.yaml`);
+  const file = 'specs/asyncapi/member.yaml', path = `${w.root}/${file}`;
+  const spec = readFileSync(path, 'utf8').replace('      contentType: application/json\n', '').replace('application/json', 'Application/JSON');
+  writeFileSync(path, 'defaultContentType: application/avro\n' + spec);
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('../ojak.js', import.meta.url)), 'lint', '--json'], { cwd: w.root, encoding: 'utf8', env: { ...process.env, OJAK_ROOT: w.root } });
+  assert.equal(result.status, 1, result.stderr);
+  const { violations } = JSON.parse(result.stdout);
+  assert.deepEqual(violations.map((p) => [p.file, p.line, p.rule]), [[file, 1, 'delivery']]);
+  assert.match(violations[0].message, /^defaultContentType is application\/avro, .*Set contentType to application\/json for commerce\.member\.registered\.v1$/);
+});
+
 test('이벤트 문서가 생성 코드와 다른 스키마나 읽지 않는 메시지를 가리키면 막는다', async () => {
   const MEMBER = 'specs/asyncapi/member.yaml', original = readFileSync(`${w.root}/${MEMBER}`, 'utf8');
   const cases = [

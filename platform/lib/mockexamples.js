@@ -3,6 +3,7 @@ import { STATUS_CODES } from 'node:http';
 import { buildSchema, getNullableType, GraphQLNonNull, isEnumType, isInterfaceType, isListType, isObjectType, isUnionType } from 'graphql';
 import { parse, stringify } from 'yaml';
 import { anyType, effectiveParameters, jsonMedia, pointed } from './contracts/openapi.js';
+import { messageFormat } from './contracts/asyncapi.js';
 import { sampleOf, SAMPLES } from './sample.js';
 import { forGenerator } from './safety.js';
 
@@ -57,7 +58,9 @@ export function eventMock({ owner, content }, contracts) {
     const messages = {};
     for (const [id, ref] of Object.entries(at(operation.channel)?.messages ?? {})) {
       const message = at(ref), file = message?.payload?.$ref;
-      if (!(message?.contentType ?? doc.defaultContentType ?? 'application/json').includes('json')) continue;
+      if ((messageFormat(doc, message) ?? 'json') !== 'json') continue;
+      // A missing or incorrect contentType cannot turn a registered Protobuf event into JSON.
+      if (message?.name && contracts.some((c) => c.type === 'PROTOBUF' && c.artifactId === message.name)) continue;
       const contract = file?.startsWith('../') ? contracts.find((c) => c.type === 'JSON' && c.file === file.slice(3)) : undefined;
       const schema = contract ? JSON.parse(contract.content) : file?.startsWith('../') ? undefined : at(message?.payload);
       if (!schema) continue;

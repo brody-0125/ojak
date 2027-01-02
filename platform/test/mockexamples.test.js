@@ -28,6 +28,29 @@ test('이벤트 모의는 JSON 이벤트만 만들고 실제 토픽 이름을 �
   assert.equal(typeof order.channels.publishOrderConfirmed.messages.OrderConfirmed.examples[0].payload.orderId, 'string');
 });
 
+test('only JSON messages produce mock topics and subscriptions', () => {
+  const member = all.find((c) => c.artifactId === 'member-asyncapi');
+  const registered = 'memberevents-1.0.0-publishMemberRegistered', withdrawn = 'memberevents-1.0.0-publishMemberWithdrawn';
+  for (const [type, fallback, included] of [
+    ['Application/JSON', 'application/avro', true], ['application/vendor+JSON; charset=utf-8', undefined, true],
+    [undefined, 'APPLICATION/JSON', true], [undefined, undefined, true], [undefined, 'application/avro', false],
+    ['multipart/mixed; boundary=json', 'application/json', false], ['application/json-seq', undefined, false], ['application/*+json', undefined, false],
+  ]) {
+    const header = fallback ? `defaultContentType: ${fallback}\n` : '';
+    const content = header + member.content.replace('      contentType: application/json\n', type ? `      contentType: ${type}\n` : '');
+    const spec = { ...member, content };
+    assert.deepEqual(eventMock(spec, all).topics, included ? [registered, withdrawn] : [withdrawn], type);
+    const readers = mockReaders(all.map((c) => c === member ? spec : c));
+    assert.equal(readers.notification.includes(registered), included, type);
+    assert.ok(readers.notification.includes(withdrawn));
+  }
+  const wms = all.find((c) => c.artifactId === 'wms-asyncapi');
+  for (const field of ['', '      contentType: application/json\n']) {
+    const content = wms.content.replace('      contentType: application/protobuf\n', field);
+    assert.equal(eventMock({ ...wms, content }, all), undefined);
+  }
+});
+
 test('서비스 계정은 자기가 구독하는 이벤트의 모의 토픽만 읽는다', () => {
   const spec = (owner, action, type = 'application/json') => ({ type: 'ASYNCAPI', owner, content: `asyncapi: 3.0.0
 info: {title: ${owner}, version: 1.0.0}
