@@ -340,6 +340,35 @@ test('send-event checks enum names before conversion, including nested and colle
   assert.throws(() => encode(contract, { groups: { secret: { kind: 'private' } } }), /^Error: groups\[\*\]\.kind must be a declared enum name or an integer$/);
 });
 
+test('send-event checks each enum literal before rounding can change its value', () => {
+  const contract = { type: 'PROTOBUF', content: 'syntax = "proto3"; package p; message M { enum Kind { NONE = 0; SALE = 1; } Kind kind = 1; repeated Kind items = 2; map<string, Kind> tags = 3; double rate = 4; }' };
+  const fromJson = (text) => {
+    const { value, numbers } = parseEventData(text);
+    return encode(contract, value, numbers);
+  };
+  assert.throws(() => fromJson('{"kind":1.0000000000000001}'), /^Error: kind must be a declared enum name or an integer$/);
+  assert.throws(() => fromJson('{"items":[0,1e-400]}'), /^Error: items\[1\] must be a declared enum name or an integer$/);
+  assert.throws(() => fromJson('{"tags":{"secret":0.99999999999999999}}'), /^Error: tags\[\*\] must be a declared enum name or an integer$/);
+  const body = fromJson('{"kind":1.0,"items":[10e-1],"tags":{"a":0e-400},"rate":1.0000000000000001}');
+  assert.deepEqual(body, encode(contract, { kind: 1, items: [1], tags: { a: 0 }, rate: 1 }));
+});
+
+test('send-event rejects rounded WMS enum numbers before Kafka admin or send', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ojak-event-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'input.json');
+  writeFileSync(file, '{"lines":[{"grade":0.99999999999999999}]}');
+  for (const [id, path, input, error] of [
+    ['commerce.wms.outbound-status-changed.v1', '-', '{"status":1e-400}', /status must be a declared enum name/],
+    ['commerce.wms.return-inspected.v1', file, undefined, /lines\[0\]\.grade must be a declared enum name/],
+  ]) {
+    const result = capture(id, ['--data', path], input);
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, error);
+    assert.doesNotMatch(result.stderr + result.stdout, /1e-400|0\.99999999999999999|^(ADMIN|SEND)/m);
+  }
+});
+
 test('send-event rejects WMS enum typos from stdin and files before Kafka admin or send', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'ojak-event-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

@@ -99,9 +99,9 @@ function forProtobuf(type, value, numbers, at = '', label = 'The event') {
       if (field.type === 'bool' && typeof x !== 'boolean') fail(`${path} must be a boolean`);
       if (field.type === 'bytes') return protobufBytes(x, path);
       if (floating) return floatingPoint(x, field.type, path);
+      const raw = numbers?.get(field.map || field.repeated ? v : value)?.get(String(key)) ?? x;
       if (range) {
         const [min, max] = range;
-        const raw = numbers?.get(field.map || field.repeated ? v : value)?.get(String(key)) ?? x;
         const wide = typeof max === 'bigint';
         if (wide && Number.isInteger(x) && !Number.isSafeInteger(x)) {
           fail(`${path} must be a quoted decimal string for ${field.type} values outside the safe integer range`);
@@ -115,9 +115,8 @@ function forProtobuf(type, value, numbers, at = '', label = 'The event') {
       if (inner instanceof protobuf.Enum) {
         if (x === null && !field.map && !field.repeated) return null;
         // fromObject drops unknown names or replaces them with the first enum value.
-        if (typeof x === 'string' ? !Object.hasOwn(inner.values, x) : !Number.isInteger(x)) {
-          fail(`${path} must be a declared enum name or an integer`);
-        }
+        const valid = typeof x === 'string' ? Object.hasOwn(inner.values, x) : decimalInteger(raw) !== undefined;
+        if (!valid) fail(`${path} must be a declared enum name or an integer`);
       }
       return inner instanceof protobuf.Type ? forProtobuf(inner, x, numbers, path + '.', at + name) : x;
     };
