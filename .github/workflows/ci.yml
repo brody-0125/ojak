@@ -7,7 +7,29 @@ permissions: { contents: read }
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 
 jobs:
+  changes:
+    name: Select impacted checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      platform: ${{ steps.scope.outputs.platform }}
+      node: ${{ steps.scope.outputs.node }}
+      go: ${{ steps.scope.outputs.go }}
+      rust: ${{ steps.scope.outputs.rust }}
+      spring: ${{ steps.scope.outputs.spring }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 2, persist-credentials: false }
+      - run: python3 tools/test-ci-scope.py
+      - run: python3 tools/check-docs.py
+      - id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 tools/ci_scope.py >> "$GITHUB_OUTPUT"
+
   platform:
+    needs: changes
+    if: needs.changes.outputs.platform == 'true'
     name: Platform and package integration
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -25,15 +47,14 @@ jobs:
       - run: bash tools/test-local.sh
 
   node:
+    needs: changes
+    if: needs.changes.outputs.node != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { dir: examples/commerce/frontend, run: npm run check && npm test }
-          - { dir: examples/commerce/services/display, run: npm run check && npm test }
-          - { dir: examples/commerce/services/storefront-bff, run: npm run check && npm test }
+        dir: ${{ fromJSON(needs.changes.outputs.node) }}
     name: ${{ matrix.dir }}
     defaults: { run: { working-directory: "${{ matrix.dir }}" } }
     steps:
@@ -42,15 +63,17 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc }
       - run: npm ci
-      - run: ${{ matrix.run }}
+      - run: npm run check && npm test
 
   go:
+    needs: changes
+    if: needs.changes.outputs.go != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        dir: [platform/runtime/go, platform/kkachi, examples/commerce/auth/gateway, examples/commerce/services/point, examples/commerce/services/promotion, examples/commerce/services/shipping]
+        dir: ${{ fromJSON(needs.changes.outputs.go) }}
     name: ${{ matrix.dir }}
     defaults: { run: { working-directory: "${{ matrix.dir }}" } }
     steps:
@@ -61,12 +84,14 @@ jobs:
       - run: go vet ./... && go test ./...
 
   rust:
+    needs: changes
+    if: needs.changes.outputs.rust != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        dir: [examples/commerce/services/inventory, examples/commerce/terminal, platform/runtime/rust, platform/runtime/rust-http]
+        dir: ${{ fromJSON(needs.changes.outputs.rust) }}
     name: ${{ matrix.dir }}
     defaults: { run: { working-directory: "${{ matrix.dir }}" } }
     steps:
@@ -75,6 +100,8 @@ jobs:
       - run: cargo test --locked
 
   spring:
+    needs: changes
+    if: needs.changes.outputs.spring == 'true'
     name: examples/commerce/services/spring
     runs-on: ubuntu-latest
     timeout-minutes: 30

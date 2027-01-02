@@ -24,7 +24,7 @@ bash tools/test-integration.sh
 
 The script starts Keycloak, Kafka, Apicurio Registry, Kkachi, PostgreSQL and Seopdari in a temporary Compose project. It registers sample contracts, records a deployment, checks compatibility and runs CLI and selected MCP tests. It removes the test project and its volumes on exit.
 
-[GitHub Actions CI](.github/workflows/ci.yml) runs local checks and component tests on pull requests and pushes to `main`. The [Docker workflow](.github/workflows/integration.yml) runs manually or on pushes to `main` that match its path filters.
+[GitHub Actions CI](.github/workflows/ci.yml) checks documentation links and selects the affected jobs on pull requests and pushes to `main`. Changes to a runtime also test its consumers. Shared contracts, unknown paths or a missing baseline trigger the full matrix. Run `python3 tools/test-ci-scope.py` when changing the selection rules. [Docker workflow](.github/workflows/integration.yml) runs manually or on pushes to `main` that match its path filters.
 
 ### Full commerce tests
 

@@ -19,7 +19,7 @@ npm 빌드 단계에서 공개 런타임 패키지 정보를 발행용 CLI에 �
 
 ## 발행 후보 검증
 
-풀 리퀘스트를 열거나 `main`에 푸시하면 [Packages](../.github/workflows/packages.yml)가 실행됩니다. 이미지 빌드에 쓰는 파일이 바뀌면 [Images](../.github/workflows/images.yml)도 실행됩니다. 두 이벤트에서는 검증만 수행합니다. 아래 명령은 저장소 루트에서 각각 실행할 수 있습니다. Bash, Python 3.11 이상, `.nvmrc`에 지정한 Node.js, npm, JDK 21, `platform/runtime/go/go.mod`에 지정한 Go, Rust 안정 버전과 Cargo, C 컴파일러, CMake, Make, Perl, BuildKit을 지원하는 Docker가 필요합니다.
+풀 리퀘스트와 `main` 푸시에서 [Packages](../.github/workflows/packages.yml)는 버전을 확인하고 변경에 영향을 받는 패키지를 검사합니다. 수동으로 실행하면 변경 범위와 관계없이 모든 패키지를 검사합니다. 배포 후보 파일은 수동 실행에서만 업로드합니다. 이미지 빌드에 쓰는 파일이 바뀌면 [Images](../.github/workflows/images.yml)도 실행됩니다. 두 이벤트에서는 검증만 수행합니다. 아래 명령은 저장소 루트에서 각각 실행할 수 있습니다. Bash, Python 3.11 이상, `.nvmrc`에 지정한 Node.js, npm, JDK 21, `platform/runtime/go/go.mod`에 지정한 Go, Rust 안정 버전과 Cargo, C 컴파일러, CMake, Make, Perl, BuildKit을 지원하는 Docker가 필요합니다.
 
 ```sh
 npm --prefix platform ci

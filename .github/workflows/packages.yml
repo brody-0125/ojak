@@ -21,16 +21,29 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: packages-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   source:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      npm: ${{ steps.scope.outputs.npm }}
+      pkg_go: ${{ steps.scope.outputs.pkg_go }}
+      jvm: ${{ steps.scope.outputs.jvm }}
+      pkg_rust: ${{ steps.scope.outputs.pkg_rust }}
       revision: ${{ steps.resolve.outputs.revision }}
       version: ${{ steps.resolve.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0, persist-credentials: false }
+      - id: scope
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 tools/ci_scope.py >> "$GITHUB_OUTPUT"
       - id: resolve
         env:
           TAG: ${{ inputs.tag }}
@@ -59,6 +72,7 @@ jobs:
 
   npm:
     needs: source
+    if: github.event_name == 'workflow_dispatch' || needs.source.outputs.npm == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -70,6 +84,7 @@ jobs:
       - run: node platform/release/npm.mjs
       - run: bash tools/test-npm-packages.sh
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: npm-candidates
           path: release/npm/*.tgz
@@ -78,6 +93,7 @@ jobs:
 
   go:
     needs: source
+    if: github.event_name == 'workflow_dispatch' || needs.source.outputs.pkg_go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -89,6 +105,7 @@ jobs:
 
   jvm:
     needs: source
+    if: github.event_name == 'workflow_dispatch' || needs.source.outputs.jvm == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -100,6 +117,7 @@ jobs:
 
   rust:
     needs: source
+    if: github.event_name == 'workflow_dispatch' || needs.source.outputs.pkg_rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -107,6 +125,7 @@ jobs:
         with: { ref: "${{ needs.source.outputs.revision }}", persist-credentials: false }
       - run: python3 tools/package-runtimes.py rust "${{ needs.source.outputs.version }}" --out release/rust
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: crate-candidates
           path: release/rust/*.crate

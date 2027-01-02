@@ -19,7 +19,7 @@ The npm build writes the public runtime coordinates into the packaged CLI. Sourc
 
 ## Verify the candidates
 
-Pull requests and pushes to `main` run [Packages](../.github/workflows/packages.yml). Changes to the image build inputs also trigger [Images](../.github/workflows/images.yml). Neither event publishes artifacts. Run each check from the repository root. Install Bash, Python 3.11+, Node.js from `.nvmrc`, npm, JDK 21 and Go from `platform/runtime/go/go.mod`. The Rust builds need stable Rust with Cargo, a C compiler, CMake, Make and Perl. The image check uses Docker with BuildKit.
+On a pull request or a push to `main`, [Packages](../.github/workflows/packages.yml) checks the source version and tests affected packages. Only manual runs test all packages regardless of the diff and upload the candidate archives. Changes to the image build inputs also trigger [Images](../.github/workflows/images.yml). Neither event publishes artifacts. Run each check from the repository root. Install Bash, Python 3.11+, Node.js from `.nvmrc`, npm, JDK 21 and Go from `platform/runtime/go/go.mod`. The Rust builds need stable Rust with Cargo, a C compiler, CMake, Make and Perl. The image check uses Docker with BuildKit.
 
 ```sh
 npm --prefix platform ci
