@@ -77,3 +77,15 @@ test('출시하는 커머스 예제의 잠금 파일은 현재 생성기 버전�
     assert.equal(JSON.parse(readFileSync(`${commerce}/${lock}`, 'utf8')).ojak, version, lock);
   }
 });
+
+test('함께 출시하는 패키지와 잠금 파일의 버전은 CLI 버전과 같다', () => {
+  const { version } = JSON.parse(read('package.json'));
+  for (const file of ['seopdari/package.json', 'runtime/node/package.json']) {
+    assert.equal(JSON.parse(read(file)).version, version, file);
+  }
+  for (const file of ['package-lock.json', 'seopdari/package-lock.json']) {
+    const lock = JSON.parse(read(file));
+    assert.equal(lock.version, version, file);
+    assert.equal(lock.packages[''].version, version, `${file} root package`);
+  }
+});
