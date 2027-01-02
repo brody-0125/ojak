@@ -8,7 +8,7 @@ Generated code uses the common packages in `platform/runtime`. A service outside
 
 1. Under `runtime` in `policy.yaml`, change the package names to your own. The Go module name is the address of the platform repository followed by `/platform/runtime/go`. Give `runtime/go/go.mod` the same name.
 2. Include `platform/ci/runtime.yml` in the `.gitlab-ci.yml` of the platform repository.
-3. Push a tag with the version in `policy.yaml`, such as `platform/runtime/go/v1.0.0`.
+3. Push a tag with the version in `policy.yaml`, such as `platform/runtime/go/v1.1.0`.
 
 | Language | Source of the package | What the service sets up |
 | --- | --- | --- |

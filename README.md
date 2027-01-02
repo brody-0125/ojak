@@ -6,6 +6,8 @@ Ojak manages API and event contracts across services. It generates integration c
 
 The CLI, portal and MCP server share a catalog of OpenAPI, AsyncAPI, GraphQL, JSON Schema and Protobuf contracts. Ojak generates code for Spring, Go, Rust, Node.js and frontend applications. Commit that code with the service so it can run without consulting Ojak or the registry.
 
+See the [1.1.0 changelog](CHANGELOG.md) and [release guide](docs/releases.md). If several apps share code, use the [workspace configuration](platform/docs/generation.md) to map paths to apps. If you generate contracts from code, pair [source declarations](platform/docs/specifications.md) with [CI checks](platform/docs/ci.md).
+
 ## What you can do
 
 | Task | Command |

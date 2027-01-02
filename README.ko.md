@@ -6,6 +6,8 @@ Ojak은 서비스 간 API와 이벤트 계약을 관리합니다. 계약에서 �
 
 CLI, 포털, MCP 서버는 같은 카탈로그에서 OpenAPI, AsyncAPI, GraphQL, JSON Schema, Protobuf 계약을 조회합니다. Ojak은 Spring, Go, Rust, Node.js 서비스와 프런트엔드 앱에 필요한 코드를 생성합니다. 생성한 코드를 서비스 저장소에 함께 커밋하면 서비스는 실행 중에 Ojak이나 레지스트리를 조회할 필요가 없습니다.
 
+[1.1.0 변경 이력](CHANGELOG.ko.md)과 [릴리스 절차](docs/releases.ko.md)를 참고하세요. 여러 앱이 코드를 공유한다면 [워크스페이스 설정](platform/docs/generation.ko.md)에서 앱별 경로를 지정할 수 있습니다. 코드에서 계약을 생성하는 팀은 [계약 출처 선언](platform/docs/specifications.ko.md)과 [CI 검증](platform/docs/ci.ko.md)을 함께 설정할 수 있습니다.
+
 ## 할 수 있는 일
 
 | 작업 | 명령 |

@@ -1,7 +1,7 @@
 [package]
 name = "gateway"
 license = "Apache-2.0"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 description = "Common code used with generated code. Handles only Kafka connections, retries and tracing."
 

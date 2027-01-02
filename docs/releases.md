@@ -2,18 +2,18 @@
 
 [한국어](releases.ko.md)
 
-Use the [distribution guide](distribution.md) for the local commerce workspace and private GitLab packages. The steps below use `v1.0.0` for the first public release. Verify that each package and image is available before recommending it to consumers.
+Use the [distribution guide](distribution.md) for the local commerce workspace and private GitLab packages. The steps below use `v1.1.0` as the release candidate. Verify that each package and image is available before recommending it to consumers.
 
 ## Public coordinates
 
 | Component | Release coordinate | How consumers resolve it |
 | --- | --- | --- |
-| CLI and MCP | `@ojak/cli@1.0.0` | Install with npm and run `ojak`. |
-| TypeScript | `@ojak/runtime@1.0.0` | Import the root module for HTTP and `@ojak/runtime/kafka` for Kafka. |
-| Java and Kotlin | `com.github.brody-0125:ojak:v1.0.0` | Add `https://jitpack.io` to the Maven repositories. [JitPack](../jitpack.yml) builds the JVM runtime with JDK 21. |
-| Go | `github.com/brody-0125/ojak/platform/runtime/go@v1.0.0` | Use the Git tag `platform/runtime/go/v1.0.0`. The package name in source is `gateway`. |
-| Rust | `ojak_kafka`, `ojak_http` | Select version `1.0.0` on crates.io. |
-| Linux container images | `ghcr.io/brody-0125/ojak-kkachi`, `ghcr.io/brody-0125/ojak-kkamagwi`, `ghcr.io/brody-0125/ojak-seopdari` | Use tag `v1.0.0` to identify the release. Pin each deployment to the digest in the workflow summary. |
+| CLI and MCP | `@ojak/cli@1.1.0` | Install with npm and run `ojak`. |
+| TypeScript | `@ojak/runtime@1.1.0` | Import the root module for HTTP and `@ojak/runtime/kafka` for Kafka. |
+| Java and Kotlin | `com.github.brody-0125:ojak:v1.1.0` | Add `https://jitpack.io` to the Maven repositories. [JitPack](../jitpack.yml) builds the JVM runtime with JDK 21. |
+| Go | `github.com/brody-0125/ojak/platform/runtime/go@v1.1.0` | Use the Git tag `platform/runtime/go/v1.1.0`. The package name in source is `gateway`. |
+| Rust | `ojak_kafka`, `ojak_http` | Select version `1.1.0` on crates.io. |
+| Linux container images | `ghcr.io/brody-0125/ojak-kkachi`, `ghcr.io/brody-0125/ojak-kkamagwi`, `ghcr.io/brody-0125/ojak-seopdari` | Use tag `v1.1.0` to identify the release. Pin each deployment to the digest in the workflow summary. |
 
 The npm build writes the public runtime coordinates into the packaged CLI. Source manifests keep their publication restrictions. Use the CLI from the checkout when working with the commerce example and its checked-in generated clients.
 
@@ -26,9 +26,9 @@ npm --prefix platform ci
 node platform/release/npm.mjs
 bash tools/test-npm-packages.sh
 bash tools/test-jvm-package.sh
-python3 tools/package-runtimes.py check 1.0.0
-python3 tools/package-runtimes.py go 1.0.0
-python3 tools/package-runtimes.py rust 1.0.0 --out release/rust
+python3 tools/package-runtimes.py check 1.1.0
+python3 tools/package-runtimes.py go 1.1.0
+python3 tools/package-runtimes.py rust 1.1.0 --out release/rust
 bash tools/test-images.sh
 ```
 
@@ -42,13 +42,17 @@ Inspect the two tarballs in `release/npm` and the two crates in `release/rust`. 
 
 ## Create the tags and GitHub release
 
-Run [Release](../.github/workflows/release.yml) manually from `main` with `tag=v1.0.0` and `publish=true`. The workflow pushes `v1.0.0` and `platform/runtime/go/v1.0.0` together in one atomic operation. It then creates the GitHub release. The Go module needs the second tag because it lives in a subdirectory.
+Run [Release](../.github/workflows/release.yml) manually from `main` with `tag=v1.1.0` and `publish=true`. The workflow pushes `v1.1.0` and `platform/runtime/go/v1.1.0` together in one atomic operation. It then creates the GitHub release. The Go module needs the second tag because it lives in a subdirectory.
 
 The workflow tests both tags in fresh projects using the public Go module proxy and JitPack. If a check fails, the tags and GitHub release remain in place. Run Release again with the default `publish=false` to test the existing tags without creating anything.
 
-Run [Packages](../.github/workflows/packages.yml) from `main` with `tag=v1.0.0` and the default `target=verify`. Check that the tagged packages pass before publishing any of them.
+Run [Packages](../.github/workflows/packages.yml) from `main` with `tag=v1.1.0` and the default `target=verify`. Check that the tagged packages pass before publishing any of them.
+
+A tag does not establish package or image availability. Add the changelog and upgrade notes to the GitHub release. Mark an artifact as available only after verifying that consumers can fetch it from its registry.
 
 ## Publish the first packages
+
+For packages already registered, follow the subsequent release steps below. Initial Rust registration applies only to v1.0.0. For a first npm publication, use the tarballs from the verified tag.
 
 ### Register the Rust crates
 
@@ -62,8 +66,8 @@ Extract the `npm-candidates` artifact from the successful Packages run into `rel
 
 ```sh
 npm whoami --registry=https://registry.npmjs.org/
-npm publish ./release/npm/ojak-runtime-1.0.0.tgz --ignore-scripts --access public
-npm publish ./release/npm/ojak-cli-1.0.0.tgz --ignore-scripts --access public
+npm publish ./release/npm/ojak-runtime-1.1.0.tgz --ignore-scripts --access public
+npm publish ./release/npm/ojak-cli-1.1.0.tgz --ignore-scripts --access public
 ```
 
 Confirm both versions on npm. Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for each package and [crates.io trusted publishing](https://crates.io/docs/trusted-publishing) for each crate. Use repository `brody-0125/ojak`, workflow `packages.yml` and environment `release`. Grant the workflow direct publishing access on npm.
