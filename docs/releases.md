@@ -78,6 +78,10 @@ After the new tags pass verification, run Packages once per target on `main` wit
 
 ## Publish and verify the images
 
-Run [Images](../.github/workflows/images.yml) from `main` with the release tag and `publish=true`. It verifies the tag, loads the tested images and stops if any target tag already exists. Check the three digests in the workflow summary. After first publication, verify image visibility and test anonymous pulls before announcing public access.
+Run [Images](../.github/workflows/images.yml) from `main` with the release tag and `publish=true`. The default, `component=all`, builds and tests all three images. Before pushing, the workflow checks all selected tags and stops if any already exists.
+
+If a push fails partway through, check the tags in GHCR first. For example, if only Kkachi has the release tag, keep that tag and run Images with the same release tag and `component=kkamagwi`. After it finishes, repeat with `component=seopdari`. Each run tests all three images but publishes only the selected one. If the registry denies access, resolve the permission error before retrying.
+
+Record the digest for each published image from its workflow summary. After first publication, check image visibility and test anonymous pulls before announcing public access.
 
 Install the CLI and each runtime in a clean project. If publication stops partway through, inspect the registries and retry only missing packages. Release a new version to correct a published artifact.
