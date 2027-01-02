@@ -832,6 +832,28 @@ test('OpenAPI ignores an unreachable 2XX fallback when all statuses have overrid
   assert.deepEqual(typeChanges(redundant, explicit), []);
 });
 
+test('OpenAPI 3.1 reports the same response widening for true and the empty schema', () => {
+  const contract = (schema, openapi = '3.1.1') => ({ type: 'OPENAPI', content: JSON.stringify({
+    openapi, components: { schemas: { Any: true } },
+    paths: { '/x': { get: { operationId: 'x', responses: { 200: schema === undefined ? { description: 'OK' } : body(schema) } } } },
+  }) });
+  const before = contract(text), after = contract(true);
+  const expected = apiChanges(contract({}), before);
+  assert.deepEqual(expected.map(p => [p.level, p.path]), [['block', 'x response']]);
+  for (const writer of [after, contract({}), contract({ $ref: '#/components/schemas/Any' })]) {
+    assert.deepEqual(apiChanges(writer, before), expected);
+    const problems = pairProblems(writer, before, use);
+    assert.deepEqual(problems, expected);
+    assert.equal(deployReport([{ contract: 'x-openapi', other: 'client', problems }], 'api', 'prod').allowed, false);
+    assert.deepEqual(pairProblems(writer, after, use), []);
+  }
+  assert.deepEqual(pairProblems(after, before, { operations: [] }), []);
+  assert.deepEqual(apiChanges(before, after), []);
+  assert.deepEqual(apiChanges(contract(false), before), []);
+  assert.deepEqual(apiChanges(contract(true, '3.0.3'), contract(text, '3.0.3')), []);
+  assert.match(apiChanges(contract(undefined), before)[0].message, /response body format/);
+});
+
 test('OpenAPI 3.1 Boolean request schemas keep their direction through local references', () => {
   const schemas = [false, true, text, { type: 'integer' }];
   const ajv = new Ajv2020({ strict: false });
