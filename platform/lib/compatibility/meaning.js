@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import protobuf from 'protobufjs';
 import { mainMessage } from './compat.js';
-import { effectiveParameters, ignoredHeaderParameter, jsonMedia, pointed, successes } from '../contracts/openapi.js';
+import { effectiveParameters, ignoredHeaderParameter, jsonMedia, pointed, successAt, successes } from '../contracts/openapi.js';
 import { parsed as parse } from '../yamldoc.js';
 
 const KINDS = ['description', 'default', 'example', 'deprecated'];
@@ -71,7 +71,24 @@ function project(text, path, reads) {
   try { return JSON.stringify(cut(JSON.parse(text), path)); } catch { return text; }
 }
 
-function restPositions(text, use) {
+// Both versions need the same slots: each override, then the unclaimed part of the range.
+function responseSlots(after, before) {
+  const slots = new Map();
+  for (const text of [after, before]) {
+    for (const item of Object.values(parse(text).paths ?? {})) for (const op of Object.values(item)) {
+      const id = op?.operationId;
+      if (!id) continue;
+      const codes = slots.get(id) ?? new Set();
+      for (const [status] of successes(op.responses)) codes.add(status === 'default' ? '2XX' : status);
+      slots.set(id, codes);
+    }
+  }
+  // All 100 success codes have a specific response on at least one side.
+  for (const codes of slots.values()) if (codes.size === 101) codes.delete('2XX');
+  return slots;
+}
+
+function restPositions(text, use, slots) {
   const doc = parse(text), out = positions();
   const media = (content) => jsonMedia(content)?.[1];
   for (const item of Object.values(doc.paths ?? {})) for (const op of Object.values(item)) {
@@ -88,8 +105,14 @@ function restPositions(text, use) {
       walk(doc, schema?.items, `${label}[]`, '', out);
     }
     walk(doc, media(at(doc, op.requestBody)?.content)?.schema, `${id} request `, '', out);
-    for (const [, response] of successes(op.responses)) walk(doc, media(at(doc, response)?.content)?.schema, `${id} response `, '', out);
-    readOnly(out, `${id} response `, use?.fields?.[id]);
+    const codes = slots?.get(id);
+    const responses = codes ? [...codes].map(code => [code, successAt(op.responses, code)]) : successes(op.responses);
+    for (const [code, response] of responses) {
+      if (!response) continue;
+      const prefix = codes?.size > 1 ? `${id} response ${code} ` : `${id} response `;
+      walk(doc, media(at(doc, response)?.content)?.schema, prefix, '', out);
+      readOnly(out, prefix, use?.fields?.[id]);
+    }
   }
   return out.all;
 }
@@ -169,7 +192,11 @@ export function meaningChanges(after, before, use) {
   const read = READERS[after.type];
   if (!read || !before) return [];
   let now, was;
-  try { now = read(after.content, use); was = read(before.content, use); } catch { return null; }
+  try {
+    const slots = after.type === 'OPENAPI' ? responseSlots(after.content, before.content) : undefined;
+    now = read(after.content, use, slots);
+    was = read(before.content, use, slots);
+  } catch { return null; }
   const found = new Map();
   for (const [label, { leaf, values, read: mine }] of now) {
     const old = was.get(label);

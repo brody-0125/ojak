@@ -1098,11 +1098,21 @@ for (const [name, before, after, expected] of [
   });
 }
 
-for (const [style, before, after] of [
+function responseMeaning(note) {
+  const doc = structuredClone(meaningBase);
+  const response = description => ({ description: 'OK', content: { 'application/json': {
+    schema: { type: 'object', properties: { unit: { type: 'string', description } } },
+  } } });
+  doc.paths['/x'].post.responses = { 200: response('kg'), 201: response(note) };
+  return doc;
+}
+
+for (const [style, before, after, expected = metadataLabels('postX query q')] of [
+  ['second success response', responseMeaning('g'), responseMeaning('mg'), ['postX response 201 unit:description']],
   ['schema', meaningBase, meaningApi(meaningParameter('new shared', 4), overridden)],
   ['reserved header and changed query', reservedMeaning(1), reservedMeaning(2)],
   ['content', meaningApi(mediaMeaning(1), overridden), meaningApi(mediaMeaning(4), overridden)],
-]) test('OpenAPI meaning parameter override: consumer-specific impact via ' + style, async (t) => {
+]) test('OpenAPI meaning: consumer-specific impact via ' + style, async (t) => {
   const { run, state, env, home, calls } = await fixture(t);
   mkdirSync(join(home, 'specs/openapi'), { recursive: true });
   mkdirSync(join(home, 'platform'));
@@ -1126,7 +1136,7 @@ for (const [style, before, after] of [
   assert.deepEqual(m.structuredContent, report, JSON.stringify(m));
   const contract = report.contracts.find(c => c.id === 'provider-openapi');
   assert.equal(report.safe, true);
-  assert.deepEqual(contract.meaningChanges.flatMap(c => c.at.map(a => a+':'+c.kind)).sort(), metadataLabels('postX query q'));
+  assert.deepEqual(contract.meaningChanges.flatMap(c => c.at.map(a => a+':'+c.kind)).sort(), expected);
   const getUser = contract.users.find(u => u.service === 'get-user'), postUser = contract.users.find(u => u.service === 'post-user');
   assert.equal(getUser.meaningChanges, undefined);
   assert.deepEqual(postUser.meaningChanges.sort(), contract.meaningChanges.map(c => c.key).sort());
