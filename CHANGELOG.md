@@ -12,6 +12,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- OpenAPI comparisons no longer flag edits to a schema example when the parameter overrides it with named examples or an explicit null.
+
 - OpenAPI impact reports now identify which success response changed when the same field has different descriptions, defaults or examples across status codes.
 
 - The `send-event` command rejects unpaired UTF-16 surrogates in Protobuf strings and map keys before Kafka receives invalid text or altered identifiers.

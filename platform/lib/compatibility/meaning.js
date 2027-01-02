@@ -99,9 +99,9 @@ function restPositions(text, use, slots) {
       if (ignoredHeaderParameter(p)) continue;
       const label = `${id} ${p.in} ${p.name}`, entry = Object.values(p.content ?? {})[0];
       const schema = at(doc, p.schema ?? entry?.schema);
-      // A media example or named examples override the schema example.
-      const example = entry && (Object.hasOwn(entry, 'example') || entry.examples) ? entry.example : schema?.example;
-      out.add(label, p.name, { description: p.description ?? schema?.description, default: schema?.default, example: p.example ?? example, deprecated: p.deprecated ?? schema?.deprecated });
+      // A named example set or an explicit null also masks the schema example.
+      const exampleSource = [p, entry].find(source => source && (Object.hasOwn(source, 'example') || Object.hasOwn(source, 'examples'))) ?? schema;
+      out.add(label, p.name, { description: p.description ?? schema?.description, default: schema?.default, example: exampleSource?.example, deprecated: p.deprecated ?? schema?.deprecated });
       walk(doc, schema?.items, `${label}[]`, '', out);
     }
     walk(doc, media(at(doc, op.requestBody)?.content)?.schema, `${id} request `, '', out);

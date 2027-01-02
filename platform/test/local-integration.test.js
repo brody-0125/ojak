@@ -1054,6 +1054,13 @@ const referencedMeaning = (n) => meaningApi(parameterRef('Media'), overridden, u
   parameters: { Media: { name: 'q', in: 'query', content: { 'text/plain': { schema: { $ref: '#/components/schemas/Size' } } } } },
   schemas: { Size: { type: 'integer', default: n } },
 });
+const namedParameter = n => meaningApi(inherited, {
+  name: 'q', in: 'query', examples: { fixed: { value: 0 } },
+  schema: { type: 'integer', description: 'size ' + n, default: n, example: n },
+});
+const nullParameter = n => meaningApi(inherited, {
+  name: 'q', in: 'query', example: null, schema: { type: ['integer', 'null'], example: n },
+});
 for (const [name, before, after, expected] of [
   ['same name in query and reserved header', contentTypeMeaning(1), contentTypeMeaning(2),
     [...metadataLabels('getX query Content-Type'), ...metadataLabels('postX query Content-Type')]],
@@ -1062,6 +1069,8 @@ for (const [name, before, after, expected] of [
     [...metadataLabels('getX header X-Accept'), ...metadataLabels('postX header X-Accept')]],
   ['referenced reserved header items', reservedMeaning(1), reservedMeaning(2), metadataLabels('postX query q')],
   ['referenced media default', referencedMeaning(20), referencedMeaning(50), ['postX query q:default']],
+  ['fixed named parameter example', namedParameter(1), namedParameter(2), metadataLabels('getX query q', ['default', 'description'])],
+  ['explicit null parameter example', nullParameter(1), nullParameter(2), []],
   ['fixed media example', meaningApi(inherited, mediaMeaning(1, 'application/json', { example: 0 })),
     meaningApi(inherited, mediaMeaning(2, 'application/json', { example: 0 })), metadataLabels('getX query q', ['default', 'description'])],
   ['operation metadata changes', meaningBase, meaningApi(inherited, meaningParameter('new own', 3, true)),
