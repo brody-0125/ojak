@@ -88,16 +88,32 @@ function responseSlots(after, before) {
   return slots;
 }
 
-function restPositions(text, use, slots) {
+// Match HTTP names across versions, but never collapse two declarations in one operation.
+function uniqueHeaderNames(parameters) {
+  const names = new Map();
+  for (const p of parameters) {
+    if (p.in !== 'header' || ignoredHeaderParameter(p)) continue;
+    const key = p.name.toLowerCase();
+    names.set(key, names.has(key) ? null : p.name);
+  }
+  return names;
+}
+
+function restPositions(text, use, { slots, saveHeaders, currentHeaders } = {}) {
   const doc = parse(text), out = positions();
   const media = (content) => jsonMedia(content)?.[1];
   for (const item of Object.values(doc.paths ?? {})) for (const op of Object.values(item)) {
     const id = op?.operationId;
     if (!id || (use?.operations && !use.operations.includes(id))) continue;
     out.add(id, '', { description: op.description, deprecated: op.deprecated });
-    for (const p of effectiveParameters(doc, item.parameters, op.parameters)) {
+    const parameters = effectiveParameters(doc, item.parameters, op.parameters);
+    const names = uniqueHeaderNames(parameters);
+    if (names.size) saveHeaders?.set(id, names);
+    for (const p of parameters) {
       if (ignoredHeaderParameter(p)) continue;
-      const label = `${id} ${p.in} ${p.name}`, entry = Object.values(p.content ?? {})[0];
+      const key = p.in === 'header' ? p.name.toLowerCase() : null;
+      const alias = names.get(key) ? currentHeaders?.get(id)?.get(key) : null;
+      const label = `${id} ${p.in} ${alias ?? p.name}`, entry = Object.values(p.content ?? {})[0];
       const schema = at(doc, p.schema ?? entry?.schema);
       // A named example set or an explicit null also masks the schema example.
       const exampleSource = [p, entry].find(source => source && (Object.hasOwn(source, 'example') || Object.hasOwn(source, 'examples'))) ?? schema;
@@ -194,8 +210,10 @@ export function meaningChanges(after, before, use) {
   let now, was;
   try {
     const slots = after.type === 'OPENAPI' ? responseSlots(after.content, before.content) : undefined;
-    now = read(after.content, use, slots);
-    was = read(before.content, use, slots);
+    // Align only the old labels. The current spelling still supplies the display text and key.
+    const headers = new Map();
+    now = read(after.content, use, { slots, saveHeaders: headers });
+    was = read(before.content, use, { slots, currentHeaders: headers });
   } catch { return null; }
   const found = new Map();
   for (const [label, { leaf, values, read: mine }] of now) {

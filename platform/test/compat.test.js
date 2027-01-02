@@ -771,6 +771,29 @@ for (const openapi of ['3.0.4', '3.1.1']) {
   const unit = (note, kind = 'description') => ({ description: 'OK', ...body(event({ unit: { ...text, [kind]: note }, other: text })) });
   const reader = (field) => ({ operations: ['quote'], fields: { quote: [field] } });
 
+  test(`OpenAPI ${openapi} follows a request header through a case change`, () => {
+    const param = (name, description, location = 'header') => ({ name, in: location, required: true, schema: { type: 'string', description } });
+    const request = (...parameters) => ({ type: 'OPENAPI', artifactId: 'quote-openapi', content: JSON.stringify({
+      openapi, paths: { '/quote': { get: { operationId: 'quote', parameters, responses: { 204: { description: 'OK' } } } } },
+    }) });
+    const before = request(param('x-weight', 'g')), after = request(param('X-Weight', 'mg'));
+    const stable = meaningChanges(after, request(param('X-Weight', 'g')));
+    assert.deepEqual(stable.map(m => [m.key, m.at]), [['m-0aae117ce714', ['quote header X-Weight']]]);
+    assert.deepEqual(meaningChanges(after, before), stable);
+    assert.deepEqual(meaningChanges(after, before, reader('unit')), stable);
+    assert.deepEqual(meaningChanges(after, before, { operations: ['other'] }), []);
+    assert.deepEqual(apiChanges(after, before), []);
+    assert.deepEqual(pairProblems(after, before, reader('unit')), []);
+    assert.deepEqual(meaningChanges(request(param('X-Weight', 'g')), before), []);
+    assert.deepEqual(meaningChanges(request(param('X-Price', 'mg')), before), []);
+    for (const location of ['query', 'cookie']) {
+      assert.deepEqual(meaningChanges(request(param('X-Weight', 'mg', location)), request(param('x-weight', 'g', location))), []);
+    }
+    const ambiguous = request(param('X-WEIGHT', 'kg'), param('X-Weight', 'mg'));
+    assert.deepEqual(meaningChanges(ambiguous, before), []);
+    assert.deepEqual(meaningChanges(before, ambiguous), []);
+  });
+
   test(`OpenAPI ${openapi} scopes response advisories by status without changing judgment keys`, () => {
     const single = meaningChanges(quote({ 200: unit('mg') }), quote({ 200: unit('g') }));
     assert.deepEqual(single.map(m => [m.key, m.at]), [['m-b164893260dd', ['quote response unit']]]);

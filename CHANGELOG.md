@@ -12,6 +12,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- OpenAPI comparisons now report changes to request header descriptions, examples and defaults even when the header name changes case.
+
 - OpenAPI comparisons no longer flag edits to a schema example when the parameter overrides it with named examples or an explicit null.
 
 - OpenAPI impact reports now identify which success response changed when the same field has different descriptions, defaults or examples across status codes.
