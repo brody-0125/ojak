@@ -12,6 +12,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- OpenAPI 3.1 deployment checks now treat a response body schema of `true` like `{}`. Both block deployment when a client expects a specific type that the provider no longer guarantees.
+
 - OpenAPI comparisons now report changes to request header descriptions, examples and defaults even when the header name changes case.
 
 - OpenAPI comparisons no longer flag edits to a schema example when the parameter overrides it with named examples or an explicit null.

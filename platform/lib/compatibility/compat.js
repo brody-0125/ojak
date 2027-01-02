@@ -668,7 +668,10 @@ function responseProblems(id, status, response, known, now, built, fields) {
   // application/json을 application/hal+json으로 바꿔도 JSON으로 읽을 수 있다.
   const wrote = findMedia(response.content, read[0]) ?? (isJson(read[0]) ? jsonMedia(response.content) : undefined);
   if (!wrote) return [...found, problem(path, `the response body format changed: was ${read[0]}, now ${listed(response.content)}`)];
-  return [...found, ...canRead(resolve(wrote[1].schema, now) ?? {}, keep(resolve(read[1].schema, built), fields), path)];
+  // OpenAPI 3.1 allows true in place of {}. A typed reader still needs a type check.
+  const schema = wrote[1].schema;
+  const writer = schema === true && is31(now) ? {} : resolve(schema, now) ?? {};
+  return [...found, ...canRead(writer, keep(resolve(read[1].schema, built), fields), path)];
 }
 
 /** 같은 파라미터인지 정하는 이름. 경로 변수는 이름이 주소에 나오지 않아 자리로, 헤더는 대소문자를 구별하지 않고 비교한다. */
