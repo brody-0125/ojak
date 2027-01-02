@@ -6,6 +6,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Added
+
+- `ojak topics` reports when the assigned replica count differs from an explicit AsyncAPI setting or cannot be verified. It does not reassign replicas.
+
 ### Fixed
 
 - The `send-event` command rejects unpaired UTF-16 surrogates in Protobuf strings and map keys before Kafka receives invalid text or altered identifiers.

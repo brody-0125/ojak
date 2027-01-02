@@ -45,7 +45,7 @@ async function current(admin, names, authenticated) {
   return {
     topics: new Map(topics.map((t) => {
       const entries = resources.find((r) => r.resourceName === t.name)?.configEntries ?? [];
-      return [t.name, { partitions: t.partitions.length, config: Object.fromEntries(entries.map((e) => [e.configName, e.configValue])), own: entries.filter((e) => e.configSource === TOPIC_CONFIG).map((e) => ({ key: e.configName, value: e.configValue, hidden: e.isSensitive })) }];
+      return [t.name, { partitions: t.partitions.length, metadata: t.partitions, config: Object.fromEntries(entries.map((e) => [e.configName, e.configValue])), own: entries.filter((e) => e.configSource === TOPIC_CONFIG).map((e) => ({ key: e.configName, value: e.configValue, hidden: e.isSensitive })) }];
     })),
     // 거절 규칙이나 이름의 앞부분으로 준 권한은 ojak이 만들지 않으므로 견주지 않는다.
     acls: described && described.resources.filter((r) => r.resourcePatternType === ResourcePatternTypes.LITERAL).flatMap((r) => r.acls.filter((a) => a.permissionType === AclPermissionTypes.ALLOW && a.host === '*' && a.principal.startsWith('User:'))
@@ -67,6 +67,18 @@ export async function planWith(admin, catalog, { authenticated = true } = {}) {
   for (const t of want.topics) {
     const now = have.topics.get(t.name);
     if (!now) { steps.push({ kind: 'create', topic: t }); continue; }
+    // The policy default is for creation. ISR size is not the assigned replica count.
+    if (catalog.topics.get(t.name)?.channel?.bindings?.kafka?.replicas != null) {
+      let different = 0, unknown = 0;
+      for (const partition of now.metadata) {
+        const ids = partition?.replicas;
+        if (partition?.partitionErrorCode !== 0 || !Number.isInteger(partition.partitionId) || partition.partitionId < 0 ||
+            !Array.isArray(ids) || !ids.length ||
+            ids.some((id) => !Number.isInteger(id) || id < 0) || new Set(ids).size !== ids.length) unknown++;
+        else if (ids.length !== t.replicas) different++;
+      }
+      if (different || unknown || !now.partitions) steps.push({ kind: 'replicas', topic: t, different, unknown, total: now.partitions });
+    }
     if (t.partitions < now.partitions) steps.push({ kind: 'error', text: `${t.name}: partitions cannot be reduced from ${now.partitions} to ${t.partitions}` });
     if (t.partitions > now.partitions) steps.push({ kind: 'partitions', topic: t, from: now.partitions });
     const changes = Object.entries(t.config).filter(([k, v]) => now.config[k] !== v).map(([k, v]) => ({ key: k, from: now.config[k], to: v }));
@@ -90,6 +102,10 @@ export function describe(s) {
     case 'create': return `+ topic ${s.topic.name} (partitions ${s.topic.partitions}, replicas ${s.topic.replicas}, ${Object.entries(s.topic.config).map(([k, v]) => `${k}=${v}`).join(', ')}, owner ${s.topic.team})`;
     case 'partitions': return `~ topic ${s.topic.name} partitions from ${s.from} to ${s.topic.partitions}. A key may move to another partition, so ordering can be mixed for a while`;
     case 'config': return `~ topic ${s.topic.name} ${s.changes.map((c) => `${c.key}: ${c.from} to ${c.to}`).join(', ')}${s.others.length ? `. Settings not in the spec are kept: ${s.others.map((c) => `${c.key}=${c.value}`).join(', ')}` : ''}`;
+    case 'replicas': {
+      const counts = s.total ? `${s.different} partition(s) differ; unknown: ${s.unknown}` : 'partition metadata unknown';
+      return `? topic ${s.topic.name}: expected ${s.topic.replicas} ${s.topic.replicas === 1 ? 'replica' : 'replicas'} per partition; ${counts}. Check for reassignment. Ojak does not move replicas`;
+    }
     case 'undeclared': return `? topic ${s.name}: not in the specs. It is not deleted automatically`;
     case 'grant': return `+ grant ${s.acl}`;
     case 'revoke': return `- grant ${s.acl}`;
