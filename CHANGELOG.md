@@ -24,6 +24,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Selecting JSON response fields no longer changes multipart or JSON sequence representations. A multipart boundary containing `json` no longer prevents client generation.
+
 - Protobuf subscribers can now generate code without selecting any member of a `oneof`. Ojak omits the empty group and keeps the original numbers of selected fields.
 
 - Changing only the case of an OpenAPI parameter media type (for example, `application/json` to `Application/JSON`) no longer blocks deployment. Ojak still checks the schema and any parameters after the semicolon.

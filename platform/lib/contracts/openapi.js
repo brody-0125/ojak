@@ -21,11 +21,17 @@ export function effectiveParameters(doc, shared = [], own = []) {
   return [...shared.map((p) => target(p, doc)).filter((p) => !written.some((o) => o?.name === p?.name && o?.in === p?.in)), ...written];
 }
 
+// Parameters such as a multipart boundary do not determine the body's format.
+const mediaType = (type) => type.split(';', 1)[0].trim().toLowerCase();
+const jsonType = (type) => /^[^/\s]+\/(?:[^/\s]+\+)?json$/.test(mediaType(type));
 // springdoc은 형식을 정하지 않은 응답을 */*로 적고, 서버는 JSON으로 답한다.
-export const anyType = (type) => /^\s*(\*|application)\/\*/.test(type);
-export const isJson = (type) => /json/i.test(type) || anyType(type);
+export const anyType = (type) => ['*/*', 'application/*'].includes(mediaType(type));
+export const isJson = (type) => jsonType(type) || anyType(type);
 /** 생성 코드가 읽고 쓰는 JSON의 [content type, 본문]. JSON이라고 적은 것이 먼저다. */
-export const jsonMedia = (content) => { const all = Object.entries(content ?? {}); return all.find(([type]) => /json/i.test(type)) ?? all.find(([type]) => anyType(type)); };
+export const jsonMedia = (content) => {
+  const all = Object.entries(content ?? {});
+  return all.find(([type]) => jsonType(type)) ?? all.find(([type]) => anyType(type));
+};
 
 /**
  * 성공 응답의 [상태, 응답] 목록. 2XX로 묶어 적거나 default만 적은 스펙도 있다. 성공 응답을 따로 적지 않았으면 default가 성공 응답이다.
