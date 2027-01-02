@@ -66,3 +66,14 @@ test('시험 파일은 lib보다 support.js를 먼저 불러온다', () => {
   });
   assert.deepEqual(late, []);
 });
+
+test('출시하는 커머스 예제의 잠금 파일은 현재 생성기 버전을 기록한다', () => {
+  const { version } = JSON.parse(read('package.json'));
+  const commerce = `${ROOT}/../examples/commerce`;
+  const paths = globSync(['services/{*,*/*}/ojak.yaml', 'frontend/apps/*/ojak.yaml', 'terminal/ojak.yaml'], { cwd: commerce });
+  assert.ok(paths.length > 0, 'No commerce app manifests found');
+  for (const manifest of paths) {
+    const lock = manifest.replace(/ojak\.yaml$/, 'ojak.lock.json');
+    assert.equal(JSON.parse(readFileSync(`${commerce}/${lock}`, 'utf8')).ojak, version, lock);
+  }
+});
