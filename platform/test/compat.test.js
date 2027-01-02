@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { meaningChanges } from '../lib/compatibility/meaning.js';
 import { deployReport } from '../lib/explore.js';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { apiChanges, canRead, newlyRequired, operationSchemas, pairProblems, protoSchema, responseSchema, typeChanges } from '../lib/compatibility/compat.js';
@@ -760,6 +761,42 @@ for (const openapi of ['3.0.3', '3.1.1']) {
     assert.deepEqual(blocks(pairProblems(contract({ 201: integer }), contract({ 200: integer }), use)), ['x 201']);
     assert.deepEqual(blocks(apiChanges(range, contract({ '2XX': string }))), ['x response.v']);
     assert.deepEqual(pairProblems(contract({ 200: integer }), contract({ default: integer }), use), []);
+  });
+}
+
+for (const openapi of ['3.0.4', '3.1.1']) {
+  const quote = (responses) => ({ type: 'OPENAPI', artifactId: 'quote-openapi', content: JSON.stringify({
+    openapi, info: { title: 'Quote', version: '1' }, paths: { '/quote': { get: { operationId: 'quote', responses } } },
+  }) });
+  const unit = (note, kind = 'description') => ({ description: 'OK', ...body(event({ unit: { ...text, [kind]: note }, other: text })) });
+  const reader = (field) => ({ operations: ['quote'], fields: { quote: [field] } });
+
+  test(`OpenAPI ${openapi} scopes response advisories by status without changing judgment keys`, () => {
+    const single = meaningChanges(quote({ 200: unit('mg') }), quote({ 200: unit('g') }));
+    assert.deepEqual(single.map(m => [m.key, m.at]), [['m-b164893260dd', ['quote response unit']]]);
+    for (const kind of ['description', 'default', 'example']) {
+      for (const status of ['201', '2XX']) {
+        const spec = note => quote({ 200: unit('kg', kind), [status]: unit(note, kind) });
+        const after = spec('mg'), before = spec('g'), changes = meaningChanges(after, before);
+        assert.deepEqual(changes.map(m => [m.at, m.kind, m.before, m.after]), [[[`quote response ${status} unit`], kind, 'g', 'mg']]);
+        assert.deepEqual(meaningChanges(after, before, reader('unit')), changes);
+        assert.deepEqual(meaningChanges(after, before, reader('other')), []);
+        assert.deepEqual(meaningChanges(after, before, { operations: ['unrelated'] }), []);
+        assert.deepEqual(apiChanges(after, before).filter(p => p.level === 'block'), []);
+      }
+    }
+  });
+
+  test(`OpenAPI ${openapi} compares a response override with the range it replaces`, () => {
+    const range = quote({ '2XX': unit('g') }), override = note => quote({ 201: unit(note), '2XX': unit('g') });
+    for (const [after, before] of [[range, override('mg')], [override('mg'), range]]) {
+      assert.deepEqual(meaningChanges(after, before).map(m => m.at), [['quote response 201 unit']]);
+    }
+    assert.deepEqual(meaningChanges(override('g'), range), []);
+    assert.deepEqual(meaningChanges(quote({ 201: unit('mg') }), quote({ 200: unit('g') })), []);
+    const exact = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [200 + i, unit('kg')]));
+    assert.deepEqual(meaningChanges(quote({ ...exact, '2XX': unit('mg') }), quote({ ...exact, '2XX': unit('g') })), []);
+    assert.deepEqual(meaningChanges(quote({ default: unit('g') }), range), []);
   });
 }
 
