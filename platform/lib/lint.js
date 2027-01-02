@@ -12,6 +12,7 @@ import { mistakes } from './mistakes.js';
 import { deliveryProblems, policy } from './policy.js';
 import { METHODS, requireReadable } from './readable.js';
 import { successes, target } from './contracts/openapi.js';
+import { messageFormat } from './contracts/asyncapi.js';
 import { unsafe } from './safety.js';
 import { LEVELS, privacyFields, unmarked, unmarkedMessage } from './privacy.js';
 import { parsed } from './yamldoc.js';
@@ -81,7 +82,7 @@ const asyncapiRules = {
     if (!topic.purpose) found.push(say('Write the purpose of the event in description', path));
     return found;
   }),
-  delivery: at(['components', 'messages'], (message, { path, catalog }) => {
+  delivery: at(['components', 'messages'], (message, { doc, path, catalog }) => {
     const found = [], { key: { description: key } = {}, schemaIdLocation } = message.bindings?.kafka ?? {}, contract = catalog.byId.get(message.name);
     if (schemaIdLocation === 'payload') found.push(say('Some languages cannot read a message with a schema ID in front of the body. Put only the message in the body', [...path, 'bindings', 'kafka', 'schemaIdLocation']));
     if (!contract) return [...found, say(`There is no schema for ${message.name}. Add it to specs/json-schema or specs/proto`, [...path, 'name'])];
@@ -89,7 +90,15 @@ const asyncapiRules = {
     if (!key) found.push(say('Name the field used as the message key. Ordering holds only within one key', path));
     else if (!names.includes(key.replaceAll('_', '').toLowerCase())) found.push(say(`The message key ${key} is not in the body`, [...path, 'bindings', 'kafka', 'key']));
     const inline = message.payload?.schema, wanted = contract.type === 'PROTOBUF' ? 'protobuf' : 'json', file = `../${contract.file}`;
-    if (message.contentType !== undefined && !String(message.contentType).includes(wanted)) found.push(say(`contentType is ${message.contentType}, but the schema specs/${contract.file} is ${wanted === 'json' ? 'JSON' : 'Protobuf'}. Write application/${wanted}`, [...path, 'contentType']));
+    const format = messageFormat(doc, message);
+    if (format !== undefined && format !== wanted) {
+      const inherited = message.contentType === undefined;
+      const field = inherited ? 'defaultContentType' : 'contentType';
+      const value = inherited ? doc.defaultContentType : message.contentType;
+      const fix = inherited ? `Set contentType to application/${wanted} for ${message.name}` : `Write application/${wanted}`;
+      const detail = typeof value === 'string' ? value : 'not a string';
+      found.push(say(`${field} is ${detail}, but the schema specs/${contract.file} is ${wanted === 'json' ? 'JSON' : 'Protobuf'}. ${fix}`, inherited ? [field] : [...path, field]));
+    }
     // 생성 코드와 레지스트리는 이름으로 찾은 파일을 쓴다. 문서가 다른 스키마를 가리키면 읽는 사람이 다른 내용을 본다.
     if (contract.type === 'JSON' && message.payload?.$ref !== file) found.push(say(`The payload must be $ref: ${file}, the schema of ${message.name}${message.payload?.$ref ? `. It is ${message.payload.$ref}` : ''}`, [...path, 'payload']));
     if (contract.type === 'PROTOBUF' && !sameProtobuf(inline, contract)) found.push(say(`The Protobuf in the document differs from specs/${contract.file}. Run ojak sync`, [...path, 'payload']));
