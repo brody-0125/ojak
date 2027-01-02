@@ -9,7 +9,7 @@ import { mistakes } from '../lib/mistakes.js';
 import { nextStep } from '../lib/nextstep.js';
 import { search } from '../lib/explore.js';
 import { earlier, requestSubscription, requestTopic, syncProtobuf } from '../lib/events/request.js';
-import { desired, planWith } from '../lib/topics.js';
+import { describe, desired, hashOf, planWith } from '../lib/topics.js';
 import { policy } from '../lib/policy.js';
 
 let w;
@@ -137,6 +137,41 @@ test('Protobuf 이벤트의 새 주 버전: 이전 버전의 필드를 그대로
   assert.ok(!/wms\.v1|wmsv1/.test(text));
   assert.equal(text.slice(text.indexOf('{')), before.slice(before.indexOf('{')));
   assert.deepEqual(await rules(), []);
+});
+
+test('Kafka plans compare explicit replica counts, not ISR or creation defaults', async () => {
+  const name = 'commerce.member.withdrawn.v1', implicit = w.catalog();
+  w.edit('specs/asyncapi/member.yaml', '        topicConfiguration:', '        replicas: 3\n        topicConfiguration:');
+  const catalog = w.catalog();
+  const partition = (partitionId, replicas) => ({ partitionId, partitionErrorCode: 0, replicas, isr: [0] });
+  const plan = (partitions, spec = catalog) => planWith({
+    listTopics: async () => [name],
+    fetchTopicMetadata: async () => ({ topics: [{ name, partitions }] }),
+    describeConfigs: async () => ({ resources: [] }),
+  }, spec, { authenticated: false });
+  const full = [0, 1, 2].map((id) => partition(id, [0, 1, 2]));
+  const matching = await plan(full);
+  const drift = await plan([full[0], partition(1, [0, 1]), full[2]]);
+  const report = drift.find((s) => s.kind === 'replicas');
+  assert.ok(report);
+  assert.equal(report.different, 1);
+  assert.equal(report.unknown, 0);
+  assert.match(describe(report), /commerce\.member\.withdrawn\.v1.*3 replicas.*1 partition/);
+  assert.equal(hashOf(drift), hashOf(matching));
+  assert.deepEqual(drift.filter((s) => s !== report), matching);
+  assert.ok(!matching.some((s) => s.kind === 'replicas'));
+  assert.ok(!(await plan(full, implicit)).some((s) => s.kind === 'replicas'));
+
+  const partial = await plan([partition(0, [0]), partition(1, []), { ...full[2], partitionErrorCode: 6 }]);
+  const warning = partial.find((s) => s.kind === 'replicas');
+  assert.deepEqual([warning.different, warning.unknown], [1, 2]);
+  assert.match(describe(warning), /unknown: 2/);
+  assert.equal(hashOf(partial), hashOf(matching));
+  assert.ok((await plan([partition(0, undefined)])).some((s) => s.kind === 'replicas' && s.unknown === 1 && s.different === 0));
+  assert.match(describe((await plan([])).find((s) => s.kind === 'replicas')), /partition metadata unknown/);
+  const malformed = await plan([partition(0, [0, 0]), partition(undefined, [1]), partition(2, [-1])]);
+  assert.ok(malformed.some((s) => s.kind === 'replicas' && s.unknown === 3 && s.different === 0));
+  assert.ok((await plan([full[0]])).some((s) => s.kind === 'partitions' && s.from === 1));
 });
 
 test('Kafka topic counts must fit the signed fields in CreateTopics', async () => {
