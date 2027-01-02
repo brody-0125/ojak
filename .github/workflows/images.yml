@@ -31,6 +31,11 @@ on:
         description: 'Publish the tested release images to GHCR. Requires main and an existing tag.'
         type: boolean
         default: false
+      component:
+        description: 'Publish all images (default) or one missing image after a partial release. The workflow refuses existing tags.'
+        type: choice
+        options: [all, kkachi, kkamagwi, seopdari]
+        default: all
 
 permissions:
   contents: read
@@ -101,6 +106,7 @@ jobs:
     env:
       TAG: ${{ inputs.tag }}
       REVISION: ${{ needs.build.outputs.revision }}
+      COMPONENT: ${{ inputs.component }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -131,8 +137,13 @@ jobs:
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           unset GHCR_TOKEN
+          case "$COMPONENT" in
+            all) components=(kkachi kkamagwi seopdari) ;;
+            kkachi|kkamagwi|seopdari) components=("$COMPONENT") ;;
+            *) echo 'Select all, kkachi, kkamagwi or seopdari.' >&2; exit 1 ;;
+          esac
           targets=()
-          for component in kkachi kkamagwi seopdari; do
+          for component in "${components[@]}"; do
             target="ghcr.io/brody-0125/ojak-$component:$TAG"
             image=$(docker image ls --quiet --no-trunc \
               --filter "label=org.opencontainers.image.title=ojak-$component" \

@@ -6,6 +6,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Fixed
+
+- Maintainers can retry a missing GHCR image after a partial release without resubmitting images that already have the release tag.
+
 ## [1.1.0] - 2027-01-02
 
 ### Added
