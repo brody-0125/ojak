@@ -8,6 +8,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- The `send-event` command rejects unpaired UTF-16 surrogates in Protobuf strings and map keys before Kafka receives invalid text or altered identifiers.
+
 - The `send-event` command rejects fractional Protobuf enum values before rounding can turn them into valid states. Integral values such as `1.0` and `10e-1` still work.
 
 - Maintainers can retry a missing GHCR image after a partial release without resubmitting images that already have the release tag.
