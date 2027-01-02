@@ -47,6 +47,8 @@ def affected(path):
             # The CLI tests use the commerce workspace as a fixture.
             if directory == "platform/kkachi":
                 return {"platform", directory}
+            if directory in GO:
+                return {"platform", "npm", "pkg_go", directory}
             return {"platform", "npm", directory}
     if path.startswith("platform/test/"):
         if path.endswith(("/support.js", "/local-integration.test.js")) or "/fixtures/" in path:

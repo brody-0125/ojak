@@ -96,10 +96,11 @@ jobs:
         env:
           IMAGE_REVISION: ${{ steps.source.outputs.revision }}
           IMAGE_VERSION: ${{ inputs.tag }}
+          COMPONENT: ${{ inputs.component }}
           PUBLISH: ${{ inputs.publish }}
         run: |
           if [[ "$PUBLISH" == true ]]; then
-            bash tools/test-images.sh "$RUNNER_TEMP/images.tar"
+            bash tools/test-images.sh "$RUNNER_TEMP/images.tar" "$COMPONENT"
           else
             bash tools/test-images.sh
           fi

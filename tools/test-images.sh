@@ -3,12 +3,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=${1:-}
+component_to_save=${2:-all}
+case "$component_to_save" in
+  all|kkachi|kkamagwi|seopdari) ;;
+  *) echo 'Select all, kkachi, kkamagwi or seopdari.' >&2; exit 1 ;;
+esac
 [[ -z "$out" || ! -e "$out" ]] || { echo "Refusing to overwrite $out" >&2; exit 1; }
 tmp=$(mktemp -d)
 id="ojak-images-$(basename "$tmp" | tr '[:upper:].' '[:lower:]-')"
 net=
 containers=()
 images=()
+archive=()
 cleanup() {
   local status=$?
   trap - EXIT INT TERM
@@ -41,6 +47,9 @@ build() {
       --label "org.opencontainers.image.revision=$revision" \
       --label "org.opencontainers.image.version=$version" "$context"
   images+=("$ref")
+  if [[ "$component_to_save" == all || "$component_to_save" == "$component" ]]; then
+    archive+=("$ref")
+  fi
   case "$(docker image inspect -f '{{.Config.User}}' "$ref")" in
     nonroot|nonroot:*|65532|65532:*) ;;
     *) echo "$component must run as the distroless nonroot user." >&2; exit 1 ;;
@@ -86,5 +95,5 @@ for i in 0 1 2; do
   done
 done
 if [[ -n "$out" ]]; then
-  docker save -o "$out" "${images[@]}"
+  docker save -o "$out" "${archive[@]}"
 fi

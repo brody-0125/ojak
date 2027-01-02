@@ -1,5 +1,6 @@
 """Regression cases for CI selection. Run with python3 tools/test-ci-scope.py."""
 from contextlib import chdir
+from fnmatch import fnmatchcase
 import subprocess
 import tempfile
 import unittest
@@ -35,6 +36,19 @@ class ScopeTest(unittest.TestCase):
         self.assertTrue(select([SPRING + "/gradlew"])["jvm"])
         self.assertEqual(select([NODE[1] + "/app.ts", GO[3] + "/service.go"])["node"], [NODE[1]])
         self.assertEqual(select([GO[3] + "/service.go"])["go"], [GO[3]])
+        self.assertTrue(select([GO[3] + "/go.mod"])["pkg_go"])
+
+    def test_release_version_bump(self):
+        # Release requires all four push workflows on the same commit.
+        self.assertEqual(select(["platform/package.json", "CHANGELOG.md"]), select(None))
+        for workflow in ("images", "integration"):
+            filters = Path(".github/workflows", workflow + ".yml").read_text().split("  push:", 1)[1]
+            patterns = [s.strip()[3:-1] for s in filters.splitlines() if s.strip().startswith("- '")]
+            selected = False
+            for pattern in patterns:
+                if fnmatchcase("platform/package.json", pattern.lstrip("!")):
+                    selected = not pattern.startswith("!")
+            self.assertTrue(selected, workflow)
 
     def test_history(self):
         with tempfile.TemporaryDirectory() as tmp:
